@@ -21,7 +21,6 @@
     </filters>
     <label>My Audits – Open</label>
     <sharedTo>
-        <role>demo_p_Back_Office</role>
-        <roleAndSubordinates>demo_p_AD</roleAndSubordinates>
+        <group>demo_p_Reps</group>
     </sharedTo>
 </ListView>
