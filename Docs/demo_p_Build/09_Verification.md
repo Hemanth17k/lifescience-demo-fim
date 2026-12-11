@@ -10,7 +10,7 @@ Fill this in as each stage is checked.
 |---|---|---|---|---|---|
 | 1 Foundation (+ guards) | Clean 11-12 (batch A + guards) | 11-12 | 11-12, 142/142 | Our tests 12/12 pass | Other demos' tests before: 41/42 (1 time-out in `fa_Location_Trigger_Handler_Test.setup`, already failing). After first deploy: 23 failures caused by API 68 (fixed by API 61) |
 | 2 Security & account sharing | Clean 11-12 (batch A) | 11-12 | 11-12 | Pending: needs users (seed) | + `demo_p_Admin_Setup` for the admin |
-| 3 Inventory | Clean 11-12 (batch A) | 11-12 | 11-12 | Tests pass; live checks need seed data | Triggers **switched off** (settings) until the other demos' rerun passes |
+| 3 Inventory | Clean 11-12 (batch A) | 11-12 | 11-12 | Tests pass; live checks need seed data | Other demos' tests after fix: **51/51 pass**; triggers switched back **on** |
 | 4 ESS | | | | | Managed-package test: |
 | 5 Approvals & back office | | | | | |
 | 6 Audit | | | | | |
