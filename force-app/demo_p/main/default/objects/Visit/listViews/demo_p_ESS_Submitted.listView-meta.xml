@@ -3,11 +3,9 @@
     <fullName>demo_p_ESS_Submitted</fullName>
     <columns>Name</columns>
     <columns>Account</columns>
-    <columns>Owner</columns>
+    <columns>PlaceId</columns>
     <columns>demo_p_ESS_Status__c</columns>
-    <columns>demo_p_Approval_Lines_Pending__c</columns>
-    <columns>demo_p_Approver__c</columns>
-    <columns>demo_p_Submitted_On__c</columns>
+    <columns>Visitor</columns>
     <filterScope>Everything</filterScope>
     <filters>
         <field>RecordType</field>

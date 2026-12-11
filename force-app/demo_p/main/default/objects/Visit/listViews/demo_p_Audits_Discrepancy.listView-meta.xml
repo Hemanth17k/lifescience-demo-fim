@@ -2,12 +2,11 @@
 <ListView xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>demo_p_Audits_Discrepancy</fullName>
     <columns>Name</columns>
+    <columns>Account</columns>
     <columns>PlaceId</columns>
-    <columns>Owner</columns>
-    <columns>demo_p_Audit_Type__c</columns>
     <columns>demo_p_Audit_Status__c</columns>
+    <columns>Visitor</columns>
     <columns>demo_p_Due_Date__c</columns>
-    <columns>demo_p_Submitted_On__c</columns>
     <filterScope>Everything</filterScope>
     <filters>
         <field>RecordType</field>

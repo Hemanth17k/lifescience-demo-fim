@@ -120,7 +120,8 @@ permSet('demo_p_Base', 'FIM Demo Base', {
   hiddenTabs: ['demo_p_Non_Serialized_Product__c'],
   // Industries 'Visits' user permission: without it Lightning hides the Visit tab and won't open Visit pages (Apex works either way).
   // Needs the Industries Visit licence, which the seed assigns to every demo_p user.
-  uperms: ['ManageIndustriesVisit'],
+  // ApiEnabled: the Salesforce mobile app (and briefcase priming) need API access; without it the phone login fails silently.
+  uperms: ['ApiEnabled', 'ManageIndustriesVisit'],
 });
 // My Inventory / Hospital Inventory: reps and AD only (not Back Office)
 const INVENTORY_TABS = ['demo_p_Trunk_Inventory', 'demo_p_Hospital_Inventory'];
@@ -172,7 +173,8 @@ function layout(name, sections, actions, relatedLists) {
   }
   if (actions && actions.length) {
     x += '    <platformActionList>\n        <actionListContext>Record</actionListContext>\n';
-    [...actions, ['Edit', 'StandardButton']].forEach(([a, t], i) => {
+    // Visit layouts get no standard Edit: their action list is what phones show (mobile dynamic actions are off for standard objects).
+    [...actions, ...(name.startsWith('Visit-') ? [] : [['Edit', 'StandardButton']])].forEach(([a, t], i) => {
       x += `        <platformActionListItems>\n            <actionName>${a}</actionName>\n            <actionType>${t || 'QuickAction'}</actionType>\n            <sortOrder>${i}</sortOrder>\n        </platformActionListItems>\n`;
     });
     x += '    </platformActionList>\n';
@@ -190,6 +192,7 @@ const E = 'Edit', R = 'Readonly', Q = 'Required';
 const ESS_SECTIONS = [
   ['ESS', [['AccountId', E], ['PlaceId', Q], ['PlannedVisitStartTime', Q], ['demo_p_ESS_Status__c', R], ['demo_p_Order__c', R], ['OwnerId', R],
     ['demo_p_Submitted_On__c', R]]],
+  ['Form Details', [['demo_p_Form_Type__c', E], ['demo_p_Notes__c', E], ['demo_p_Patient_Details__c', E]]],
   ['Sent to SAP', [['demo_p_SAP_Log__c', R]]],
 ];
 layout('Visit-demo_p ESS Layout', ESS_SECTIONS, [['Visit.demo_p_Open_ESS']]);
@@ -201,7 +204,7 @@ layout('Visit-demo_p Audit Layout', [
   ['Audit', [['PlaceId', Q], ['AccountId', E], ['PlannedVisitStartTime', Q], ['demo_p_Audit_Type__c', E], ['demo_p_Audit_Status__c', R], ['demo_p_Due_Date__c', E],
     ['OwnerId', R], ['demo_p_First_Scan_On__c', R], ['demo_p_Submitted_On__c', R]]],
 ], [['Visit.demo_p_Open_Audit']]);
-layout('Account-demo_p Hospital Layout', [['Hospital', [['Name', Q], ['demo_p_Hospital_Code__c', E], ['OwnerId', R], ['ParentId', E], ['Phone', E]]]], [['Account.demo_p_New_ESS']]);
+layout('Account-demo_p Hospital Layout', [['Hospital', [['Name', Q], ['demo_p_Hospital_Code__c', E], ['OwnerId', R], ['ParentId', E], ['Phone', E]]]], [['Edit', 'StandardButton']]);  // no New ESS action: reps use the New Form tab (an empty list would leave the org's old actions in place)
 const LOC_SECTIONS = [['Location', [['Name', Q], ['LocationType', Q], ['demo_p_Rep__c', E], ['demo_p_Account__c', E], ['IsInventoryLocation', E], ['demo_p_Is_Demo__c', R], ['ParentLocationId', E], ['OwnerId', R]]]];
 layout('Location-demo_p Location Layout', LOC_SECTIONS);
 layout('Location-demo_p Location Office Layout', LOC_SECTIONS, [['Location.demo_p_Create_Audit']]);
@@ -213,17 +216,41 @@ layout('demo_p_Scan_Line__c-demo_p Audit Line Layout', [['Audit Line', [['Name',
 layout('demo_p_ESS_Co_Owner__c-demo_p Co-Owner Layout', [['ESS Co-Owner', [['Name', R], ['demo_p_Visit__c', E], ['demo_p_User__c', E], ['OwnerId', R]]]]);
 
 // ---------- record pages ----------
+// Visibility spec (components and highlights actions): falsy = always; a token; or [booleanFilter, ...tokens]. Tokens:
+// 'mobile' / 'desktop' ({!$Client.FormFactor} = Small / Large), 'cperm:X' / '!cperm:X' (custom permission X held / not held),
+// 'Field=Value' ({!Record.Field} = Value).
+function visRule(v, ind) {
+  if (!v) return '';
+  const [filter, ...toks] = Array.isArray(v) ? v : [null, v];
+  const crit = t => t === 'mobile' ? ['{!$Client.FormFactor}', 'Small'] : t === 'desktop' ? ['{!$Client.FormFactor}', 'Large']
+    : /^!?cperm:/.test(t) ? [`{!$Permission.CustomPermission.${t.replace(/^!?cperm:/, '')}}`, t[0] === '!' ? 'false' : 'true']
+    : [`{!Record.${t.slice(0, t.indexOf('='))}}`, t.slice(t.indexOf('=') + 1)];
+  const p = ' '.repeat(ind);
+  return `\n${p}<visibilityRule>${filter ? `\n${p}    <booleanFilter>${filter}</booleanFilter>` : ''}${toks.map(t => {
+    const [l, r] = crit(t);
+    return `\n${p}    <criteria>\n${p}        <leftValue>${esc(l)}</leftValue>\n${p}        <operator>EQUAL</operator>\n${p}        <rightValue>${esc(r)}</rightValue>\n${p}    </criteria>`;
+  }).join('')}\n${p}</visibilityRule>`;
+}
+// extra.main / extra.sidebar: components placed before the region's standard component; each is a name or { name, props: [[k, v]], vis }.
+// extra.base: { region: component } replaces that region's standard component (e.g. to give it a visibility rule).
 function recordPage(api, label, sobject, extra) {
   extra = extra || {};
-  const item = comp => `        <itemInstances>
+  const item = c => {
+    const o = typeof c === 'string' ? { name: c } : c;
+    return `        <itemInstances>
             <componentInstance>
-                <componentName>${comp}</componentName>
-                <identifier>${comp.replace(':', '_')}</identifier>
+${(o.props || []).map(([k, v]) => `                <componentInstanceProperties>
+                    <name>${k}</name>
+                    <value>${esc(v)}</value>
+                </componentInstanceProperties>
+`).join('')}                <componentName>${o.name}</componentName>
+                <identifier>${o.name.replace(':', '_')}</identifier>${visRule(o.vis, 16)}
             </componentInstance>
         </itemInstances>
 `;
+  };
   const region = (name, comp) => `    <flexiPageRegions>
-${[...(extra[name] || []), comp].map(item).join('')}        <name>${name}</name>
+${[...(extra[name] || []), (extra.base || {})[name] || comp].map(item).join('')}        <name>${name}</name>
         <type>Region</type>
     </flexiPageRegions>
 `;
@@ -238,9 +265,11 @@ ${extra.highlights ? dynamicHighlights(extra.highlights) : region('header', 'for
 `);
 }
 // Dynamic Highlights Panel header (Visit has no compact layouts in this org, so this is how we pick the header fields).
-// h.fields: secondary fields in display order (primary is Name). h.actions: [actionName, visibility] where visibility is
-// 'mobile' ({!$Client.FormFactor} = Small), 'cperm:<CustomPermission>' or falsy (always). Actions listed here replace the
-// layout's action list on this page; the layouts' platformActionList is still kept for the mobile app.
+// h.fields: secondary fields in display order (primary is Name). h.actions: [actionName, visibility spec (see visRule)].
+// Actions listed here replace the layout's action list on desktop. On phones Visit (a standard object) takes its action bar
+// from the layout's platformActionList unless the org setting "Dynamic Actions on Mobile for standard objects"
+// (ActionsSettings.enableDynamicActionsMobileStdObj, off in this org) is on, so the action rules below only govern desktop today.
+// (enableActionsInNative is a force:highlightsPanel property; record_flexipage:dynamicHighlights rejects it.)
 function dynamicHighlights(h) {
   const fi = f => `        <itemInstances>
             <fieldInstance>
@@ -258,18 +287,6 @@ ${flds.map(fi).join('')}        <name>${name}</name>
         <type>Facet</type>
     </flexiPageRegions>
 `;
-  const rule = v => {
-    if (!v) return '';
-    const [left, right] = v === 'mobile' ? ['{!$Client.FormFactor}', 'Small'] : [`{!$Permission.CustomPermission.${v.replace(/^cperm:/, '')}}`, 'true'];
-    return `
-                            <visibilityRule>
-                                <criteria>
-                                    <leftValue>${left}</leftValue>
-                                    <operator>EQUAL</operator>
-                                    <rightValue>${right}</rightValue>
-                                </criteria>
-                            </visibilityRule>`;
-  };
   return `    <flexiPageRegions>
         <itemInstances>
             <componentInstance>
@@ -277,7 +294,7 @@ ${flds.map(fi).join('')}        <name>${name}</name>
                     <name>actionNames</name>
                     <valueList>
 ${h.actions.map(([a, v]) => `                        <valueListItems>
-                            <value>${a}</value>${rule(v)}
+                            <value>${a}</value>${visRule(v, 28)}
                         </valueListItems>
 `).join('')}                    </valueList>
                 </componentInstanceProperties>
@@ -300,18 +317,37 @@ ${facet('Facet-demo_p_primary', ['Name'])}${facet('Facet-demo_p_secondary', h.fi
 }
 recordPage('demo_p_Hospital_Page', 'FIM Hospital', 'Account');
 recordPage('demo_p_Location_Page', 'FIM Location', 'Location');
+// Visit sidebar: desktop gets Activity + Files; phones keep the standard related lists.
+const VISIT_DESKTOP_SIDEBAR = [
+  { name: 'runtime_sales_activities:activityPanel', props: [['showLegacyActivityComposer', 'false']], vis: 'desktop' },
+  { name: 'force:relatedListSingleContainer', vis: 'desktop', props: [['parentFieldApiName', 'Visit.Id'], ['relatedListApiName', 'AttachedContentDocuments'],
+    ['relatedListComponentOverride', 'NONE'], ['rowsToDisplay', '10'], ['showActionBar', 'true']] },
+];
+const VISIT_BASE = { sidebar: { name: 'force:relatedListContainer', vis: 'mobile' } };
 // The ESS hub (c:demo_p_essHub) is NOT on the record page: reps open it from the Open ESS quick action, which is shown on
-// mobile only (desktop users work from the SAP / approval / co-owner panels; office users also get Back Office).
+// mobile only and only while the ESS is open (demo_p_EssService.OPEN = New, Incomplete); desktop users work from the SAP /
+// approval / co-owner panels; office users also get Back Office. The SAP panel is hidden from reps: it shows to users without
+// demo_p_Field_Rep, or with Back Office / Approver (the admin holds every demo_p permission).
 recordPage('demo_p_Visit_ESS_Page', 'FIM ESS', 'Visit', {
-  main: ['c:demo_p_essApprovalDecision'], sidebar: ['c:demo_p_essSapPanel', 'c:demo_p_essCoOwners'],
+  main: ['c:demo_p_essApprovalDecision'],
+  sidebar: [{ name: 'c:demo_p_essSapPanel', vis: ['1 OR 2 OR 3', '!cperm:demo_p_Field_Rep', 'cperm:demo_p_Back_Office', 'cperm:demo_p_Approver'] },
+    'c:demo_p_essCoOwners', ...VISIT_DESKTOP_SIDEBAR],
+  base: VISIT_BASE,
   highlights: {
-    fields: ['PlaceId', 'demo_p_Order__c', 'VisitTypeId', 'demo_p_ESS_Status__c', 'VisitorId'],
-    actions: [['Visit.demo_p_Back_Office_Action', 'cperm:demo_p_Back_Office'], ['Visit.demo_p_Open_ESS', 'mobile'], ['Edit']],
+    fields: ['AccountId', 'demo_p_Order__c', 'VisitTypeId', 'demo_p_ESS_Status__c'],
+    actions: [['Visit.demo_p_Back_Office_Action', 'cperm:demo_p_Back_Office'],
+      ['Visit.demo_p_Open_ESS', ['1 AND (2 OR 3)', 'mobile', 'demo_p_ESS_Status__c=New', 'demo_p_ESS_Status__c=Incomplete']]],
   },
 });
+// Open Audit: only while the audit is open (demo_p_AuditLock.OPEN = New, In Progress); no form-factor rule (desktop and phone).
 recordPage('demo_p_Visit_Audit_Page', 'FIM Audit', 'Visit', {
   main: ['c:demo_p_auditTally', 'c:demo_p_auditHub'],
-  highlights: { fields: ['PlaceId', 'demo_p_Order__c', 'VisitTypeId', 'demo_p_Audit_Status__c', 'VisitorId'], actions: [['Visit.demo_p_Open_Audit'], ['Edit']] },
+  sidebar: VISIT_DESKTOP_SIDEBAR,
+  base: VISIT_BASE,
+  highlights: {
+    fields: ['PlaceId', 'demo_p_Order__c', 'VisitTypeId', 'demo_p_Audit_Status__c'],
+    actions: [['Visit.demo_p_Open_Audit', ['1 OR 2', 'demo_p_Audit_Status__c=New', 'demo_p_Audit_Status__c=In Progress']]],
+  },
 });
 
 // ---------- quick actions (LWC) ----------
@@ -331,7 +367,7 @@ for (const [api, label, lwc] of [['Visit.demo_p_Open_ESS', 'Open ESS', 'demo_p_e
 w('tabs/demo_p_Non_Serialized_Product__c.tab-meta.xml', `${H}<CustomTab ${NS}>\n    <customObject>true</customObject>\n    <motif>Custom98: Box</motif>\n</CustomTab>\n`);
 for (const [api, label, lwc, motif] of [['demo_p_Trunk_Inventory', 'My Inventory', 'demo_p_trunkInventory', 'Custom31: Truck'],
   ['demo_p_Hospital_Inventory', 'Hospital Inventory', 'demo_p_hospitalInventory', 'Custom7: Hospital'],
-  ['demo_p_New_ESS', 'New ESS', 'demo_p_essCreate', 'Custom18: Form']]) {
+  ['demo_p_New_ESS', 'New Form', 'demo_p_essCreate', 'Custom18: Form']]) {
   w(`tabs/${api}.tab-meta.xml`, `${H}<CustomTab ${NS}>\n    <label>${label}</label>\n    <lwcComponent>${lwc}</lwcComponent>\n    <motif>${motif}</motif>\n</CustomTab>\n`);
 }
 
