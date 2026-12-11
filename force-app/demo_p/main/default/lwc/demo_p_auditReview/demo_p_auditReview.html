@@ -1,0 +1,19 @@
+<template>
+    <div class="slds-p-vertical_small">
+        <p class="slds-text-body_small slds-text-color_weak slds-m-bottom_x-small">Preview against the stock Salesforce has now. The real tally is worked out when you submit.</p>
+        <dl class="slds-list_horizontal slds-wrap slds-m-bottom_small">
+            <dt class="slds-item_label slds-text-color_weak">Units counted</dt><dd class="slds-item_detail">{counted}</dd>
+            <dt class="slds-item_label slds-text-color_weak">Units expected</dt><dd class="slds-item_detail">{expectedUnits}</dd>
+            <dt class="slds-item_label slds-text-color_weak">Items that match</dt><dd class="slds-item_detail">{matchCount}</dd>
+            <dt class="slds-item_label slds-text-color_weak">Items that differ</dt><dd class="slds-item_detail">{offCount}</dd>
+        </dl>
+        <template for:each={offRows} for:item="r">
+            <div key={r.key} class="slds-box slds-box_x-small slds-m-bottom_x-small">
+                <p class="slds-text-title_bold">{r.name}</p>
+                <p class="slds-text-body_small">{r.ident} · counted {r.scanned} · expected {r.expected}
+                    <span class={r.badgeClass}> {r.label}</span></p>
+            </div>
+        </template>
+        <lightning-button class="slds-m-top_small" label="Submit audit" variant="brand" onclick={handleSubmit} disabled={cannotSubmit}></lightning-button>
+    </div>
+</template>

@@ -1,0 +1,193 @@
+@IsTest
+private class demo_p_Stage6Test {
+    @TestSetup
+    static void setup() {
+        System.runAs(new User(Id = UserInfo.getUserId())) { demo_p_SeedService.seedUsers(); }
+        demo_p_SeedService.seedData();
+    }
+
+    static User u(String alias) { return [SELECT Id FROM User WHERE Alias = :alias AND Username LIKE '%.demo_p@fimdemo-%']; }
+    static Id loc(String name) { return [SELECT Id FROM Location WHERE Name = :name].Id; }
+    static Id prod(String catalog) { return [SELECT Id FROM Product2 WHERE demo_p_Catalog_Number__c = :catalog].Id; }
+    static Integer n = 0;
+
+    static demo_p_Scan_Line__c scan(Id visitId, String catalog, String lot, String serial, Integer qty) {
+        n++;
+        return new demo_p_Scan_Line__c(demo_p_Visit__c = visitId, demo_p_Product__c = catalog == null ? null : prod(catalog),
+            demo_p_Lot_Number__c = lot, demo_p_Serial_Number__c = serial, demo_p_Quantity__c = qty, demo_p_Capture_Method__c = 'Scanner',
+            demo_p_Client_Key__c = 's6-' + n + '-' + Crypto.getRandomInteger());
+    }
+    static Visit audit(Id visitId) {
+        return [SELECT demo_p_Audit_Status__c, demo_p_First_Scan_On__c, demo_p_Submitted_On__c, demo_p_Audit_Type__c, OwnerId, AccountId
+                FROM Visit WHERE Id = :visitId];
+    }
+    static Map<String, demo_p_AuditTallyController.Row> byIdent(demo_p_AuditTallyController.Tally t) {
+        Map<String, demo_p_AuditTallyController.Row> m = new Map<String, demo_p_AuditTallyController.Row>();
+        for (demo_p_AuditTallyController.Row r : t.rows) m.put(r.ident, r);
+        return m;
+    }
+    static Boolean fails(SObject rec, String op) {
+        try {
+            if (op == 'insert') insert rec; else if (op == 'delete') delete rec; else update rec;
+            return false;
+        } catch (DmlException e) {
+            return true;
+        }
+    }
+
+    @IsTest
+    static void consignmentAuditDiscrepancyThenRecon() {
+        User tm = u('dptm'), bo = u('dpbo');
+        Id hospA = loc('Consignment - Northgate General');
+        Id visitId;
+        System.runAs(bo) {
+            demo_p_AuditCreateController.Defaults d = demo_p_AuditCreateController.getDefaults(hospA);
+            System.assert(d.allowed && d.auditable);
+            System.assertEquals(tm.Id, d.assigneeId, 'hospital consignment is owned by the hospital TM');
+            visitId = demo_p_AuditCreateController.create(hospA, Date.today().addDays(3), null);
+        }
+        Visit a = audit(visitId);
+        System.assertEquals('New', a.demo_p_Audit_Status__c);
+        System.assertEquals('Consignment', a.demo_p_Audit_Type__c);
+        System.assertEquals(tm.Id, a.OwnerId);
+        System.assertNotEquals(null, a.AccountId);
+        System.assert(String.join(demo_p_Notify.titles, '|').contains('Audit assigned — Consignment - Northgate General'), demo_p_Notify.titles);
+
+        System.runAs(tm) {
+            demo_p_AuditController.Scope s = demo_p_AuditController.getAuditScope(visitId);
+            System.assert(s.isAssignee && s.isOpen);
+            System.assertEquals(2, s.expected.size());
+            demo_p_Scan_Line__c first = scan(visitId, 'DP-COIL3', null, 'SN-COIL-0003', 1);
+            insert first;
+            System.assertEquals('In Progress', audit(visitId).demo_p_Audit_Status__c);
+            System.assertNotEquals(null, audit(visitId).demo_p_First_Scan_On__c);
+            insert new List<demo_p_Scan_Line__c>{ scan(visitId, 'DP-ASP6F', 'L-ASP-2408', null, 1), scan(visitId, 'DP-GS8F', 'L-GS-9999', null, 1) };
+            // the same offline draft sent twice is refused
+            demo_p_Scan_Line__c dup = scan(visitId, 'DP-GS8F', 'L-GS-9999', null, 1);
+            dup.demo_p_Client_Key__c = first.demo_p_Client_Key__c;
+            System.assert(fails(dup, 'insert'));
+            System.assertEquals(3, demo_p_AuditController.getScans(visitId).size());
+            // reps can't finish an audit themselves
+            System.assert(fails(new Visit(Id = visitId, demo_p_Audit_Status__c = 'Completed'), 'update'));
+            update new Visit(Id = visitId, demo_p_Audit_Status__c = 'Submitted');
+        }
+        a = audit(visitId);
+        System.assertEquals('Discrepancy', a.demo_p_Audit_Status__c);
+        System.assertNotEquals(null, a.demo_p_Submitted_On__c);
+        System.assert(String.join(demo_p_Notify.titles, '|').contains('Audit result — Discrepancy (2 items)'), demo_p_Notify.titles);
+
+        demo_p_AuditTallyController.Tally t;
+        System.runAs(tm) {
+            t = demo_p_AuditTallyController.getTally(visitId);
+            System.assertEquals(3, t.rows.size());
+            System.assert(!t.canEdit);
+            System.assert(fails(scan(visitId, 'DP-MC021', 'L-MC-1', null, 1), 'insert'), 'no scans after submit');
+            System.assert(fails(new demo_p_Scan_Line__c(Id = t.rows[0].id, demo_p_Recon__c = 5), 'update'), 'tally rows are office-only');
+            try {
+                demo_p_AuditTallyController.saveAndRun(visitId, null);
+                System.assert(false, 'rep must not run');
+            } catch (AuraHandledException e) {
+                System.assert(e.getMessage().contains('Only the office'), e.getMessage());
+            }
+        }
+        Map<String, demo_p_AuditTallyController.Row> rows = byIdent(t);
+        System.assertEquals(0, rows.get('SN SN-COIL-0003').diff);
+        System.assertEquals(-1, rows.get('Lot L-ASP-2408').diff);
+        System.assertEquals(2, rows.get('Lot L-ASP-2408').expected);
+        System.assertEquals(1, rows.get('Lot L-GS-9999').diff);
+
+        System.runAs(bo) {
+            demo_p_AuditTallyController.ReconChange c1 = new demo_p_AuditTallyController.ReconChange();
+            c1.id = rows.get('Lot L-ASP-2408').id; c1.recon = 1;
+            demo_p_AuditTallyController.ReconChange c2 = new demo_p_AuditTallyController.ReconChange();
+            c2.id = rows.get('Lot L-GS-9999').id; c2.recon = -1;
+            demo_p_AuditTallyController.Tally after = demo_p_AuditTallyController.saveAndRun(visitId, new List<demo_p_AuditTallyController.ReconChange>{ c1, c2 });
+            System.assertEquals('Completed', after.status);
+            System.assertEquals(0, after.offCount);
+            System.assert(after.canEdit);
+        }
+        System.assert(String.join(demo_p_Notify.titles, '|').contains('Audit result — Completed'), demo_p_Notify.titles);
+        // an audit never changes stock
+        System.assertEquals(2, [SELECT demo_p_Quantity__c FROM demo_p_Non_Serialized_Product__c WHERE demo_p_Lot_Number__c = 'L-ASP-2408'].demo_p_Quantity__c);
+    }
+
+    @IsTest
+    static void trunkAuditAccountsForEssUse() {
+        User tm = u('dptm');
+        Id trunk = loc('TM Trunk - Tara Mendez');
+        Id visitId = demo_p_AuditService.create(trunk, null, null, null);
+        System.assertEquals(tm.Id, audit(visitId).OwnerId);
+        System.assertEquals('Trunk', audit(visitId).demo_p_Audit_Type__c);
+        demo_p_Non_Serialized_Product__c coil = [SELECT Id FROM demo_p_Non_Serialized_Product__c WHERE demo_p_Serial_Number__c = 'SN-COIL-0001'];
+        System.runAs(tm) {
+            insert new List<demo_p_Scan_Line__c>{
+                scan(visitId, 'DP-ASP6F', 'L-ASP-2401', null, 3), scan(visitId, 'DP-MC021', 'L-MC-2402', null, 2),
+                scan(visitId, 'DP-COIL3', null, 'SN-COIL-0001', 1), scan(visitId, 'DP-THROMB', null, 'SN-TH-0001', 1),
+                scan(visitId, 'DP-GS8F', 'L-GS-2403', null, 4) };
+            // the counted coil is then used on an ESS (taken from that stock row) before the audit is submitted
+            Id essId = demo_p_EssCreateController.createEss([SELECT Id FROM Account WHERE demo_p_Hospital_Code__c = 'HOSP-A'].Id, new List<Id>());
+            Id orderId = [SELECT demo_p_Order__c FROM Visit WHERE Id = :essId].demo_p_Order__c;
+            PricebookEntry e = [SELECT Id, UnitPrice FROM PricebookEntry WHERE Product2.demo_p_Catalog_Number__c = 'DP-COIL3' AND Pricebook2Id = :Test.getStandardPricebookId()];
+            insert new OrderItem(OrderId = orderId, PricebookEntryId = e.Id, Quantity = 1, UnitPrice = e.UnitPrice, demo_p_Serial_Number__c = 'SN-COIL-0001',
+                                 demo_p_Stock__c = coil.Id, demo_p_Stock_Owner__c = tm.Id, demo_p_Replenish__c = false, demo_p_Client_Key__c = 's6-ess-' + Crypto.getRandomInteger());
+            update new Visit(Id = essId, demo_p_ESS_Status__c = 'Submitted');
+            update new Visit(Id = visitId, demo_p_Audit_Status__c = 'Submitted');
+        }
+        System.assertEquals(0, [SELECT demo_p_Quantity__c FROM demo_p_Non_Serialized_Product__c WHERE Id = :coil.Id].demo_p_Quantity__c, 'ESS used the coil');
+        demo_p_Scan_Line__c row = [SELECT demo_p_Scanned__c, demo_p_Expected__c, demo_p_Accounted__c, demo_p_Diff__c FROM demo_p_Scan_Line__c
+                                   WHERE demo_p_Visit__c = :visitId AND demo_p_Row_Type__c = 'Tally' AND demo_p_Serial_Number__c = 'SN-COIL-0001'];
+        System.assertEquals(1, row.demo_p_Scanned__c);
+        System.assertEquals(0, row.demo_p_Expected__c);
+        System.assertEquals(-1, row.demo_p_Accounted__c);
+        System.assertEquals(0, row.demo_p_Diff__c);
+        System.assertEquals('Completed', audit(visitId).demo_p_Audit_Status__c);
+    }
+
+    @IsTest
+    static void perfectCountExpiredAndOverdue() {
+        User cs = u('dpcs');
+        // perfect count goes straight to Completed
+        Id maple = demo_p_AuditService.create(loc('Consignment - Maple Ridge Hospital'), null, null, null);
+        Id owner = audit(maple).OwnerId;
+        System.runAs(new User(Id = owner)) {
+            insert scan(maple, 'DP-MC021', 'l-mc-2410', null, 2);   // lot match ignores case
+            update new Visit(Id = maple, demo_p_Audit_Status__c = 'Submitted');
+        }
+        System.assertEquals('Completed', audit(maple).demo_p_Audit_Status__c);
+
+        // nothing scanned on a trunk with an expired unit: Discrepancy, expired flagged
+        Id csAudit = demo_p_AuditService.create(loc('CS Trunk - Casey Shah'), null, null, null);
+        System.runAs(cs) {
+            update new Visit(Id = csAudit, demo_p_Audit_Status__c = 'Submitted');
+            demo_p_AuditTallyController.Tally t = demo_p_AuditTallyController.getTally(csAudit);
+            System.assertEquals('Discrepancy', t.status);
+            System.assertEquals(3, t.offCount);
+            Boolean sawExpired = false;
+            for (demo_p_AuditTallyController.Row r : t.rows) if (r.ident == 'SN SN-TH-0002') sawExpired = r.expired;
+            System.assert(sawExpired, 'expired unit is flagged');
+        }
+
+        // overdue sweep
+        Id late = demo_p_AuditService.create(loc('ATM Trunk - Alex Turner'), Date.today().addDays(-1), null, 'S6');
+        Id onTime = demo_p_AuditService.create(loc('Consignment - Lakeside Medical Center'), Date.today().addDays(5), null, 'S6');
+        System.assert(demo_p_AuditService.sweepOverdue() >= 1);
+        System.assertEquals('No Scan Submitted', audit(late).demo_p_Audit_Status__c);
+        System.assertEquals('New', audit(onTime).demo_p_Audit_Status__c);
+
+        // only demo trunks / consignment can be audited; only Recon Admin may use the button
+        try {
+            demo_p_AuditService.create(null, null, null, null);
+            System.assert(false);
+        } catch (demo_p_Config.DemoException e) {
+            System.assert(e.getMessage().contains('Field Inventory'));
+        }
+        System.runAs(cs) {
+            try {
+                demo_p_AuditCreateController.create(loc('CS Trunk - Casey Shah'), null, null);
+                System.assert(false);
+            } catch (AuraHandledException e) {
+                System.assert(e.getMessage().contains('Recon Admin'), e.getMessage());
+            }
+        }
+    }
+}

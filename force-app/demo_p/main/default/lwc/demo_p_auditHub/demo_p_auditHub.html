@@ -1,0 +1,29 @@
+<template>
+    <lightning-card title="Inventory Audit" icon-name="standard:product_item">
+        <div slot="actions">
+            <c-demo_p_ui-data-age served-at={servedAt} refreshing={refreshing} offline={offline} onrefresh={refresh}></c-demo_p_ui-data-age>
+        </div>
+        <div class="slds-p-horizontal_small">
+            <template lwc:if={scope}>
+                <p class="slds-text-title_bold">{scope.locationName} · {scope.status}</p>
+                <p class="slds-text-body_small slds-text-color_weak">{scope.auditType} audit · due {scope.dueDate} · {scope.ownerName}</p>
+                <template lwc:if={readOnlyReason}>
+                    <div class="slds-box slds-box_x-small slds-theme_shade slds-m-vertical_x-small">{readOnlyReason}</div>
+                </template>
+                <template lwc:if={busy}><lightning-spinner size="small" alternative-text="Working"></lightning-spinner></template>
+                <lightning-tabset variant="scoped">
+                    <lightning-tab label={scanTabLabel}>
+                        <c-demo_p_audit-scan scope={scope} scans={scans} editable={editable}
+                            onaddscan={handleAddScan} onupdatescan={handleUpdateScan} ondeletescan={handleDeleteScan}></c-demo_p_audit-scan>
+                    </lightning-tab>
+                    <lightning-tab label="Review & Submit">
+                        <c-demo_p_audit-review scope={scope} scans={scans} editable={editable} onsubmit={handleSubmit}></c-demo_p_audit-review>
+                    </lightning-tab>
+                </lightning-tabset>
+            </template>
+            <template lwc:else>
+                <p class="slds-p-around_small slds-text-color_weak">Loading the audit…</p>
+            </template>
+        </div>
+    </lightning-card>
+</template>

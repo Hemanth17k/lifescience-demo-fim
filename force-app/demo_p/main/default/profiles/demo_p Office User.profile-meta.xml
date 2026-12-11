@@ -12,7 +12,7 @@
         <recordType>Account.demo_p_Hospital</recordType>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>Location-demo_p Location Layout</layout>
+        <layout>Location-demo_p Location Office Layout</layout>
     </layoutAssignments>
     <layoutAssignments>
         <layout>Visit-demo_p ESS Office Layout</layout>

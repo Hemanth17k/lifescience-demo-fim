@@ -48,6 +48,24 @@
     </profileActionOverrides>
     <profileActionOverrides>
         <actionName>View</actionName>
+        <content>demo_p_Visit_Audit_Page</content>
+        <formFactor>Large</formFactor>
+        <pageOrSobjectType>Visit</pageOrSobjectType>
+        <recordType>Visit.demo_p_Audit</recordType>
+        <type>Flexipage</type>
+        <profile>demo_p Field User</profile>
+    </profileActionOverrides>
+    <profileActionOverrides>
+        <actionName>View</actionName>
+        <content>demo_p_Visit_Audit_Page</content>
+        <formFactor>Small</formFactor>
+        <pageOrSobjectType>Visit</pageOrSobjectType>
+        <recordType>Visit.demo_p_Audit</recordType>
+        <type>Flexipage</type>
+        <profile>demo_p Field User</profile>
+    </profileActionOverrides>
+    <profileActionOverrides>
+        <actionName>View</actionName>
         <content>demo_p_Hospital_Page</content>
         <formFactor>Large</formFactor>
         <pageOrSobjectType>Account</pageOrSobjectType>
@@ -83,6 +101,24 @@
     </profileActionOverrides>
     <profileActionOverrides>
         <actionName>View</actionName>
+        <content>demo_p_Visit_Audit_Page</content>
+        <formFactor>Large</formFactor>
+        <pageOrSobjectType>Visit</pageOrSobjectType>
+        <recordType>Visit.demo_p_Audit</recordType>
+        <type>Flexipage</type>
+        <profile>demo_p Office User</profile>
+    </profileActionOverrides>
+    <profileActionOverrides>
+        <actionName>View</actionName>
+        <content>demo_p_Visit_Audit_Page</content>
+        <formFactor>Small</formFactor>
+        <pageOrSobjectType>Visit</pageOrSobjectType>
+        <recordType>Visit.demo_p_Audit</recordType>
+        <type>Flexipage</type>
+        <profile>demo_p Office User</profile>
+    </profileActionOverrides>
+    <profileActionOverrides>
+        <actionName>View</actionName>
         <content>demo_p_Hospital_Page</content>
         <formFactor>Large</formFactor>
         <pageOrSobjectType>Account</pageOrSobjectType>
@@ -113,6 +149,24 @@
         <formFactor>Small</formFactor>
         <pageOrSobjectType>Visit</pageOrSobjectType>
         <recordType>Visit.demo_p_ESS</recordType>
+        <type>Flexipage</type>
+        <profile>Admin</profile>
+    </profileActionOverrides>
+    <profileActionOverrides>
+        <actionName>View</actionName>
+        <content>demo_p_Visit_Audit_Page</content>
+        <formFactor>Large</formFactor>
+        <pageOrSobjectType>Visit</pageOrSobjectType>
+        <recordType>Visit.demo_p_Audit</recordType>
+        <type>Flexipage</type>
+        <profile>Admin</profile>
+    </profileActionOverrides>
+    <profileActionOverrides>
+        <actionName>View</actionName>
+        <content>demo_p_Visit_Audit_Page</content>
+        <formFactor>Small</formFactor>
+        <pageOrSobjectType>Visit</pageOrSobjectType>
+        <recordType>Visit.demo_p_Audit</recordType>
         <type>Flexipage</type>
         <profile>Admin</profile>
     </profileActionOverrides>
