@@ -9,6 +9,10 @@
     <targetConfigs>
         <targetConfig targets="lightning__RecordPage">
             <objects><object>Visit</object></objects>
+            <supportedFormFactors>
+                <supportedFormFactor type="Small"/>
+                <supportedFormFactor type="Large"/>
+            </supportedFormFactors>
         </targetConfig>
         <targetConfig targets="lightning__RecordAction">
             <actionType>ScreenAction</actionType>

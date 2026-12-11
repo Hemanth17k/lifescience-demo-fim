@@ -108,6 +108,19 @@
             <componentInstance>
                 <componentName>c:demo_p_auditHub</componentName>
                 <identifier>c_demo_p_auditHub</identifier>
+                <visibilityRule>
+                    <booleanFilter>1 OR 2</booleanFilter>
+                    <criteria>
+                        <leftValue>{!Record.demo_p_Audit_Status__c}</leftValue>
+                        <operator>EQUAL</operator>
+                        <rightValue>New</rightValue>
+                    </criteria>
+                    <criteria>
+                        <leftValue>{!Record.demo_p_Audit_Status__c}</leftValue>
+                        <operator>EQUAL</operator>
+                        <rightValue>In Progress</rightValue>
+                    </criteria>
+                </visibilityRule>
             </componentInstance>
         </itemInstances>
         <itemInstances>

@@ -102,6 +102,13 @@ field('Visit', { api: 'demo_p_Submitted_Offline__c', label: 'Submitted Offline',
 field('Visit', { api: 'demo_p_Submitted_On__c', label: 'Submitted On', type: 'DateTime' });
 field('Visit', { api: 'demo_p_Order__c', label: 'ESS Order', type: 'Lookup', to: 'Order', rel: 'demo_p_ESS_Visits', relLabel: 'ESS Visits' });
 field('Visit', { api: 'demo_p_Scenario__c', label: 'Scenario', type: 'Text', len: 40 });
+// List-view column for the visit type: no list-view token for the standard VisitTypeId (-> WorkType) resolves, and formulas
+// can't span VisitType ("Field VisitType does not exist"). So: match the Id against our two WorkTypes (Ids in demo_p_Settings__c,
+// names fixed by the setup script, 01_Foundation). Read-only for everyone (formula FLS in gen_stage2).
+field('Visit', { api: 'demo_p_Visit_Type_Name__c', label: 'Visit Type', type: 'FormulaText',
+  formula: "IF(CASESAFEID(VisitTypeId) = $Setup.demo_p_Settings__c.demo_p_ESS_WorkType_Id__c, 'Electronic Sticker Sheet', " +
+    "IF(CASESAFEID(VisitTypeId) = $Setup.demo_p_Settings__c.demo_p_Audit_WorkType_Id__c, 'Inventory Audit', ''))",
+  desc: 'demo_p lightweight FIM demo: name of the Visit Type (our ESS / audit WorkTypes, Ids from FIM Demo Settings), for list views' });
 // New Form (ESS create) optional fields, rep-editable
 field('Visit', { api: 'demo_p_Form_Type__c', label: 'Type', type: 'Text', len: 255 });
 field('Visit', { api: 'demo_p_Notes__c', label: 'Notes', type: 'LongTextArea', len: 32768, lines: 4 });

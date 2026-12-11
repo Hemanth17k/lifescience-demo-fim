@@ -396,6 +396,11 @@
         <field>Visit.demo_p_Submitted_On__c</field>
         <readable>true</readable>
     </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Visit.demo_p_Visit_Type_Name__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
     <hasActivationRequired>false</hasActivationRequired>
     <label>FIM Demo Admin</label>
     <objectPermissions>

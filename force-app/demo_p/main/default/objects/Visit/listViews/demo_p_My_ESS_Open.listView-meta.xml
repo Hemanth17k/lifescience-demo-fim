@@ -5,6 +5,7 @@
     <columns>Account</columns>
     <columns>PlaceId</columns>
     <columns>demo_p_ESS_Status__c</columns>
+    <columns>demo_p_Visit_Type_Name__c</columns>
     <columns>Visitor</columns>
     <filterScope>Mine</filterScope>
     <filters>
