@@ -13,6 +13,17 @@ private class demo_p_InventoryTest {
         User tm = makeUser('dptm', stdProfile), atm = makeUser('dpatm', stdProfile), cs = makeUser('dpcs', stdProfile);
         System.runAs(new User(Id = UserInfo.getUserId())) {
             insert new List<User>{ tm, atm, cs };
+            // real reps get demo_p_Base (needs the Industries Visit licence for Visit access)
+            Id psl = [SELECT Id FROM PermissionSetLicense WHERE DeveloperName = 'IndustriesVisitPsl' LIMIT 1].Id;
+            Id base = [SELECT Id FROM PermissionSet WHERE Name = 'demo_p_Base' LIMIT 1].Id;
+            List<PermissionSetLicenseAssign> lic = new List<PermissionSetLicenseAssign>();
+            List<PermissionSetAssignment> psa = new List<PermissionSetAssignment>();
+            for (User u : new List<User>{ tm, atm, cs }) {
+                lic.add(new PermissionSetLicenseAssign(AssigneeId = u.Id, PermissionSetLicenseId = psl));
+                psa.add(new PermissionSetAssignment(AssigneeId = u.Id, PermissionSetId = base));
+            }
+            insert lic;
+            insert psa;
         }
         Id hospitalRt = demo_p_Config.rtId('Account', 'demo_p_Hospital');
         Account a = new Account(Name = 'demo_p Test Hospital A', OwnerId = tm.Id);

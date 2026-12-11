@@ -1,0 +1,304 @@
+// Stage 2: roles, custom permissions, permission sets, profiles, layouts, record pages, tabs, app, sharing rule
+const fs = require('fs'); const path = require('path');
+const ROOT = 'C:/Users/HemanthKoti/Documents/LifeScience Demo/force-app/demo_p/main/default';
+const H = '<?xml version="1.0" encoding="UTF-8"?>\n';
+const NS = 'xmlns="http://soap.sforce.com/2006/04/metadata"';
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+function w(p, s) { const f = path.join(ROOT, p); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, s); }
+const DESC = 'demo_p lightweight FIM demo';
+const tag = (n, v) => `<${n}>${esc(v)}</${n}>`;
+
+// ---------- read our fields from Stage 1 output ----------
+const objDir = path.join(ROOT, 'objects');
+const fields = []; // {obj, api, formula, required}
+for (const obj of fs.readdirSync(objDir)) {
+  const fd = path.join(objDir, obj, 'fields'); if (!fs.existsSync(fd)) continue;
+  for (const f of fs.readdirSync(fd)) {
+    const x = fs.readFileSync(path.join(fd, f), 'utf8');
+    if (obj === 'demo_p_Settings__c') continue;
+    fields.push({ obj, api: f.replace('.field-meta.xml', ''), formula: x.includes('<formula>'), required: x.includes('<required>true</required>') });
+  }
+}
+const fqn = f => `${f.obj}.${f.api}`;
+
+// ---------- roles ----------
+function role(api, label, parent) {
+  w(`roles/${api}.role-meta.xml`, `${H}<Role ${NS}>
+    <caseAccessLevel>None</caseAccessLevel>
+    <contactAccessLevel>None</contactAccessLevel>
+    <description>${DESC}</description>
+    <mayForecastManagerShare>false</mayForecastManagerShare>
+    <name>${esc(label)}</name>
+    <opportunityAccessLevel>None</opportunityAccessLevel>
+${parent ? `    <parentRole>${parent}</parentRole>\n` : ''}</Role>
+`);
+}
+role('demo_p_AD', 'FIM Area Director');
+role('demo_p_TM', 'FIM Territory Manager', 'demo_p_AD');
+role('demo_p_ATM', 'FIM Associate TM', 'demo_p_AD');
+role('demo_p_CS', 'FIM Clinical Specialist', 'demo_p_AD');
+role('demo_p_Back_Office', 'FIM Back Office');
+
+// ---------- custom permissions ----------
+const CPERMS = { demo_p_Field_Rep: 'FIM Field Rep', demo_p_Approver: 'FIM Approver', demo_p_Back_Office: 'FIM Back Office',
+  demo_p_Admin: 'FIM Back Office Admin', demo_p_Recon: 'FIM Recon', demo_p_Recon_Admin: 'FIM Recon Admin' };
+for (const [api, label] of Object.entries(CPERMS)) {
+  w(`customPermissions/${api}.customPermission-meta.xml`, `${H}<CustomPermission ${NS}>
+    <label>${esc(label)}</label>
+    <description>${DESC}</description>
+    <isLicensed>false</isLicensed>
+</CustomPermission>
+`);
+}
+
+// ---------- permission sets ----------
+const READ_OBJS = ['Contact', 'Account', 'Product2', 'Location', 'ProductItem', 'Visit', 'Order', 'ProductRequest', 'ProductRequestLineItem',
+  'demo_p_Non_Serialized_Product__c', 'demo_p_Scan_Line__c', 'demo_p_ESS_Co_Owner__c'];
+const CUSTOM_TABS = ['demo_p_Trunk_Inventory', 'demo_p_Hospital_Inventory', 'demo_p_Non_Serialized_Product__c'];
+const CLASSES = ['demo_p_InventoryController'];
+const APPROVAL_FIELDS = ['OrderItem.demo_p_Approval_Status__c', 'OrderItem.demo_p_Approval_Comment__c'];
+const RECON_FIELDS = ['demo_p_Scan_Line__c.demo_p_Recon__c'];
+const SERVER_ONLY = new Set(['Visit.demo_p_Approval_Lines_Pending__c', 'Visit.demo_p_Approver__c', 'Visit.demo_p_SAP_Log__c',
+  'Visit.demo_p_Submitted_On__c', 'OrderItem.demo_p_Not_In_Stock__c', 'demo_p_Scan_Line__c.demo_p_Expected__c',
+  'demo_p_Scan_Line__c.demo_p_Accounted__c', 'demo_p_Scan_Line__c.demo_p_Scanned__c', 'demo_p_Scan_Line__c.demo_p_Is_Expired__c',
+  'demo_p_ESS_Co_Owner__c.demo_p_Unique_Key__c', 'demo_p_Non_Serialized_Product__c.demo_p_Product_Item__c']);
+
+function objPerm(obj, p) {
+  return `    <objectPermissions>
+        <allowCreate>${!!p.c}</allowCreate>
+        <allowDelete>${!!p.d}</allowDelete>
+        <allowEdit>${!!p.e}</allowEdit>
+        <allowRead>true</allowRead>
+        <modifyAllRecords>false</modifyAllRecords>
+        <object>${obj}</object>
+        <viewAllRecords>${!!p.va}</viewAllRecords>
+    </objectPermissions>
+`;
+}
+function fieldPerm(name, editable) {
+  return `    <fieldPermissions>
+        <editable>${editable}</editable>
+        <field>${name}</field>
+        <readable>true</readable>
+    </fieldPermissions>
+`;
+}
+function permSet(api, label, opts) {
+  let x = `${H}<PermissionSet ${NS}>\n    <label>${esc(label)}</label>\n    <description>${DESC}</description>\n    <hasActivationRequired>false</hasActivationRequired>\n`;
+  for (const c of (opts.classes || [])) x += `    <classAccesses>\n        <apexClass>${c}</apexClass>\n        <enabled>true</enabled>\n    </classAccesses>\n`;
+  for (const c of (opts.cperms || [])) x += `    <customPermissions>\n        <enabled>true</enabled>\n        <name>${c}</name>\n    </customPermissions>\n`;
+  for (const [name, ed] of (opts.fields || [])) x += fieldPerm(name, ed);
+  const objs = Object.assign({}, opts.objs || {});
+  if (objs.Visit && !objs.Location) objs.Location = {};
+  if (objs.Visit && objs.Visit.va) objs.Location = Object.assign({}, objs.Location, { va: 1 });
+  if (objs.ProductItem && !objs.Product2) objs.Product2 = {};
+  for (const [obj, p] of Object.entries(objs).sort()) x += objPerm(obj, p);
+  for (const t of (opts.tabs || [])) x += `    <tabSettings>\n        <tab>${t}</tab>\n        <visibility>Visible</visibility>\n    </tabSettings>\n`;
+  x += '</PermissionSet>\n';
+  w(`permissionsets/${api}.permissionset-meta.xml`, x);
+}
+const flsFields = fields.filter(f => !f.required);
+permSet('demo_p_Base', 'FIM Demo Base', {
+  classes: CLASSES,
+  fields: flsFields.map(f => [fqn(f), false]),
+  objs: Object.fromEntries(READ_OBJS.map(o => [o, {}])),
+  tabs: CUSTOM_TABS,
+});
+const repEditable = flsFields.filter(f => !f.formula && !SERVER_ONLY.has(fqn(f)) && !APPROVAL_FIELDS.includes(fqn(f)) && !RECON_FIELDS.includes(fqn(f)));
+const repOpts = label => ({
+  cperms: ['demo_p_Field_Rep'],
+  fields: repEditable.map(f => [fqn(f), true]),
+  objs: { Visit: { c: 1, e: 1 }, Order: { c: 1, e: 1 }, ProductRequest: { c: 1 }, ProductRequestLineItem: { c: 1 },
+    demo_p_Scan_Line__c: { c: 1, e: 1, d: 1 }, demo_p_Non_Serialized_Product__c: { e: 1 } },
+});
+permSet('demo_p_TM', 'FIM Territory Manager', repOpts());
+permSet('demo_p_ATM', 'FIM Associate TM', repOpts());
+permSet('demo_p_CS', 'FIM Clinical Specialist', repOpts());
+permSet('demo_p_AD', 'FIM Area Director', {
+  cperms: ['demo_p_Approver'],
+  fields: APPROVAL_FIELDS.map(f => [f, true]),
+  objs: { Visit: { e: 1 }, Order: { e: 1 } },
+});
+const VA = { va: 1 };
+permSet('demo_p_BO', 'FIM Back Office', {
+  cperms: ['demo_p_Back_Office'],
+  fields: [['Visit.demo_p_ESS_Status__c', true], ...APPROVAL_FIELDS.map(f => [f, true])],
+  objs: { Visit: { e: 1, va: 1 }, Order: { e: 1, va: 1 }, ProductRequest: { e: 1, va: 1 }, ProductRequestLineItem: { e: 1, va: 1 },
+    Location: VA, ProductItem: VA, demo_p_Non_Serialized_Product__c: { e: 1, va: 1 }, demo_p_Scan_Line__c: VA, demo_p_ESS_Co_Owner__c: VA },
+});
+permSet('demo_p_BO_Admin', 'FIM Back Office Admin', { cperms: ['demo_p_Admin'] });
+permSet('demo_p_Recon', 'FIM Recon', {
+  cperms: ['demo_p_Recon'],
+  fields: [...RECON_FIELDS.map(f => [f, true]), ['Visit.demo_p_Audit_Status__c', true]],
+  objs: { Visit: { e: 1, va: 1 }, demo_p_Scan_Line__c: { e: 1, va: 1 } },
+});
+permSet('demo_p_Recon_Admin', 'FIM Recon Admin', { cperms: ['demo_p_Recon_Admin'], objs: { Visit: { c: 1, e: 1, va: 1 } } });
+
+// ---------- layouts ----------
+function layout(name, sections) {
+  let x = `${H}<Layout ${NS}>\n`;
+  for (const [label, items] of sections) {
+    const half = Math.ceil(items.length / 2);
+    const cols = [items.slice(0, half), items.slice(half)];
+    x += `    <layoutSections>\n        <customLabel>true</customLabel>\n        <detailHeading>true</detailHeading>\n        <editHeading>true</editHeading>\n        <label>${esc(label)}</label>\n`;
+    for (const col of cols) {
+      x += '        <layoutColumns>\n';
+      for (const [f, b] of col) x += `            <layoutItems>\n                <behavior>${b}</behavior>\n                <field>${f}</field>\n            </layoutItems>\n`;
+      x += '        </layoutColumns>\n';
+    }
+    x += '        <style>TwoColumnsTopToBottom</style>\n    </layoutSections>\n';
+  }
+  x += '    <showEmailCheckbox>false</showEmailCheckbox>\n    <showHighlightsPanel>false</showHighlightsPanel>\n    <showInteractionLogPanel>false</showInteractionLogPanel>\n    <showRunAssignmentRulesCheckbox>false</showRunAssignmentRulesCheckbox>\n    <showSubmitAndAttachButton>false</showSubmitAndAttachButton>\n</Layout>\n';
+  w(`layouts/${name}.layout-meta.xml`, x);
+}
+const E = 'Edit', R = 'Readonly', Q = 'Required';
+layout('Visit-demo_p ESS Layout', [
+  ['ESS', [['AccountId', E], ['PlaceId', Q], ['PlannedVisitStartTime', Q], ['demo_p_ESS_Status__c', R], ['demo_p_Order__c', R], ['OwnerId', R],
+    ['demo_p_Approval_Lines_Pending__c', R], ['demo_p_Approver__c', R], ['demo_p_Submitted_On__c', R], ['demo_p_Started_Offline__c', R], ['demo_p_Submitted_Offline__c', R]]],
+  ['Sent to SAP (simulated)', [['demo_p_SAP_Log__c', R]]],
+]);
+layout('Visit-demo_p Audit Layout', [
+  ['Audit', [['PlaceId', Q], ['AccountId', E], ['PlannedVisitStartTime', Q], ['demo_p_Audit_Type__c', E], ['demo_p_Audit_Status__c', R], ['demo_p_Due_Date__c', E],
+    ['OwnerId', R], ['demo_p_First_Scan_On__c', R], ['demo_p_Submitted_On__c', R], ['demo_p_Started_Offline__c', R], ['demo_p_Submitted_Offline__c', R]]],
+]);
+layout('Account-demo_p Hospital Layout', [['Hospital', [['Name', Q], ['demo_p_Hospital_Code__c', E], ['OwnerId', R], ['ParentId', E], ['Phone', E]]]]);
+layout('Location-demo_p Location Layout', [['Location', [['Name', Q], ['LocationType', Q], ['demo_p_Rep__c', E], ['demo_p_Account__c', E], ['IsInventoryLocation', E], ['demo_p_Is_Demo__c', R], ['ParentLocationId', E], ['OwnerId', R]]]]);
+layout('demo_p_Non_Serialized_Product__c-demo_p Stock Layout', [['Stock', [['Name', R], ['demo_p_Product__c', E], ['demo_p_Location__c', E], ['demo_p_Lot_Number__c', E], ['demo_p_Serial_Number__c', E],
+  ['demo_p_Expiration_Date__c', E], ['demo_p_Quantity__c', E], ['demo_p_Expiry_Band__c', R], ['demo_p_Product_Item__c', R], ['OwnerId', R]]]]);
+layout('demo_p_Scan_Line__c-demo_p Audit Line Layout', [['Audit Line', [['Name', R], ['demo_p_Visit__c', E], ['demo_p_Row_Type__c', E], ['demo_p_Product__c', E], ['demo_p_Lot_Number__c', E],
+  ['demo_p_Serial_Number__c', E], ['demo_p_Expiration_Date__c', E], ['demo_p_Quantity__c', E], ['demo_p_Scanned__c', R], ['demo_p_Expected__c', R], ['demo_p_Accounted__c', R],
+  ['demo_p_Recon__c', E], ['demo_p_Diff__c', R]]]]);
+layout('demo_p_ESS_Co_Owner__c-demo_p Co-Owner Layout', [['ESS Co-Owner', [['Name', R], ['demo_p_Visit__c', E], ['demo_p_User__c', E], ['OwnerId', R]]]]);
+
+// ---------- record pages ----------
+function recordPage(api, label, sobject) {
+  const region = (name, comp) => `    <flexiPageRegions>
+        <itemInstances>
+            <componentInstance>
+                <componentName>${comp}</componentName>
+                <identifier>${comp.replace(':', '_')}</identifier>
+            </componentInstance>
+        </itemInstances>
+        <name>${name}</name>
+        <type>Region</type>
+    </flexiPageRegions>
+`;
+  w(`flexipages/${api}.flexipage-meta.xml`, `${H}<FlexiPage ${NS}>
+${region('header', 'force:highlightsPanel')}${region('main', 'force:detailPanel')}${region('sidebar', 'force:relatedListContainer')}    <masterLabel>${esc(label)}</masterLabel>
+    <sobjectType>${sobject}</sobjectType>
+    <template>
+        <name>flexipage:recordHomeTemplateDesktop</name>
+    </template>
+    <type>RecordPage</type>
+</FlexiPage>
+`);
+}
+recordPage('demo_p_Hospital_Page', 'FIM Hospital', 'Account');
+recordPage('demo_p_Location_Page', 'FIM Location', 'Location');
+
+// ---------- tabs ----------
+w('tabs/demo_p_Non_Serialized_Product__c.tab-meta.xml', `${H}<CustomTab ${NS}>\n    <customObject>true</customObject>\n    <motif>Custom98: Box</motif>\n</CustomTab>\n`);
+for (const [api, label, lwc, motif] of [['demo_p_Trunk_Inventory', 'Trunk Inventory', 'demo_p_trunkInventory', 'Custom31: Truck'],
+  ['demo_p_Hospital_Inventory', 'Hospital Inventory', 'demo_p_hospitalInventory', 'Custom7: Hospital']]) {
+  w(`tabs/${api}.tab-meta.xml`, `${H}<CustomTab ${NS}>\n    <label>${label}</label>\n    <lwcComponent>${lwc}</lwcComponent>\n    <motif>${motif}</motif>\n</CustomTab>\n`);
+}
+
+// ---------- app ----------
+const PROFILES = ['demo_p Field User', 'demo_p Office User'];
+let overrides = '';
+for (const p of PROFILES) {
+  for (const [page, obj, rtName] of [['demo_p_Hospital_Page', 'Account', 'Account.demo_p_Hospital'], ['demo_p_Location_Page', 'Location', null]]) {
+    overrides += `    <profileActionOverrides>
+        <actionName>View</actionName>
+        <content>${page}</content>
+        <formFactor>Large</formFactor>
+        <pageOrSobjectType>${obj}</pageOrSobjectType>
+${rtName ? `        <recordType>${rtName}</recordType>\n` : ''}        <type>Flexipage</type>
+        <profile>${p}</profile>
+    </profileActionOverrides>
+`;
+  }
+}
+const APP_TABS = ['demo_p_Trunk_Inventory', 'demo_p_Hospital_Inventory', 'standard-Visit', 'standard-Account', 'standard-Location', 'demo_p_Non_Serialized_Product__c', 'standard-ProductRequest'];
+w('applications/demo_p_Field_Inventory.app-meta.xml', `${H}<CustomApplication ${NS}>
+    <brand>
+        <headerColor>#0B5CAB</headerColor>
+        <shouldOverrideOrgTheme>false</shouldOverrideOrgTheme>
+    </brand>
+    <description>${DESC}</description>
+    <formFactors>Small</formFactors>
+    <formFactors>Large</formFactors>
+    <isNavAutoTempTabsDisabled>false</isNavAutoTempTabsDisabled>
+    <isNavPersonalizationDisabled>false</isNavPersonalizationDisabled>
+    <label>Field Inventory</label>
+    <navType>Standard</navType>
+${overrides}${APP_TABS.map(t => `    <tabs>${t}</tabs>\n`).join('')}    <uiType>Lightning</uiType>
+</CustomApplication>
+`);
+
+// ---------- profiles ----------
+function profile(name, office) {
+  const rtv = (rt, def) => `    <recordTypeVisibilities>\n        <default>${def}</default>\n        <recordType>${rt}</recordType>\n        <visible>true</visible>\n    </recordTypeVisibilities>\n`;
+  const la = (layoutName, rt) => `    <layoutAssignments>\n        <layout>${layoutName}</layout>\n${rt ? `        <recordType>${rt}</recordType>\n` : ''}    </layoutAssignments>\n`;
+  w(`profiles/${name}.profile-meta.xml`, `${H}<Profile ${NS}>
+    <applicationVisibilities>
+        <application>demo_p_Field_Inventory</application>
+        <default>true</default>
+        <visible>true</visible>
+    </applicationVisibilities>
+    <custom>true</custom>
+    <description>${DESC}${office ? ' (back office)' : ' (TM, ATM, CS, AD)'}</description>
+${la('Account-demo_p Hospital Layout', 'Account.demo_p_Hospital')}${la('Location-demo_p Location Layout')}${la('Visit-demo_p ESS Layout', 'Visit.demo_p_ESS')}${la('Visit-demo_p Audit Layout', 'Visit.demo_p_Audit')}${la('demo_p_Non_Serialized_Product__c-demo_p Stock Layout')}${la('demo_p_Scan_Line__c-demo_p Audit Line Layout')}${la('demo_p_ESS_Co_Owner__c-demo_p Co-Owner Layout')}${rtv('Account.demo_p_Hospital', true)}${rtv('Order.demo_p_ESS', true)}${rtv('Product2.demo_p_Device', true)}${rtv('ProductRequest.demo_p_Replenishment', true)}${rtv('ProductRequestLineItem.demo_p_Replenishment', true)}${rtv('Visit.demo_p_Audit', !!office)}${rtv('Visit.demo_p_ESS', !office)}    <userLicense>Salesforce</userLicense>
+    <userPermissions>
+        <enabled>true</enabled>
+        <name>LightningExperienceUser</name>
+    </userPermissions>
+</Profile>
+`);
+}
+profile('demo_p Field User', false);
+profile('demo_p Office User', true);
+
+// ---------- sharing rule: our hospitals (owned under demo_p_AD) -> Read for Back Office role ----------
+w('sharingRules/Account.sharingRules-meta.xml', `${H}<SharingRules ${NS}>
+    <sharingOwnerRules>
+        <fullName>demo_p_Hospitals_to_Back_Office</fullName>
+        <accessLevel>Read</accessLevel>
+        <accountSettings>
+            <caseAccessLevel>None</caseAccessLevel>
+            <contactAccessLevel>None</contactAccessLevel>
+            <opportunityAccessLevel>None</opportunityAccessLevel>
+        </accountSettings>
+        <description>${DESC}</description>
+        <label>FIM hospitals to Back Office</label>
+        <sharedTo>
+            <role>demo_p_Back_Office</role>
+        </sharedTo>
+        <sharedFrom>
+            <roleAndSubordinatesInternal>demo_p_AD</roleAndSubordinatesInternal>
+        </sharedFrom>
+    </sharingOwnerRules>
+</SharingRules>
+`);
+console.log('stage2 generated; fields with FLS:', flsFields.length, 'rep-editable:', repEditable.length);
+
+// ---------- admin/setup permission set (seed, scheduled job, tests run as the admin) ----------
+{
+  const rts = ['Account.demo_p_Hospital', 'Order.demo_p_ESS', 'Product2.demo_p_Device', 'ProductRequest.demo_p_Replenishment',
+    'ProductRequestLineItem.demo_p_Replenishment', 'Visit.demo_p_Audit', 'Visit.demo_p_ESS'];
+  const full = { c: 1, e: 1, d: 1 };
+  let x = `${H}<PermissionSet ${NS}>\n    <description>${DESC}: record types and fields for the admin who runs setup, the scenario job and tests</description>\n`;
+  for (const c of CLASSES) x += `    <classAccesses>\n        <apexClass>${c}</apexClass>\n        <enabled>true</enabled>\n    </classAccesses>\n`;
+  for (const c of Object.keys(CPERMS)) x += `    <customPermissions>\n        <enabled>true</enabled>\n        <name>${c}</name>\n    </customPermissions>\n`;
+  for (const f of flsFields) x += fieldPerm(fqn(f), !f.formula);
+  x += '    <hasActivationRequired>false</hasActivationRequired>\n    <label>FIM Demo Admin</label>\n';
+  const objs = { Contact: {}, Account: { c: 1, e: 1 }, Product2: { c: 1, e: 1 }, Location: { c: 1, e: 1 }, ProductItem: { c: 1, e: 1 },
+    Visit: { c: 1, e: 1 }, Order: { c: 1, e: 1 }, ProductRequest: { c: 1, e: 1 }, ProductRequestLineItem: { c: 1, e: 1 },
+    demo_p_Non_Serialized_Product__c: full, demo_p_Scan_Line__c: full, demo_p_ESS_Co_Owner__c: full };
+  for (const [obj, p] of Object.entries(objs).sort()) x += objPerm(obj, p);
+  for (const rt of rts) x += `    <recordTypeVisibilities>\n        <recordType>${rt}</recordType>\n        <visible>true</visible>\n    </recordTypeVisibilities>\n`;
+  for (const t of CUSTOM_TABS) x += `    <tabSettings>\n        <tab>${t}</tab>\n        <visibility>Visible</visibility>\n    </tabSettings>\n`;
+  x += '</PermissionSet>\n';
+  w('permissionsets/demo_p_Admin_Setup.permissionset-meta.xml', x);
+  console.log('admin setup permission set generated');
+}
