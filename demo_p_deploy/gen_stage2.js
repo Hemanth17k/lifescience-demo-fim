@@ -52,9 +52,15 @@ for (const [api, label] of Object.entries(CPERMS)) {
 }
 
 // ---------- permission sets ----------
-const READ_OBJS = ['Contact', 'Account', 'Product2', 'Location', 'ProductItem', 'Visit', 'Order', 'ProductRequest', 'ProductRequestLineItem',
+const READ_OBJS = ['WorkType', 'Pricebook2', 'Contact', 'Account', 'Product2', 'Location', 'ProductItem', 'Visit', 'Order', 'ProductRequest', 'ProductRequestLineItem',
   'demo_p_Non_Serialized_Product__c', 'demo_p_Scan_Line__c', 'demo_p_ESS_Co_Owner__c'];
 const CUSTOM_TABS = ['demo_p_Trunk_Inventory', 'demo_p_Hospital_Inventory', 'demo_p_Non_Serialized_Product__c'];
+// Managed packages' own triggers on OrderItem run WITH SECURITY_ENFORCED queries as the rep (found from debug logs): read-only access
+// Billing / CPQ triggers on OrderItem query Product2/Order/OrderItem fields as the rep (WITH SECURITY_ENFORCED, and they read fields
+// they only query when visible). Read-only access to all their fields; list from describe (managed_read_fields.json).
+const MANAGED = JSON.parse(fs.readFileSync(path.join(__dirname, 'managed_read_fields.json'), 'utf8'));
+const MANAGED_READ_FIELDS = MANAGED.fields;
+const MANAGED_READ_OBJS = MANAGED.objs;
 const CLASSES = ['demo_p_InventoryController', 'demo_p_EssController', 'demo_p_EssCreateController'];
 const APPROVAL_FIELDS = ['OrderItem.demo_p_Approval_Status__c', 'OrderItem.demo_p_Approval_Comment__c'];
 const RECON_FIELDS = ['demo_p_Scan_Line__c.demo_p_Recon__c'];
@@ -100,8 +106,8 @@ function permSet(api, label, opts) {
 const flsFields = fields.filter(f => !f.required);
 permSet('demo_p_Base', 'FIM Demo Base', {
   classes: CLASSES,
-  fields: flsFields.map(f => [fqn(f), false]),
-  objs: Object.fromEntries(READ_OBJS.map(o => [o, {}])),
+  fields: [...flsFields.map(f => [fqn(f), false]), ...MANAGED_READ_FIELDS.map(f => [f, false])],
+  objs: Object.fromEntries([...READ_OBJS, ...MANAGED_READ_OBJS].map(o => [o, {}])),
   tabs: ['demo_p_Non_Serialized_Product__c'],
 });
 // My Inventory / Hospital Inventory: reps and AD only (not Back Office)
@@ -112,7 +118,7 @@ const repOpts = label => ({
   fields: repEditable.map(f => [fqn(f), true]),
   objs: { Visit: { c: 1, e: 1 }, Order: { c: 1, e: 1 }, ProductRequest: { c: 1 }, ProductRequestLineItem: { c: 1 },
     demo_p_Scan_Line__c: { c: 1, e: 1, d: 1 }, demo_p_Non_Serialized_Product__c: { e: 1 }, demo_p_ESS_Co_Owner__c: { c: 1 } },
-  tabs: INVENTORY_TABS,
+  tabs: [...INVENTORY_TABS, 'demo_p_New_ESS'],
 });
 permSet('demo_p_TM', 'FIM Territory Manager', repOpts());
 permSet('demo_p_ATM', 'FIM Associate TM', repOpts());
@@ -139,7 +145,7 @@ permSet('demo_p_Recon', 'FIM Recon', {
 permSet('demo_p_Recon_Admin', 'FIM Recon Admin', { cperms: ['demo_p_Recon_Admin'], objs: { Visit: { c: 1, e: 1, va: 1 } } });
 
 // ---------- layouts ----------
-function layout(name, sections) {
+function layout(name, sections, actions) {
   let x = `${H}<Layout ${NS}>\n`;
   for (const [label, items] of sections) {
     const half = Math.ceil(items.length / 2);
@@ -152,6 +158,13 @@ function layout(name, sections) {
     }
     x += '        <style>TwoColumnsTopToBottom</style>\n    </layoutSections>\n';
   }
+  if (actions && actions.length) {
+    x += '    <platformActionList>\n        <actionListContext>Record</actionListContext>\n';
+    [...actions, ['Edit', 'StandardButton']].forEach(([a, t], i) => {
+      x += `        <platformActionListItems>\n            <actionName>${a}</actionName>\n            <actionType>${t || 'QuickAction'}</actionType>\n            <sortOrder>${i}</sortOrder>\n        </platformActionListItems>\n`;
+    });
+    x += '    </platformActionList>\n';
+  }
   x += '    <showEmailCheckbox>false</showEmailCheckbox>\n    <showHighlightsPanel>false</showHighlightsPanel>\n    <showInteractionLogPanel>false</showInteractionLogPanel>\n    <showRunAssignmentRulesCheckbox>false</showRunAssignmentRulesCheckbox>\n    <showSubmitAndAttachButton>false</showSubmitAndAttachButton>\n</Layout>\n';
   w(`layouts/${name}.layout-meta.xml`, x);
 }
@@ -160,12 +173,12 @@ layout('Visit-demo_p ESS Layout', [
   ['ESS', [['AccountId', E], ['PlaceId', Q], ['PlannedVisitStartTime', Q], ['demo_p_ESS_Status__c', R], ['demo_p_Order__c', R], ['OwnerId', R],
     ['demo_p_Approval_Lines_Pending__c', R], ['demo_p_Approver__c', R], ['demo_p_Submitted_On__c', R], ['demo_p_Started_Offline__c', R], ['demo_p_Submitted_Offline__c', R]]],
   ['Sent to SAP (simulated)', [['demo_p_SAP_Log__c', R]]],
-]);
+], [['Visit.demo_p_Open_ESS']]);
 layout('Visit-demo_p Audit Layout', [
   ['Audit', [['PlaceId', Q], ['AccountId', E], ['PlannedVisitStartTime', Q], ['demo_p_Audit_Type__c', E], ['demo_p_Audit_Status__c', R], ['demo_p_Due_Date__c', E],
     ['OwnerId', R], ['demo_p_First_Scan_On__c', R], ['demo_p_Submitted_On__c', R], ['demo_p_Started_Offline__c', R], ['demo_p_Submitted_Offline__c', R]]],
 ]);
-layout('Account-demo_p Hospital Layout', [['Hospital', [['Name', Q], ['demo_p_Hospital_Code__c', E], ['OwnerId', R], ['ParentId', E], ['Phone', E]]]]);
+layout('Account-demo_p Hospital Layout', [['Hospital', [['Name', Q], ['demo_p_Hospital_Code__c', E], ['OwnerId', R], ['ParentId', E], ['Phone', E]]]], [['Account.demo_p_New_ESS']]);
 layout('Location-demo_p Location Layout', [['Location', [['Name', Q], ['LocationType', Q], ['demo_p_Rep__c', E], ['demo_p_Account__c', E], ['IsInventoryLocation', E], ['demo_p_Is_Demo__c', R], ['ParentLocationId', E], ['OwnerId', R]]]]);
 layout('demo_p_Non_Serialized_Product__c-demo_p Stock Layout', [['Stock', [['Name', R], ['demo_p_Product__c', E], ['demo_p_Location__c', E], ['demo_p_Lot_Number__c', E], ['demo_p_Serial_Number__c', E],
   ['demo_p_Expiration_Date__c', E], ['demo_p_Quantity__c', E], ['demo_p_Expiry_Band__c', R], ['demo_p_Product_Item__c', R], ['OwnerId', R]]]]);
@@ -175,15 +188,17 @@ layout('demo_p_Scan_Line__c-demo_p Audit Line Layout', [['Audit Line', [['Name',
 layout('demo_p_ESS_Co_Owner__c-demo_p Co-Owner Layout', [['ESS Co-Owner', [['Name', R], ['demo_p_Visit__c', E], ['demo_p_User__c', E], ['OwnerId', R]]]]);
 
 // ---------- record pages ----------
-function recordPage(api, label, sobject) {
-  const region = (name, comp) => `    <flexiPageRegions>
-        <itemInstances>
+function recordPage(api, label, sobject, extra) {
+  extra = extra || {};
+  const item = comp => `        <itemInstances>
             <componentInstance>
                 <componentName>${comp}</componentName>
                 <identifier>${comp.replace(':', '_')}</identifier>
             </componentInstance>
         </itemInstances>
-        <name>${name}</name>
+`;
+  const region = (name, comp) => `    <flexiPageRegions>
+${[...(extra[name] || []), comp].map(item).join('')}        <name>${name}</name>
         <type>Region</type>
     </flexiPageRegions>
 `;
@@ -199,11 +214,24 @@ ${region('header', 'force:highlightsPanel')}${region('main', 'force:detailPanel'
 }
 recordPage('demo_p_Hospital_Page', 'FIM Hospital', 'Account');
 recordPage('demo_p_Location_Page', 'FIM Location', 'Location');
+recordPage('demo_p_Visit_ESS_Page', 'FIM ESS', 'Visit', { main: ['c:demo_p_essHub'], sidebar: ['c:demo_p_essSapPanel', 'c:demo_p_essCoOwners'] });
+
+// ---------- quick actions (LWC) ----------
+for (const [api, label, lwc] of [['Visit.demo_p_Open_ESS', 'Open ESS', 'demo_p_essHub'], ['Account.demo_p_New_ESS', 'New ESS', 'demo_p_essCreate']]) {
+  w(`quickActions/${api}.quickAction-meta.xml`, `${H}<QuickAction ${NS}>
+    <label>${label}</label>
+    <lightningWebComponent>${lwc}</lightningWebComponent>
+    <optionsCreateFeedItem>false</optionsCreateFeedItem>
+    <type>LightningWebComponent</type>
+</QuickAction>
+`);
+}
 
 // ---------- tabs ----------
 w('tabs/demo_p_Non_Serialized_Product__c.tab-meta.xml', `${H}<CustomTab ${NS}>\n    <customObject>true</customObject>\n    <motif>Custom98: Box</motif>\n</CustomTab>\n`);
 for (const [api, label, lwc, motif] of [['demo_p_Trunk_Inventory', 'My Inventory', 'demo_p_trunkInventory', 'Custom31: Truck'],
-  ['demo_p_Hospital_Inventory', 'Hospital Inventory', 'demo_p_hospitalInventory', 'Custom7: Hospital']]) {
+  ['demo_p_Hospital_Inventory', 'Hospital Inventory', 'demo_p_hospitalInventory', 'Custom7: Hospital'],
+  ['demo_p_New_ESS', 'New ESS', 'demo_p_essCreate', 'Custom18: Form']]) {
   w(`tabs/${api}.tab-meta.xml`, `${H}<CustomTab ${NS}>\n    <label>${label}</label>\n    <lwcComponent>${lwc}</lwcComponent>\n    <motif>${motif}</motif>\n</CustomTab>\n`);
 }
 
@@ -211,11 +239,12 @@ for (const [api, label, lwc, motif] of [['demo_p_Trunk_Inventory', 'My Inventory
 const PROFILES = ['demo_p Field User', 'demo_p Office User'];
 let overrides = '';
 for (const p of PROFILES) {
-  for (const [page, obj, rtName] of [['demo_p_Hospital_Page', 'Account', 'Account.demo_p_Hospital'], ['demo_p_Location_Page', 'Location', null]]) {
+  for (const [page, obj, rtName, ff] of [['demo_p_Hospital_Page', 'Account', 'Account.demo_p_Hospital', 'Large'], ['demo_p_Location_Page', 'Location', null, 'Large'],
+      ['demo_p_Visit_ESS_Page', 'Visit', 'Visit.demo_p_ESS', 'Large'], ['demo_p_Visit_ESS_Page', 'Visit', 'Visit.demo_p_ESS', 'Small']]) {
     overrides += `    <profileActionOverrides>
         <actionName>View</actionName>
         <content>${page}</content>
-        <formFactor>Large</formFactor>
+        <formFactor>${ff}</formFactor>
         <pageOrSobjectType>${obj}</pageOrSobjectType>
 ${rtName ? `        <recordType>${rtName}</recordType>\n` : ''}        <type>Flexipage</type>
         <profile>${p}</profile>
@@ -223,7 +252,7 @@ ${rtName ? `        <recordType>${rtName}</recordType>\n` : ''}        <type>Fle
 `;
   }
 }
-const APP_TABS = ['demo_p_Trunk_Inventory', 'demo_p_Hospital_Inventory', 'standard-Visit', 'standard-Account', 'standard-Location', 'demo_p_Non_Serialized_Product__c', 'standard-ProductRequest'];
+const APP_TABS = ['demo_p_Trunk_Inventory', 'demo_p_Hospital_Inventory', 'demo_p_New_ESS', 'standard-Visit', 'standard-Account', 'standard-Location', 'demo_p_Non_Serialized_Product__c', 'standard-ProductRequest'];
 w('applications/demo_p_Field_Inventory.app-meta.xml', `${H}<CustomApplication ${NS}>
     <brand>
         <headerColor>#0B5CAB</headerColor>

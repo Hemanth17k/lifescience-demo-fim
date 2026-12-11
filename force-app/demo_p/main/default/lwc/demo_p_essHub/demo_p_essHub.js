@@ -1,0 +1,160 @@
+/**
+ * demo_p ESS Hub (Stage 4): one component for online and offline.
+ * Reads: cacheable getEssContext + LDS related list of lines. Writes: lightning/uiRecordApi only (offline drafts).
+ * All business rules run on the server when the status changes.
+ */
+import { LightningElement, api, wire } from 'lwc';
+import { ShowToastEvent } from 'lightning/platformShowToastEvent';
+import { createRecord, updateRecord, deleteRecord } from 'lightning/uiRecordApi';
+import { getRelatedListRecords } from 'lightning/uiRelatedListApi';
+import getEssContext from '@salesforce/apex/demo_p_EssController.getEssContext';
+import { refreshSilently, onReconnect, isOnline } from 'c/demo_p_refreshLib';
+
+const LINE_FIELDS = ['Id', 'Product2Id', 'PricebookEntryId', 'UnitPrice', 'Quantity', 'demo_p_Lot_Number__c', 'demo_p_Serial_Number__c',
+    'demo_p_Expiration_Date__c', 'demo_p_Reason__c', 'demo_p_Replenish__c', 'demo_p_Stock__c', 'demo_p_Stock_Owner__c', 'demo_p_Not_In_Stock__c',
+    'demo_p_Approval_Status__c', 'demo_p_Client_Key__c'].map((f) => 'OrderItem.' + f);
+
+export default class Demo_p_essHub extends LightningElement {
+    @api recordId;
+    ctxWire;
+    linesWire;
+    ctx;
+    rawLines = [];
+    refreshing = false;
+    offline = !isOnline();
+    busy = false;
+    didInitialRefresh = false;
+    unsubscribe;
+
+    @wire(getEssContext, { visitId: '$recordId' })
+    handleCtx(result) {
+        this.ctxWire = result;
+        if (result.data) this.ctx = result.data;
+        if (!this.didInitialRefresh && (result.data || result.error)) {
+            this.didInitialRefresh = true;
+            Promise.resolve().then(() => this.refresh());
+        }
+    }
+
+    @wire(getRelatedListRecords, { parentRecordId: '$orderId', relatedListId: 'OrderItems', fields: LINE_FIELDS, pageSize: 200 })
+    handleLines(result) {
+        this.linesWire = result;
+        if (result.data) this.rawLines = result.data.records || [];
+    }
+
+    connectedCallback() { this.unsubscribe = onReconnect(() => this.refresh()); }
+    disconnectedCallback() { if (this.unsubscribe) this.unsubscribe(); }
+
+    get orderId() { return this.ctx ? this.ctx.orderId : undefined; }
+    get servedAt() { return this.ctx ? this.ctx.servedAt : null; }
+    get editable() { return !!(this.ctx && this.ctx.isOpen && this.ctx.isCreator); }
+    get readOnlyReason() {
+        if (!this.ctx) return '';
+        if (!this.ctx.isOpen) return 'This ESS is ' + this.ctx.status + '. It is read-only.';
+        if (!this.ctx.isCreator) return 'You are a co-owner of this ESS. Only ' + this.ctx.ownerName + ' can add or change lines.';
+        return '';
+    }
+
+    /** Lines flattened for the children, with names and badges worked out from primed data. */
+    get lines() {
+        if (!this.ctx) return [];
+        const catalog = new Map(this.ctx.catalog.map((c) => [c.productId, c]));
+        const trunkByOwner = new Map(this.ctx.trunks.map((t) => [t.ownerId, t]));
+        return this.rawLines.map((r) => {
+            const f = r.fields;
+            const v = (k) => (f[k] ? f[k].value : null);
+            const product = catalog.get(v('Product2Id')) || {};
+            const owner = v('demo_p_Stock_Owner__c') || this.ctx.ownerId;
+            const trunk = trunkByOwner.get(owner);
+            const lot = v('demo_p_Lot_Number__c'), serial = v('demo_p_Serial_Number__c');
+            const up = (x) => (x || '').toUpperCase();
+            const inTrunk = v('demo_p_Not_In_Stock__c') ? false : !!(trunk && trunk.rows.some((s) => s.productId === v('Product2Id') &&
+                (serial ? up(s.serialNumber) === up(serial) : up(s.lotNumber) === up(lot))));
+            const reason = v('demo_p_Reason__c');
+            const replenish = !!v('demo_p_Replenish__c');
+            return {
+                id: r.id, productId: v('Product2Id'), name: product.name || 'Product', catalogNumber: product.catalogNumber,
+                lot, serial, ident: serial ? 'SN ' + serial : 'Lot ' + (lot || '-'), expiry: v('demo_p_Expiration_Date__c'),
+                reason, replenish, unitPrice: v('UnitPrice'), stockOwner: owner, stockLabel: trunk ? trunk.label : 'Trunk',
+                inTrunk, approvalStatus: v('demo_p_Approval_Status__c'),
+                needsApproval: replenish && inTrunk && this.ctx.approvalReasons.includes(reason),
+                noCharge: this.ctx.noChargeReasons.includes(reason)
+            };
+        });
+    }
+
+    async refresh() {
+        this.offline = !isOnline();
+        if (this.offline) return;
+        this.refreshing = true;
+        await refreshSilently({ key: 'essHub-' + this.recordId, wiredResults: [this.ctxWire, this.linesWire], recordIds: [this.recordId] });
+        this.refreshing = false;
+        this.offline = !isOnline();
+    }
+
+    async handleAddLine(e) {
+        if (!this.editable) return;
+        const fields = { ...e.detail, OrderId: this.ctx.orderId, Quantity: 1 };
+        this.busy = true;
+        try {
+            await createRecord({ apiName: 'OrderItem', fields });
+            if (this.ctx.status === 'New' && this.rawLines.length === 0) {
+                await updateRecord({ fields: { Id: this.recordId, demo_p_ESS_Status__c: 'Incomplete', demo_p_Started_Offline__c: !isOnline() } });
+            }
+            this.toast('Added', '', 'success');
+        } catch (err) {
+            this.toast('Could not add the line', this.message(err), 'error');
+        } finally {
+            this.busy = false;
+            this.refreshLinesQuietly();
+        }
+    }
+
+    async handleUpdateLine(e) {
+        if (!this.editable) return;
+        try {
+            await updateRecord({ fields: { Id: e.detail.id, ...e.detail.fields } });
+        } catch (err) {
+            this.toast('Could not change the line', this.message(err), 'error');
+        } finally {
+            this.refreshLinesQuietly();
+        }
+    }
+
+    async handleDeleteLine(e) {
+        if (!this.editable) return;
+        try {
+            await deleteRecord(e.detail.id);
+        } catch (err) {
+            this.toast('Could not delete the line', this.message(err), 'error');
+        } finally {
+            this.refreshLinesQuietly();
+        }
+    }
+
+    async handleSubmit() {
+        if (!this.editable) return;
+        this.busy = true;
+        try {
+            await updateRecord({ fields: { Id: this.recordId, demo_p_ESS_Status__c: 'Submitted', demo_p_Submitted_Offline__c: !isOnline() } });
+            this.toast(isOnline() ? 'ESS submitted' : 'ESS saved; it will submit when you are back online', '', 'success');
+        } catch (err) {
+            this.toast('Could not submit', this.message(err), 'error');
+        } finally {
+            this.busy = false;
+            this.refresh();
+        }
+    }
+
+    refreshLinesQuietly() {
+        if (isOnline() && this.linesWire) refreshSilently({ key: 'essLines-' + this.recordId, wiredResults: [this.linesWire] });
+    }
+
+    message(err) {
+        const b = err && err.body;
+        if (b && b.output && b.output.errors && b.output.errors.length) return b.output.errors[0].message;
+        if (b && b.message) return b.message;
+        return (err && err.message) || 'Unknown error';
+    }
+    toast(title, message, variant) { this.dispatchEvent(new ShowToastEvent({ title, message, variant })); }
+}

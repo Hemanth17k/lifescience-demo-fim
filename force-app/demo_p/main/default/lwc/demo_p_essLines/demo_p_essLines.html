@@ -1,0 +1,22 @@
+<template>
+    <template lwc:if={isEmpty}><p class="slds-p-around_small slds-text-color_weak">No lines yet. Add products first.</p></template>
+    <template for:each={rows} for:item="l">
+        <div key={l.id} class="slds-box slds-box_x-small slds-m-bottom_x-small">
+            <div class="slds-grid slds-grid_align-spread">
+                <div>
+                    <p class="slds-text-title_bold">{l.name}</p>
+                    <p class="slds-text-body_small">{l.ident} · from {l.stockLabel} · {l.priceLabel}</p>
+                </div>
+                <lightning-button-icon icon-name="utility:delete" alternative-text="Delete line" data-id={l.id} onclick={handleDelete} disabled={disabled}></lightning-button-icon>
+            </div>
+            <div class="slds-m-top_xx-small">
+                <template lwc:if={l.needsApproval}><span class="slds-badge slds-theme_warning">Needs AD approval</span></template>
+                <template lwc:if={l.notInTrunk}><span class="slds-badge slds-theme_error">Not in trunk</span></template>
+                <template lwc:if={l.approvalStatus}><span class="slds-badge">{l.approvalStatus}</span></template>
+            </div>
+            <lightning-combobox label="Reason for charge" value={l.reason} options={reasonOptions} data-id={l.id} onchange={handleReason} disabled={disabled}></lightning-combobox>
+            <lightning-input type="toggle" label="Replenish" checked={l.replenish} data-id={l.id} onchange={handleReplenish}
+                disabled={l.replenishDisabled} message-toggle-active="Yes" message-toggle-inactive="No"></lightning-input>
+        </div>
+    </template>
+</template>

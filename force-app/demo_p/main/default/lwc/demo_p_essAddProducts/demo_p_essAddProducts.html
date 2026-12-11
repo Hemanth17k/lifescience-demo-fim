@@ -1,0 +1,18 @@
+<template>
+    <div class="slds-p-vertical_x-small">
+        <template lwc:if={showStockFrom}>
+            <lightning-combobox label="Stock from" value={owner} options={stockOptions} onchange={handleStockFrom} disabled={disabled}></lightning-combobox>
+        </template>
+        <div class="slds-m-top_small">
+            <lightning-input class="scan-input" label="Scan or type a barcode / catalogue number, then Enter" value={scanText}
+                onchange={handleScanText} onkeydown={handleScanKey} disabled={disabled}></lightning-input>
+        </div>
+        <template lwc:if={hasCamera}>
+            <lightning-button class="slds-m-top_x-small" label="Scan with camera" icon-name="utility:scan" onclick={handleCamera} disabled={disabled}></lightning-button>
+        </template>
+        <div class="slds-m-top_medium slds-text-title_caps">Add by hand</div>
+        <lightning-combobox label="Product" value={manualProduct} options={productOptions} onchange={handleManualProduct} disabled={disabled}></lightning-combobox>
+        <lightning-input label={manualPlaceholder} value={manualLotSerial} onchange={handleManualLot} disabled={disabled}></lightning-input>
+        <lightning-button class="slds-m-top_x-small" label="Add" variant="brand" onclick={handleManualAdd} disabled={disabled}></lightning-button>
+    </div>
+</template>

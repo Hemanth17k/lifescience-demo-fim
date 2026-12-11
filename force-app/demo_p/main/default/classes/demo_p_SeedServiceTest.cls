@@ -20,6 +20,8 @@ private class demo_p_SeedServiceTest {
 
     @IsTest
     static void dataNeedsUsersFirst() {
+        // users are not test-isolated: once the real seed has run, the guard can't fire
+        if ([SELECT COUNT() FROM User WHERE Username LIKE '%.demo_p@fimdemo-%'] > 0) return;
         try {
             demo_p_SeedService.seedData();
             System.assert(false, 'expected SeedException');

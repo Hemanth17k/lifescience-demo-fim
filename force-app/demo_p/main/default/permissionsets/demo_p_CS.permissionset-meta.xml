@@ -322,4 +322,8 @@
         <tab>demo_p_Hospital_Inventory</tab>
         <visibility>Visible</visibility>
     </tabSettings>
+    <tabSettings>
+        <tab>demo_p_New_ESS</tab>
+        <visibility>Visible</visibility>
+    </tabSettings>
 </PermissionSet>

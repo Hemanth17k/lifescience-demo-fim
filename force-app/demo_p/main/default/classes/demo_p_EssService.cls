@@ -9,6 +9,8 @@ public without sharing class demo_p_EssService {
     public static final Set<String> NEEDS_APPROVAL = new Set<String>{
         'Opened/Unused - No Charge', 'Demo In Field (Non-sterile use)', 'Evaluation - No Charge' };
 
+    static final String BILLING_DAY = Schema.SObjectType.Order.fields.getMap().containsKey('blng__billingdayofmonth__c') ? 'blng__BillingDayOfMonth__c' : null;
+
     public static Boolean isNoCharge(String reason) { return NO_CHARGE.contains(reason); }
 
     public static void beforeInsert(List<Visit> visits) {
@@ -28,6 +30,8 @@ public without sharing class demo_p_EssService {
             Order o = new Order(AccountId = v.AccountId, EffectiveDate = Date.today(), Status = 'Draft', Pricebook2Id = pb,
                                 demo_p_Visit__c = v.Id, OwnerId = v.OwnerId);
             o.put('RecordTypeId', rt);
+            // Billing's rules need a billing day; other demos' flow sets it but skips our Orders, so we set the same default
+            if (BILLING_DAY != null) o.put(BILLING_DAY, '1');
             orders.add(o);
         }
         insert orders;

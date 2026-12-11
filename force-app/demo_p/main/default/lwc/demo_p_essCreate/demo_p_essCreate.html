@@ -1,0 +1,15 @@
+<template>
+    <lightning-card title="New ESS" icon-name="standard:visit_templates">
+        <div class="slds-p-horizontal_small">
+            <template lwc:if={offline}><p class="slds-text-color_error slds-m-bottom_small">You're offline. Create the ESS when you have a connection; you can add lines offline after that.</p></template>
+            <lightning-combobox label="Hospital" value={accountId} options={hospitals} onchange={handleHospital} required></lightning-combobox>
+            <template lwc:if={hasCandidates}>
+                <lightning-checkbox-group class="slds-m-top_small" label="Co-owners (optional)" options={candidates} value={coOwnerIds} onchange={handleCoOwners}></lightning-checkbox-group>
+            </template>
+            <div class="slds-m-top_medium">
+                <lightning-button label="Cancel" onclick={handleCancel}></lightning-button>
+                <lightning-button class="slds-m-left_x-small" label="Create ESS" variant="brand" onclick={handleCreate} disabled={createDisabled}></lightning-button>
+            </div>
+        </div>
+    </lightning-card>
+</template>

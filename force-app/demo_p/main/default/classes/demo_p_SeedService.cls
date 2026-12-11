@@ -94,11 +94,17 @@ public without sharing class demo_p_SeedService {
             if (!wt.containsKey(n)) { WorkType w = new WorkType(Name = n, EstimatedDuration = 1, DurationType = 'Hours'); newWt.add(w); wt.put(n, w); }
         }
         insert newWt;
+        // WorkType is Private: share both read-only with the demo_p roles (AD and below, Back Office)
+        List<WorkTypeShare> wtShares = new List<WorkTypeShare>();
+        for (Group g : [SELECT Id FROM Group WHERE (Type = 'RoleAndSubordinates' AND DeveloperName = 'demo_p_AD') OR (Type = 'Role' AND DeveloperName = 'demo_p_Back_Office')]) {
+            for (WorkType w : wt.values()) wtShares.add(new WorkTypeShare(ParentId = w.Id, UserOrGroupId = g.Id, AccessLevel = 'Read', RowCause = 'Manual'));
+        }
+        Database.insert(wtShares, false); // already shared = fine
 
         // settings
         demo_p_Settings__c s = demo_p_Settings__c.getOrgDefaults();
         if (s == null || s.Id == null) s = new demo_p_Settings__c(SetupOwnerId = UserInfo.getOrganizationId());
-        s.demo_p_Triggers_On__c = true;
+        if (s.Id == null) s.demo_p_Triggers_On__c = true; // first seed only: never flips the kill switch back on
         if (s.demo_p_Expiring_Days__c == null) s.demo_p_Expiring_Days__c = 90;
         s.demo_p_Back_Office_User__c = u.get('dpbo');
         s.demo_p_ESS_WorkType_Id__c = wt.get('Electronic Sticker Sheet').Id;

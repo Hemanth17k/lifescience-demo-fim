@@ -1,0 +1,21 @@
+<template>
+    <lightning-card title="Co-owners" icon-name="standard:team_member">
+        <div class="slds-p-horizontal_small">
+            <template lwc:if={isEmpty}><p class="slds-text-color_weak">No co-owners.</p></template>
+            <template for:each={coOwners} for:item="c">
+                <div key={c.id} class="slds-grid slds-grid_align-spread slds-p-vertical_xx-small">
+                    <span>{c.name}</span>
+                    <template lwc:if={canEdit}>
+                        <lightning-button-icon icon-name="utility:close" alternative-text="Remove" variant="bare" data-id={c.id} onclick={handleRemove}></lightning-button-icon>
+                    </template>
+                </div>
+            </template>
+            <template lwc:if={canEdit}>
+                <div class="slds-grid slds-grid_vertical-align-end slds-m-top_x-small">
+                    <lightning-combobox class="slds-col" label="Add co-owner" value={picked} options={options} onchange={handlePick}></lightning-combobox>
+                    <lightning-button class="slds-m-left_x-small" label="Add" onclick={handleAdd} disabled={addDisabled}></lightning-button>
+                </div>
+            </template>
+        </div>
+    </lightning-card>
+</template>
