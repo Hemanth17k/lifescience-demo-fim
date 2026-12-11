@@ -30,7 +30,9 @@ private class demo_p_EssTest {
         System.runAs(tm) {
             visitId = demo_p_EssCreateController.createEss(hosp('HOSP-A'), new List<Id>{ cs.Id });
         }
-        Visit v = [SELECT Id, OwnerId, VisitorId, demo_p_Order__c, demo_p_ESS_Status__c, demo_p_Order__r.Status, demo_p_Order__r.Pricebook2Id FROM Visit WHERE Id = :visitId];
+        Visit v = [SELECT Id, OwnerId, VisitorId, demo_p_Order__c, demo_p_ESS_Status__c, demo_p_Order__r.Status, demo_p_Order__r.Pricebook2Id,
+                          demo_p_Form_Type__c, demo_p_Notes__c, demo_p_Patient_Details__c FROM Visit WHERE Id = :visitId];
+        System.assert(v.demo_p_Form_Type__c == null && v.demo_p_Notes__c == null && v.demo_p_Patient_Details__c == null, 'optional form fields stay blank');
         System.assertNotEquals(null, v.demo_p_Order__c, 'Order created');
         System.assertEquals(tm.Id, v.OwnerId);
         System.assertEquals(tm.Id, v.VisitorId, 'Visitor defaults to the rep who owns the ESS');
@@ -125,6 +127,25 @@ private class demo_p_EssTest {
             } catch (AuraHandledException e) {
                 System.assert(e.getMessage().contains('trunk'), e.getMessage());
             }
+        }
+    }
+
+    @IsTest
+    static void newFormSavesFields() {
+        User tm = u('dptm'), cs = u('dpcs');
+        System.runAs(tm) {
+            Date d = Date.today().addDays(3);
+            demo_p_EssCreateController.Created c = demo_p_EssCreateController.createForm(hosp('HOSP-A'), d, new List<Id>{ cs.Id }, 'Case cover', 'Bring sizers', 'MRN 123');
+            Visit v = [SELECT Name, PlannedVisitStartTime, demo_p_Form_Type__c, demo_p_Notes__c, demo_p_Patient_Details__c, RecordType.DeveloperName, Account.Name
+                       FROM Visit WHERE Id = :c.visitId];
+            System.assertEquals('demo_p_ESS', v.RecordType.DeveloperName);
+            System.assertEquals(d, v.PlannedVisitStartTime.date(), 'visit date from the form');
+            System.assertEquals('Case cover', v.demo_p_Form_Type__c);
+            System.assertEquals('Bring sizers', v.demo_p_Notes__c);
+            System.assertEquals('MRN 123', v.demo_p_Patient_Details__c);
+            System.assertEquals(v.Name, c.visitName);
+            System.assertEquals(v.Account.Name, c.hospital);
+            System.assertEquals(1, c.coOwners.size(), 'co-owner names for the success panel');
         }
     }
 

@@ -1,5 +1,5 @@
 /**
- * demo_p lightweight FIM demo, Stage 4: create an ESS (online only, D7) and manage its co-owners.
+ * demo_p lightweight FIM demo, Stage 4: create an ESS (online only, D7; the "New Form" tab / hospital action) and manage its co-owners.
  */
 public with sharing class demo_p_EssCreateController {
     public class Option {
@@ -25,31 +25,72 @@ public with sharing class demo_p_EssCreateController {
         return res;
     }
 
+    /** What the New Form success panel shows. */
+    public class Created {
+        @AuraEnabled public Id visitId;
+        @AuraEnabled public String visitName;
+        @AuraEnabled public Datetime visitDate;
+        @AuraEnabled public String hospital;
+        @AuraEnabled public List<String> coOwners = new List<String>();
+    }
+
     @AuraEnabled
     public static Id createEss(Id accountId, List<Id> coOwnerIds) {
         try {
-            Map<Id, Id> trunk = demo_p_ReplenishmentService.trunksByRep(new Set<Id>{ UserInfo.getUserId() });
-            if (!trunk.containsKey(UserInfo.getUserId())) throw new EssException('You don\'t have a trunk, so you can\'t create an ESS.');
-            Visit v = new Visit(AccountId = accountId, PlaceId = trunk.get(UserInfo.getUserId()), PlannedVisitStartTime = System.now(),
-                                VisitTypeId = demo_p_Config.essWorkTypeId(), demo_p_ESS_Status__c = 'New');
-            v.put('RecordTypeId', demo_p_Config.rtId('Visit', 'demo_p_ESS'));
-            insert v;
-            addCoOwners(v.Id, coOwnerIds);
-            return v.Id;
+            return insertEss(accountId, coOwnerIds, null, null, null, null);
         } catch (Exception e) {
             throw aura(e);
         }
     }
 
+    /** New Form: visit date (today = now), co-owners and the optional Type / Notes / Patient Details. */
     @AuraEnabled
-    public static void addCoOwners(Id visitId, List<Id> userIds) {
+    public static Created createForm(Id accountId, Date visitDate, List<Id> coOwnerIds, String formType, String notes, String patientDetails) {
         try {
-            List<demo_p_ESS_Co_Owner__c> rows = new List<demo_p_ESS_Co_Owner__c>();
-            for (Id u : (userIds == null ? new List<Id>() : userIds)) rows.add(new demo_p_ESS_Co_Owner__c(demo_p_Visit__c = visitId, demo_p_User__c = u));
-            insert rows;
+            Id visitId = insertEss(accountId, coOwnerIds, visitDate, formType, notes, patientDetails);
+            Visit v = [SELECT Id, Name, PlannedVisitStartTime, Account.Name FROM Visit WHERE Id = :visitId];
+            Created c = new Created();
+            c.visitId = v.Id;
+            c.visitName = v.Name;
+            c.visitDate = v.PlannedVisitStartTime;
+            c.hospital = v.Account.Name;
+            if (coOwnerIds != null && !coOwnerIds.isEmpty()) {
+                for (User u : [SELECT Name FROM User WHERE Id IN :coOwnerIds ORDER BY Name]) c.coOwners.add(u.Name);
+            }
+            return c;
         } catch (Exception e) {
             throw aura(e);
         }
+    }
+
+    static Id insertEss(Id accountId, List<Id> coOwnerIds, Date visitDate, String formType, String notes, String patientDetails) {
+        Map<Id, Id> trunk = demo_p_ReplenishmentService.trunksByRep(new Set<Id>{ UserInfo.getUserId() });
+        if (!trunk.containsKey(UserInfo.getUserId())) throw new EssException('You don\'t have a trunk, so you can\'t create an ESS.');
+        Datetime start = visitDate == null ? System.now() : Datetime.newInstance(visitDate, System.now().time());
+        Visit v = new Visit(AccountId = accountId, PlaceId = trunk.get(UserInfo.getUserId()), PlannedVisitStartTime = start,
+                            VisitTypeId = demo_p_Config.essWorkTypeId(), demo_p_ESS_Status__c = 'New',
+                            demo_p_Form_Type__c = String.isBlank(formType) ? null : formType.trim(),
+                            demo_p_Notes__c = String.isBlank(notes) ? null : notes,
+                            demo_p_Patient_Details__c = String.isBlank(patientDetails) ? null : patientDetails);
+        v.put('RecordTypeId', demo_p_Config.rtId('Visit', 'demo_p_ESS'));
+        insert v;
+        insertCoOwners(v.Id, coOwnerIds);
+        return v.Id;
+    }
+
+    @AuraEnabled
+    public static void addCoOwners(Id visitId, List<Id> userIds) {
+        try {
+            insertCoOwners(visitId, userIds);
+        } catch (Exception e) {
+            throw aura(e);
+        }
+    }
+
+    static void insertCoOwners(Id visitId, List<Id> userIds) {
+        List<demo_p_ESS_Co_Owner__c> rows = new List<demo_p_ESS_Co_Owner__c>();
+        for (Id u : (userIds == null ? new List<Id>() : userIds)) rows.add(new demo_p_ESS_Co_Owner__c(demo_p_Visit__c = visitId, demo_p_User__c = u));
+        insert rows;
     }
 
     /** Rows are owned by the co-owner, so the creator removes them through the trigger's checks without sharing. */

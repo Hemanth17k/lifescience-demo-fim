@@ -1,6 +1,6 @@
 // Generates Stage 1 object/field/RT metadata (source format) under force-app/demo_p/main/default
 const fs = require('fs'); const path = require('path');
-const ROOT = 'C:/Users/HemanthKoti/Documents/LifeScience Demo/force-app/demo_p/main/default';
+const ROOT = process.env.DEMO_P_OUT || 'C:/Users/HemanthKoti/Documents/LifeScience Demo/force-app/demo_p/main/default';
 const H = '<?xml version="1.0" encoding="UTF-8"?>\n';
 const NS = 'xmlns="http://soap.sforce.com/2006/04/metadata"';
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -102,6 +102,10 @@ field('Visit', { api: 'demo_p_Submitted_Offline__c', label: 'Submitted Offline',
 field('Visit', { api: 'demo_p_Submitted_On__c', label: 'Submitted On', type: 'DateTime' });
 field('Visit', { api: 'demo_p_Order__c', label: 'ESS Order', type: 'Lookup', to: 'Order', rel: 'demo_p_ESS_Visits', relLabel: 'ESS Visits' });
 field('Visit', { api: 'demo_p_Scenario__c', label: 'Scenario', type: 'Text', len: 40 });
+// New Form (ESS create) optional fields, rep-editable
+field('Visit', { api: 'demo_p_Form_Type__c', label: 'Type', type: 'Text', len: 255 });
+field('Visit', { api: 'demo_p_Notes__c', label: 'Notes', type: 'LongTextArea', len: 32768, lines: 4 });
+field('Visit', { api: 'demo_p_Patient_Details__c', label: 'Patient Details', type: 'LongTextArea', len: 32768, lines: 4 });
 // ---------- Order ----------
 rt('Order', 'demo_p_ESS', 'ESS', [['Status', ['Draft', 'Activated'], 'Draft']]);
 field('Order', { api: 'demo_p_Visit__c', label: 'ESS Visit', type: 'Lookup', to: 'Visit', rel: 'demo_p_ESS_Orders', relLabel: 'ESS Orders' });
