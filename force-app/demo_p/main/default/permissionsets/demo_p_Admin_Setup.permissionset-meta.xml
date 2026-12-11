@@ -37,6 +37,10 @@
         <apexClass>demo_p_AuditCreateController</apexClass>
         <enabled>true</enabled>
     </classAccesses>
+    <classAccesses>
+        <apexClass>demo_p_HospitalSummaryController</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
     <customPermissions>
         <enabled>true</enabled>
         <name>demo_p_Field_Rep</name>

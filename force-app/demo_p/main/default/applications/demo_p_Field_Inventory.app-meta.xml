@@ -22,6 +22,15 @@
     </profileActionOverrides>
     <profileActionOverrides>
         <actionName>View</actionName>
+        <content>demo_p_Hospital_Page</content>
+        <formFactor>Small</formFactor>
+        <pageOrSobjectType>Account</pageOrSobjectType>
+        <recordType>Account.demo_p_Hospital</recordType>
+        <type>Flexipage</type>
+        <profile>demo_p Field User</profile>
+    </profileActionOverrides>
+    <profileActionOverrides>
+        <actionName>View</actionName>
         <content>demo_p_Location_Page</content>
         <formFactor>Large</formFactor>
         <pageOrSobjectType>Location</pageOrSobjectType>
@@ -66,8 +75,35 @@
     </profileActionOverrides>
     <profileActionOverrides>
         <actionName>View</actionName>
+        <content>demo_p_Order_ESS_Page</content>
+        <formFactor>Large</formFactor>
+        <pageOrSobjectType>Order</pageOrSobjectType>
+        <recordType>Order.demo_p_ESS</recordType>
+        <type>Flexipage</type>
+        <profile>demo_p Field User</profile>
+    </profileActionOverrides>
+    <profileActionOverrides>
+        <actionName>View</actionName>
+        <content>demo_p_Order_ESS_Page</content>
+        <formFactor>Small</formFactor>
+        <pageOrSobjectType>Order</pageOrSobjectType>
+        <recordType>Order.demo_p_ESS</recordType>
+        <type>Flexipage</type>
+        <profile>demo_p Field User</profile>
+    </profileActionOverrides>
+    <profileActionOverrides>
+        <actionName>View</actionName>
         <content>demo_p_Hospital_Page</content>
         <formFactor>Large</formFactor>
+        <pageOrSobjectType>Account</pageOrSobjectType>
+        <recordType>Account.demo_p_Hospital</recordType>
+        <type>Flexipage</type>
+        <profile>demo_p Office User</profile>
+    </profileActionOverrides>
+    <profileActionOverrides>
+        <actionName>View</actionName>
+        <content>demo_p_Hospital_Page</content>
+        <formFactor>Small</formFactor>
         <pageOrSobjectType>Account</pageOrSobjectType>
         <recordType>Account.demo_p_Hospital</recordType>
         <type>Flexipage</type>
@@ -119,8 +155,35 @@
     </profileActionOverrides>
     <profileActionOverrides>
         <actionName>View</actionName>
+        <content>demo_p_Order_ESS_Page</content>
+        <formFactor>Large</formFactor>
+        <pageOrSobjectType>Order</pageOrSobjectType>
+        <recordType>Order.demo_p_ESS</recordType>
+        <type>Flexipage</type>
+        <profile>demo_p Office User</profile>
+    </profileActionOverrides>
+    <profileActionOverrides>
+        <actionName>View</actionName>
+        <content>demo_p_Order_ESS_Page</content>
+        <formFactor>Small</formFactor>
+        <pageOrSobjectType>Order</pageOrSobjectType>
+        <recordType>Order.demo_p_ESS</recordType>
+        <type>Flexipage</type>
+        <profile>demo_p Office User</profile>
+    </profileActionOverrides>
+    <profileActionOverrides>
+        <actionName>View</actionName>
         <content>demo_p_Hospital_Page</content>
         <formFactor>Large</formFactor>
+        <pageOrSobjectType>Account</pageOrSobjectType>
+        <recordType>Account.demo_p_Hospital</recordType>
+        <type>Flexipage</type>
+        <profile>Admin</profile>
+    </profileActionOverrides>
+    <profileActionOverrides>
+        <actionName>View</actionName>
+        <content>demo_p_Hospital_Page</content>
+        <formFactor>Small</formFactor>
         <pageOrSobjectType>Account</pageOrSobjectType>
         <recordType>Account.demo_p_Hospital</recordType>
         <type>Flexipage</type>
@@ -167,6 +230,24 @@
         <formFactor>Small</formFactor>
         <pageOrSobjectType>Visit</pageOrSobjectType>
         <recordType>Visit.demo_p_Audit</recordType>
+        <type>Flexipage</type>
+        <profile>Admin</profile>
+    </profileActionOverrides>
+    <profileActionOverrides>
+        <actionName>View</actionName>
+        <content>demo_p_Order_ESS_Page</content>
+        <formFactor>Large</formFactor>
+        <pageOrSobjectType>Order</pageOrSobjectType>
+        <recordType>Order.demo_p_ESS</recordType>
+        <type>Flexipage</type>
+        <profile>Admin</profile>
+    </profileActionOverrides>
+    <profileActionOverrides>
+        <actionName>View</actionName>
+        <content>demo_p_Order_ESS_Page</content>
+        <formFactor>Small</formFactor>
+        <pageOrSobjectType>Order</pageOrSobjectType>
+        <recordType>Order.demo_p_ESS</recordType>
         <type>Flexipage</type>
         <profile>Admin</profile>
     </profileActionOverrides>

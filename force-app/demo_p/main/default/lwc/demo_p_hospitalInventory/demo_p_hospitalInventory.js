@@ -1,8 +1,10 @@
-import { LightningElement, wire } from 'lwc';
+import { LightningElement, api, wire } from 'lwc';
 import getHospitals from '@salesforce/apex/demo_p_InventoryController.getHospitals';
 import { refreshSilently, onReconnect, isOnline } from 'c/demo_p_refreshLib';
 
 export default class Demo_p_hospitalInventory extends LightningElement {
+    // set on the hospital record page: that hospital only, no picker
+    @api recordId;
     wired;
     data;
     selectedId;
@@ -21,7 +23,9 @@ export default class Demo_p_hospitalInventory extends LightningElement {
         }
         if (result.data) {
             this.data = result.data;
-            if (!this.selectedId || !this.data.places.some((p) => p.accountId === this.selectedId)) {
+            if (this.recordId) {
+                this.selectedId = this.recordId;
+            } else if (!this.selectedId ||!this.data.places.some((p) => p.accountId === this.selectedId)) {
                 this.selectedId = this.data.places.length ? this.data.places[0].accountId : null;
             }
         }
@@ -43,6 +47,12 @@ export default class Demo_p_hospitalInventory extends LightningElement {
         this.offline = !isOnline();
     }
 
+    get isPicker() {
+        return !this.recordId;
+    }
+    get title() {
+        return this.recordId ? 'Consignment Stock' : 'Hospital Inventory';
+    }
     get options() {
         return (this.data?.places || []).map((p) => ({ label: p.accountName, value: p.accountId }));
     }

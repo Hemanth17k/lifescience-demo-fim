@@ -1,0 +1,67 @@
+<template>
+    <lightning-card title="Hospital Summary" icon-name="standard:account">
+        <div slot="actions">
+            <c-demo_p_ui-data-age served-at={servedAt} refreshing={refreshing} offline={offline} onrefresh={refresh}></c-demo_p_ui-data-age>
+        </div>
+        <div class="slds-p-horizontal_small">
+            <template lwc:if={hasData}>
+                <div class="slds-grid slds-wrap slds-gutters_x-small">
+                    <div class="slds-col slds-size_1-of-2 slds-medium-size_1-of-3 slds-large-size_1-of-6 slds-p-bottom_x-small">
+                        <div class="slds-box slds-box_x-small slds-text-align_center">
+                            <p class="slds-text-title slds-truncate" title="Open ESS (New / Incomplete)">Open ESS</p>
+                            <p class="slds-text-heading_medium">{data.openEss}</p>
+                        </div>
+                    </div>
+                    <div class="slds-col slds-size_1-of-2 slds-medium-size_1-of-3 slds-large-size_1-of-6 slds-p-bottom_x-small">
+                        <div class="slds-box slds-box_x-small slds-text-align_center">
+                            <p class="slds-text-title slds-truncate" title="ESS submitted this month">ESS This Month</p>
+                            <p class="slds-text-heading_medium">{data.essSubmittedThisMonth}</p>
+                        </div>
+                    </div>
+                    <div class="slds-col slds-size_1-of-2 slds-medium-size_1-of-3 slds-large-size_1-of-6 slds-p-bottom_x-small">
+                        <div class="slds-box slds-box_x-small slds-text-align_center">
+                            <p class="slds-text-title slds-truncate" title="Consignment units on hand">Units on Hand</p>
+                            <p class="slds-text-heading_medium">{data.unitsOnHand}</p>
+                        </div>
+                    </div>
+                    <div class="slds-col slds-size_1-of-2 slds-medium-size_1-of-3 slds-large-size_1-of-6 slds-p-bottom_x-small">
+                        <div class="slds-box slds-box_x-small slds-text-align_center">
+                            <p class="slds-text-title slds-truncate" title="Expired consignment units">Expired Units</p>
+                            <p class={expiredClass}>{data.expiredUnits}</p>
+                        </div>
+                    </div>
+                    <div class="slds-col slds-size_1-of-2 slds-medium-size_1-of-3 slds-large-size_1-of-6 slds-p-bottom_x-small">
+                        <div class="slds-box slds-box_x-small slds-text-align_center">
+                            <p class="slds-text-title slds-truncate" title="Open audits (New / In Progress)">Open Audits</p>
+                            <p class="slds-text-heading_medium">{data.openAudits}</p>
+                        </div>
+                    </div>
+                    <div class="slds-col slds-size_1-of-2 slds-medium-size_1-of-3 slds-large-size_1-of-6 slds-p-bottom_x-small">
+                        <div class="slds-box slds-box_x-small slds-text-align_center">
+                            <p class="slds-text-title slds-truncate" title="Last audit result">Last Audit</p>
+                            <template lwc:if={hasLastAudit}>
+                                <p class="slds-text-body_regular slds-truncate">
+                                    <a href="#" onclick={openLastAudit} title={data.lastAuditStatus}>{data.lastAuditStatus}</a>
+                                </p>
+                                <p class="slds-text-body_small slds-text-color_weak">
+                                    <lightning-formatted-date-time value={data.lastAuditDate} time-zone="UTC"></lightning-formatted-date-time>
+                                </p>
+                            </template>
+                            <template lwc:else>
+                                <p class="slds-text-heading_medium slds-text-color_weak">—</p>
+                            </template>
+                        </div>
+                    </div>
+                </div>
+            </template>
+            <template lwc:elseif={error}>
+                <p class="slds-text-color_weak slds-p-around_small">Summary is not available right now.</p>
+            </template>
+            <template lwc:else>
+                <div class="slds-is-relative slds-p-around_large">
+                    <lightning-spinner alternative-text="Loading" size="small"></lightning-spinner>
+                </div>
+            </template>
+        </div>
+    </lightning-card>
+</template>
