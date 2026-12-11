@@ -86,3 +86,19 @@ New / In Progress past demo_p_Due_Date__c ──scenario job──► No Scan Su
 - [ ] Expired item shows red.
 - [ ] Rep can't add scans after submit; Recon column not editable for reps.
 - [ ] Recon Admin creates an audit from a Location; the rep gets the bell.
+
+## 6.6 As built (deployed to Demo 2026-12-11)
+
+| Item | As built | Why |
+|---|---|---|
+| Create Audit | **LWC quick action** `Location.demo_p_Create_Audit` (`demo_p_auditCreate`) on an office-only Location layout, not a screen flow. Assignee defaults to the Location owner; due date defaults to +7 days; warns if the Location already has an open audit. Server check: `demo_p_Recon_Admin`. | Same pattern as Stage 5. |
+| Start | No Start button: the **first scan** (scan-line trigger, so also after an offline sync) moves New → In Progress and stamps First Scan On. | One step fewer for the rep; reliable timestamp for Accounted. |
+| Rep lock | `demo_p_AuditLock`: reps can only move New → In Progress → Submitted; no scan changes after submit; tally rows office-only. Office (`demo_p_Recon` / Back Office) and our services are exempt. | |
+| Tally rows | Same object as scans (`demo_p_Scan_Line__c`, Row Type = Tally), owned by the audit owner. Recon is saved through `demo_p_AuditTallyController.saveAndRun` (needs `demo_p_Recon`). | Reps can read their own result; only the office changes it. |
+| Accounted | ESS lines are matched by **stock row at the audited Location, any quantity** (a used-up row has quantity 0 and is not in the Expected snapshot). Window is inclusive: First Scan On ≤ ESS Submitted On ≤ audit Submitted On. | D28. |
+| Review | Client-side preview (missing / extra per item) + confirm dialog before submit. | |
+| Tally card | Shown once submitted; office types Recon, Diff updates live, **Save Recon & Run**. Reps see it read-only. The hub sends a page refresh on submit so the card appears at once. | |
+| Overdue | `demo_p_AuditService.sweepOverdue()` → No Scan Submitted (Stage 8's job calls it). | |
+| List views | My Audits – Open (reps), Audits – Open / Discrepancy / No Scan Submitted / Completed. Location column is `PlaceId` (`Place` is silently dropped). | |
+
+Checked in the browser (2026-12-11): Jordan creates a Northgate audit → Tara gets it, scans COIL SN-COIL-0003, ASP L-ASP-2408 ×1 and an unexpected GS8F lot → review shows −1 / +1 → submit → Discrepancy (2 items), no Recon inputs for Tara → Jordan types +1 / −1, Run → Completed. Perfect Maple Ridge count → Completed, tally visible without reload. Trunk Accounted case, expired flag, overdue sweep, dedupe and locks are covered by `demo_p_Stage6Test`.

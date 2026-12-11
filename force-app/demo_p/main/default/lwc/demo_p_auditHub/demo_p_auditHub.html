@@ -6,7 +6,7 @@
         <div class="slds-p-horizontal_small">
             <template lwc:if={scope}>
                 <p class="slds-text-title_bold">{scope.locationName} · {scope.status}</p>
-                <p class="slds-text-body_small slds-text-color_weak">{scope.auditType} audit · due {scope.dueDate} · {scope.ownerName}</p>
+                <p class="slds-text-body_small slds-text-color_weak">{scope.auditType} audit · due {dueLabel} · {scope.ownerName}</p>
                 <template lwc:if={readOnlyReason}>
                     <div class="slds-box slds-box_x-small slds-theme_shade slds-m-vertical_x-small">{readOnlyReason}</div>
                 </template>

@@ -6,6 +6,7 @@ import { LightningElement, api } from 'lwc';
 import { ShowToastEvent } from 'lightning/platformShowToastEvent';
 import { notifyRecordUpdateAvailable } from 'lightning/uiRecordApi';
 import { RefreshEvent, registerRefreshHandler, unregisterRefreshHandler } from 'lightning/refresh';
+const fmtDate = (d) => (d ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(d)) : '');
 import getTally from '@salesforce/apex/demo_p_AuditTallyController.getTally';
 import saveAndRun from '@salesforce/apex/demo_p_AuditTallyController.saveAndRun';
 
@@ -37,7 +38,7 @@ export default class Demo_p_auditTally extends LightningElement {
         return (this.tally ? this.tally.rows : []).map((r) => {
             const recon = this.edits[r.id] !== undefined ? this.edits[r.id] : r.recon;
             const diff = r.scanned + r.accounted + recon - r.expected;
-            return { ...r, recon, diff, diffLabel: diff > 0 ? '+' + diff : String(diff),
+            return { ...r, recon, diff, expiry: fmtDate(r.expiry), diffLabel: diff > 0 ? '+' + diff : String(diff),
                 diffClass: 'slds-text-align_right ' + (diff === 0 ? 'slds-text-color_success' : 'slds-text-color_error slds-text-title_bold'),
                 expiryClass: r.expired ? 'slds-text-color_error' : '' };
         });

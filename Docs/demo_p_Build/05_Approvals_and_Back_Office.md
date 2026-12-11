@@ -86,6 +86,7 @@ ProductRequest (demo_p_Replenishment)  Submitted ──Ship──► In Progress
 | SAP panel extras | `ESS closed by back office`, `ESS discarded — stock not restored`. | Every status move leaves a trace. |
 | List views | 6 ESS (2 My ESS + 4 back office) and 2 replenishment (Open, In transit), shared with the demo_p roles only. | Other demos' users don't see them. |
 | Page refresh | The decision card and both actions send a page refresh; the ESS hub listens (`lightning/refresh`, registered on `this.template.host`). | Badges and the SAP panel update without a reload. |
-| Reps' and back office's Product Request access | `FieldServiceAccess` user permission in `demo_p_Base`. | Without it Lightning hides the Product Requests tab and won't open a request (same gap as `ManageIndustriesVisit` for Visit). |
+| Ship / Receive | Inside the ESS **Back Office** action: it lists the ESS's replenishment requests with Ship / Receive (`actOnRequest`). No Product Request tab; Jordan never needs the Product Request page. | The Product Request UI needs the Field Service Access user permission; we don't add Field Service permissions. |
+| System Administrator | Field Inventory app visible; our ESS / Audit / Hospital / Location pages inside this app only; layouts for our record types. Partial profile: nothing else on the shared admin profile changes. | Asked by the user. |
 
-Checked in the browser (2026-12-11): TM submits 2 no-charge lines → AD card shows both → approve 1, reject 1 with comment → PR owned by TM, pending 0, SAP panel updates live; Back Office list view, action shows only valid steps, PO Pending.
+Checked in the browser (2026-12-11): TM submits 2 no-charge lines → AD card shows both → approve 1, reject 1 with comment → PR owned by TM, pending 0, SAP panel updates live; Back Office list view, action shows only valid steps, PO Pending; Ship then Receive of PR-0309 from the Back Office panel, the unit shows in Tara's My Inventory.

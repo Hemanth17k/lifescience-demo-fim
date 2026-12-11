@@ -8,11 +8,12 @@ import { ShowToastEvent } from 'lightning/platformShowToastEvent';
 import { createRecord, updateRecord, deleteRecord } from 'lightning/uiRecordApi';
 import { getRelatedListRecords } from 'lightning/uiRelatedListApi';
 import { refreshApex } from '@salesforce/apex';
-import { registerRefreshHandler, unregisterRefreshHandler } from 'lightning/refresh';
+import { RefreshEvent, registerRefreshHandler, unregisterRefreshHandler } from 'lightning/refresh';
 import getAuditScope from '@salesforce/apex/demo_p_AuditController.getAuditScope';
 import getScans from '@salesforce/apex/demo_p_AuditController.getScans';
 import { refreshSilently, onReconnect, isOnline } from 'c/demo_p_refreshLib';
 
+const fmtDate = (d) => (d ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(d)) : '');
 const OBJ = 'demo_p_Scan_Line__c';
 const SCAN_FIELDS = ['Id', 'demo_p_Product__c', 'demo_p_Lot_Number__c', 'demo_p_Serial_Number__c', 'demo_p_Expiration_Date__c',
     'demo_p_Quantity__c', 'demo_p_Capture_Method__c', 'demo_p_Client_Key__c', 'demo_p_Row_Type__c'].map((f) => OBJ + '.' + f);
@@ -56,6 +57,7 @@ export default class Demo_p_auditHub extends LightningElement {
     }
     handlePageRefresh() { return this.refresh().then(() => true); }
 
+    get dueLabel() { return this.scope ? fmtDate(this.scope.dueDate) : ''; }
     get servedAt() { return this.scope ? this.scope.servedAt : null; }
     get editable() { return !!(this.scope && this.scope.isOpen && this.scope.isAssignee); }
     get readOnlyReason() {
@@ -143,6 +145,8 @@ export default class Demo_p_auditHub extends LightningElement {
             await updateRecord({ fields: { Id: this.recordId, demo_p_Audit_Status__c: 'Submitted', demo_p_Submitted_Offline__c: !isOnline() } });
             this.toast(isOnline() ? 'Audit submitted' : 'Audit saved; it will submit when you are back online',
                 isOnline() ? 'The tally is ready on this page.' : '', 'success');
+            // tally card (and the rest of the page) reload
+            this.dispatchEvent(new RefreshEvent());
         } catch (err) {
             this.toast('Could not submit', this.message(err), 'error');
         } finally {
