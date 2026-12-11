@@ -9,11 +9,11 @@ public without sharing class demo_p_SeedService {
 
     // alias -> [first, last, role, profile, permission sets (comma), offline]
     @TestVisible static final Map<String, List<String>> USERS = new Map<String, List<String>>{
-        'dptm'  => new List<String>{ 'Tara', 'Mendez (TM)', 'demo_p_TM', 'demo_p Field User', 'demo_p_Base,demo_p_TM', 'Y' },
-        'dpatm' => new List<String>{ 'Alex', 'Turner (ATM)', 'demo_p_ATM', 'demo_p Field User', 'demo_p_Base,demo_p_ATM', 'Y' },
-        'dpcs'  => new List<String>{ 'Casey', 'Shah (CS)', 'demo_p_CS', 'demo_p Field User', 'demo_p_Base,demo_p_CS', 'Y' },
-        'dpad'  => new List<String>{ 'Dana', 'Adler (AD)', 'demo_p_AD', 'demo_p Field User', 'demo_p_Base,demo_p_AD', 'N' },
-        'dpbo'  => new List<String>{ 'Jordan', 'Price (Back Office)', 'demo_p_Back_Office', 'demo_p Office User', 'demo_p_Base,demo_p_BO,demo_p_BO_Admin,demo_p_Recon,demo_p_Recon_Admin', 'N' }
+        'dptm'  => new List<String>{ 'Tara', 'Mendez', 'demo_p_TM', 'demo_p Field User', 'demo_p_Base,demo_p_TM', 'Y' },
+        'dpatm' => new List<String>{ 'Alex', 'Turner', 'demo_p_ATM', 'demo_p Field User', 'demo_p_Base,demo_p_ATM', 'Y' },
+        'dpcs'  => new List<String>{ 'Casey', 'Shah', 'demo_p_CS', 'demo_p Field User', 'demo_p_Base,demo_p_CS', 'Y' },
+        'dpad'  => new List<String>{ 'Dana', 'Adler', 'demo_p_AD', 'demo_p Field User', 'demo_p_Base,demo_p_AD', 'N' },
+        'dpbo'  => new List<String>{ 'Jordan', 'Price', 'demo_p_Back_Office', 'demo_p Office User', 'demo_p_Base,demo_p_BO,demo_p_BO_Admin,demo_p_Recon,demo_p_Recon_Admin', 'N' }
     };
 
     public static String usernameFor(String alias) {

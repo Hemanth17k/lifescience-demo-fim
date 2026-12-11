@@ -4235,7 +4235,7 @@
     </objectPermissions>
     <tabSettings>
         <tab>demo_p_Non_Serialized_Product__c</tab>
-        <visibility>Visible</visibility>
+        <visibility>None</visibility>
     </tabSettings>
     <userPermissions>
         <enabled>true</enabled>

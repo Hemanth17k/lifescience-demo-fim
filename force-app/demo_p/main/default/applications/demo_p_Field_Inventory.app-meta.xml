@@ -170,12 +170,11 @@
         <type>Flexipage</type>
         <profile>Admin</profile>
     </profileActionOverrides>
+    <tabs>standard-Account</tabs>
+    <tabs>standard-Contact</tabs>
+    <tabs>standard-Visit</tabs>
     <tabs>demo_p_Trunk_Inventory</tabs>
     <tabs>demo_p_Hospital_Inventory</tabs>
     <tabs>demo_p_New_ESS</tabs>
-    <tabs>standard-Visit</tabs>
-    <tabs>standard-Account</tabs>
-    <tabs>standard-Location</tabs>
-    <tabs>demo_p_Non_Serialized_Product__c</tabs>
     <uiType>Lightning</uiType>
 </CustomApplication>

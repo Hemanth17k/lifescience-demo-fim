@@ -22,7 +22,7 @@ export default class Demo_p_inventoryList extends LightningElement {
                 g.total += r.quantity || 0;
                 g.items.push({
                     ...r,
-                    ident: r.serialNumber ? `SN ${r.serialNumber}` : `Lot ${r.lotNumber || '-'}`,
+                    ident: r.serialNumber ? `SN ${r.serialNumber}` : `Lot ${r.lotNumber || ''}`,
                     isExpired: r.band === 'Expired'
                 });
             });

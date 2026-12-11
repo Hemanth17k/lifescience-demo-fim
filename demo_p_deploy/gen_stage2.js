@@ -102,6 +102,11 @@ function permSet(api, label, opts) {
   if (objs.ProductItem && !objs.Product2) objs.Product2 = {};
   for (const [obj, p] of Object.entries(objs).sort()) x += objPerm(obj, p);
   for (const t of (opts.tabs || [])) x += `    <tabSettings>\n        <tab>${t}</tab>\n        <visibility>Visible</visibility>\n    </tabSettings>\n`;
+  for (const t of (opts.hiddenTabs || [])) x += `    <tabSettings>
+        <tab>${t}</tab>
+        <visibility>None</visibility>
+    </tabSettings>
+`;
   for (const u of (opts.uperms || [])) x += `    <userPermissions>\n        <enabled>true</enabled>\n        <name>${u}</name>\n    </userPermissions>\n`;
   x += '</PermissionSet>\n';
   w(`permissionsets/${api}.permissionset-meta.xml`, x);
@@ -111,7 +116,8 @@ permSet('demo_p_Base', 'FIM Demo Base', {
   classes: CLASSES,
   fields: [...flsFields.map(f => [fqn(f), false]), ...MANAGED_READ_FIELDS.map(f => [f, false])],
   objs: Object.fromEntries([...READ_OBJS, ...MANAGED_READ_OBJS].map(o => [o, {}])),
-  tabs: ['demo_p_Non_Serialized_Product__c'],
+  tabs: [],
+  hiddenTabs: ['demo_p_Non_Serialized_Product__c'],
   // Industries 'Visits' user permission: without it Lightning hides the Visit tab and won't open Visit pages (Apex works either way).
   // Needs the Industries Visit licence, which the seed assigns to every demo_p user.
   uperms: ['ManageIndustriesVisit'],
@@ -274,7 +280,7 @@ ${rtName ? `        <recordType>${rtName}</recordType>\n` : ''}        <type>Fle
 `;
   }
 }
-const APP_TABS = ['demo_p_Trunk_Inventory', 'demo_p_Hospital_Inventory', 'demo_p_New_ESS', 'standard-Visit', 'standard-Account', 'standard-Location', 'demo_p_Non_Serialized_Product__c'];
+const APP_TABS = ['standard-Account', 'standard-Contact', 'standard-Visit', 'demo_p_Trunk_Inventory', 'demo_p_Hospital_Inventory', 'demo_p_New_ESS'];
 w('applications/demo_p_Field_Inventory.app-meta.xml', `${H}<CustomApplication ${NS}>
     <brand>
         <headerColor>#0B5CAB</headerColor>
@@ -303,7 +309,7 @@ function profile(name, office) {
     </applicationVisibilities>
     <custom>true</custom>
     <description>${DESC}${office ? ' (back office)' : ' (TM, ATM, CS, AD)'}</description>
-${la('Account-demo_p Hospital Layout', 'Account.demo_p_Hospital')}${la(office ? 'Location-demo_p Location Office Layout' : 'Location-demo_p Location Layout')}${la(office ? 'Visit-demo_p ESS Office Layout' : 'Visit-demo_p ESS Layout', 'Visit.demo_p_ESS')}${la(office ? 'ProductRequest-demo_p Replenishment Office Layout' : 'ProductRequest-demo_p Replenishment Layout', 'ProductRequest.demo_p_Replenishment')}${la('Visit-demo_p Audit Layout', 'Visit.demo_p_Audit')}${la('demo_p_Non_Serialized_Product__c-demo_p Stock Layout')}${la('demo_p_Scan_Line__c-demo_p Audit Line Layout')}${la('demo_p_ESS_Co_Owner__c-demo_p Co-Owner Layout')}${rtv('Account.demo_p_Hospital', true)}${rtv('Order.demo_p_ESS', true)}${rtv('Product2.demo_p_Device', true)}${rtv('ProductRequest.demo_p_Replenishment', true)}${rtv('ProductRequestLineItem.demo_p_Replenishment', true)}${rtv('Visit.demo_p_Audit', !!office)}${rtv('Visit.demo_p_ESS', !office)}${['standard-Location', 'standard-Visit'].map(t => '    <tabVisibilities>\n        <tab>' + t + '</tab>\n        <visibility>DefaultOn</visibility>\n    </tabVisibilities>\n').join('')}    <userLicense>Salesforce</userLicense>
+${la('Account-demo_p Hospital Layout', 'Account.demo_p_Hospital')}${la(office ? 'Location-demo_p Location Office Layout' : 'Location-demo_p Location Layout')}${la(office ? 'Visit-demo_p ESS Office Layout' : 'Visit-demo_p ESS Layout', 'Visit.demo_p_ESS')}${la(office ? 'ProductRequest-demo_p Replenishment Office Layout' : 'ProductRequest-demo_p Replenishment Layout', 'ProductRequest.demo_p_Replenishment')}${la('Visit-demo_p Audit Layout', 'Visit.demo_p_Audit')}${la('demo_p_Non_Serialized_Product__c-demo_p Stock Layout')}${la('demo_p_Scan_Line__c-demo_p Audit Line Layout')}${la('demo_p_ESS_Co_Owner__c-demo_p Co-Owner Layout')}${rtv('Account.demo_p_Hospital', true)}${rtv('Order.demo_p_ESS', true)}${rtv('Product2.demo_p_Device', true)}${rtv('ProductRequest.demo_p_Replenishment', true)}${rtv('ProductRequestLineItem.demo_p_Replenishment', true)}${rtv('Visit.demo_p_Audit', !!office)}${rtv('Visit.demo_p_ESS', !office)}${['standard-Contact', 'standard-Location', 'standard-Visit'].map(t => '    <tabVisibilities>\n        <tab>' + t + '</tab>\n        <visibility>DefaultOn</visibility>\n    </tabVisibilities>\n').join('')}    <userLicense>Salesforce</userLicense>
     <userPermissions>
         <enabled>true</enabled>
         <name>LightningExperienceUser</name>
@@ -326,7 +332,11 @@ profile('demo_p Office User', true);
         <default>false</default>
         <visible>true</visible>
     </applicationVisibilities>
-${la('Account-demo_p Hospital Layout', 'Account.demo_p_Hospital')}${la('ProductRequest-demo_p Replenishment Office Layout', 'ProductRequest.demo_p_Replenishment')}${la('Visit-demo_p Audit Layout', 'Visit.demo_p_Audit')}${la('Visit-demo_p ESS Office Layout', 'Visit.demo_p_ESS')}${['demo_p_Hospital_Inventory', 'demo_p_New_ESS', 'demo_p_Non_Serialized_Product__c', 'demo_p_Trunk_Inventory'].map(tv).join('')}</Profile>
+${la('Account-demo_p Hospital Layout', 'Account.demo_p_Hospital')}${la('ProductRequest-demo_p Replenishment Office Layout', 'ProductRequest.demo_p_Replenishment')}${la('Visit-demo_p Audit Layout', 'Visit.demo_p_Audit')}${la('Visit-demo_p ESS Office Layout', 'Visit.demo_p_ESS')}${['demo_p_Hospital_Inventory', 'demo_p_New_ESS', 'demo_p_Trunk_Inventory'].map(tv).join('')}    <tabVisibilities>
+        <tab>demo_p_Non_Serialized_Product__c</tab>
+        <visibility>Hidden</visibility>
+    </tabVisibilities>
+</Profile>
 `);
 }
 

@@ -18,9 +18,12 @@
             </div>
             <ul class="slds-m-top_x-small">
                 <template for:each={g.items} for:item="i">
-                    <li key={i.id} class="slds-grid slds-grid_align-spread slds-p-vertical_xxx-small">
-                        <span>{i.ident} · exp <lightning-formatted-date-time value={i.expirationDate} time-zone="UTC"></lightning-formatted-date-time> · qty {i.quantity}</span>
-                        <template lwc:if={i.isExpired}><span class="slds-badge slds-theme_error">Expired</span></template>
+                    <li key={i.id} class="slds-grid slds-grid_align-spread slds-grid_vertical-align-center slds-p-vertical_xxx-small">
+                        <span>{i.ident} · EXP <lightning-formatted-date-time value={i.expirationDate} time-zone="UTC"></lightning-formatted-date-time></span>
+                        <span>
+                            <template lwc:if={i.isExpired}><span class="slds-badge slds-theme_error slds-m-right_xx-small">Expired</span></template>
+                            <span class="qty">{i.quantity}</span>
+                        </span>
                     </li>
                 </template>
             </ul>
