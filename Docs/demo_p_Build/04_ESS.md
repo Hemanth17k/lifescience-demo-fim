@@ -112,3 +112,24 @@ As TM, create an ESS and add 1 line. CPQ, Billing and Vlocity triggers and Billi
   - TM adds one unit with *Stock from: CS trunk*.
   - At submit the CS trunk row drops by 1, and its replacement PR has the **CS** trunk as destination.
 - [ ] The co-owner picker offers only A's team field reps (CS). The AD is not offered because they aren't a field rep.
+
+## 4.7 As built (deployed to Demo 2026-12-11)
+
+What changed from the plan above, and why:
+
+| Item | As built | Why |
+|---|---|---|
+| Approval email | Plain-text `Messaging.sendEmail` from `demo_p_EssSubmitService` (no `demo_p_ESS_Approval_Needed` template). A send failure adds a SAP-log line instead of failing the submit. | Fewer metadata parts; the email body is built from the lines anyway. |
+| OrderItem trigger | Only looks at lines with `demo_p_Client_Key__c` whose Order has `demo_p_Visit__c`. | Other demos' Order lines cost no SOQL. |
+| Billing day | Our Orders set `blng__BillingDayOfMonth__c = '1'`. | Billing rule "Enter the Billing Day of Month"; the other demos' flow sets it but skips our Orders. |
+| Hub line refresh | After add / change / delete the hub reads lines with `demo_p_EssController.getLines` (not cached). The LDS related-list wire stays for first load and offline drafts. | `refreshApex` on `getRelatedListRecords` did not refetch, so new lines only showed after a reload. |
+| Catalogue number typed | Picks the product under *Add by hand* and asks for the lot / serial; no line is added yet. | A line without lot / serial can't be matched to stock. |
+
+What the org needed for reps (all in `demo_p_Base`, built by `demo_p_deploy/gen_stage2.js`):
+
+- **`ManageIndustriesVisit`** user permission. Without it Lightning hides the Visits tab and shows "This page isn't available" on any Visit, while Apex still works (so tests pass without it).
+- **Read on WorkType** and the seed shares our 2 WorkTypes read-only with the demo_p roles (WorkType is Private here).
+- **Read on Price Book**. Without it `OrderItem` is not readable for the rep at all.
+- **Billing / CPQ read access** (`demo_p_deploy/managed_read_fields.json`). Billing's OrderItem triggers check the running rep's object and field access (`blng.SecurityUtils`) on update and delete, and its delete builds a query from readable fields only (`SELECT FROM` error when none). Reps get read-only access to Order, OrderItem and Product2 fields, the Billing rule objects, and the Billing / CPQ child objects of OrderItem. CPQ Quote, Quote Line, Pricing Guidance and Subscription are left out: they need a CPQ licence.
+
+Checked in the browser as TM (2026-12-11): create ESS with CS as co-owner, GS1 scan, catalogue-number prompt, delete line, submit (stock −1, PR raised, SAP panel, read-only after submit); CS sees it read-only.

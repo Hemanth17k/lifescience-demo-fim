@@ -44,12 +44,17 @@ private class demo_p_EssTest {
                 line(v.demo_p_Order__c, 'DP-COIL3', null, 'SN-COIL-0001', 'Evaluation - No Charge', null),
                 line(v.demo_p_Order__c, 'UNKNOWN', 'RAW-BARCODE-123', null, 'Invoice at Best Price - Charge', null),
                 line(v.demo_p_Order__c, 'DP-MC021', 'L-MC-2406', null, 'Invoice at Best Price - Charge', cs.Id) };
+            System.assertEquals(4, demo_p_EssController.getLines(v.demo_p_Order__c).size(), 'hub reads fresh lines');
             try {
                 insert line(v.demo_p_Order__c, 'DP-COIL3', null, 'SN-COIL-0001', 'Invoice at Best Price - Charge', null);
                 System.assert(false, 'same serial twice must be blocked');
             } catch (DmlException e) {
                 System.assert(e.getMessage().contains('already on this ESS'), e.getMessage());
             }
+            // Rep removes a wrong line before submit (Billing's OrderItem delete trigger checks the rep's read access).
+            OrderItem extra = line(v.demo_p_Order__c, 'DP-GS8F', 'L-TEMP', null, 'Invoice at Best Price - Charge', null);
+            insert extra;
+            delete extra;
         }
         System.assertEquals('Incomplete', [SELECT demo_p_ESS_Status__c FROM Visit WHERE Id = :visitId].demo_p_ESS_Status__c);
 

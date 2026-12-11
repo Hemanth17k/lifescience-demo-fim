@@ -12,7 +12,7 @@
         </template>
         <div class="slds-m-top_medium slds-text-title_caps">Add by hand</div>
         <lightning-combobox label="Product" value={manualProduct} options={productOptions} onchange={handleManualProduct} disabled={disabled}></lightning-combobox>
-        <lightning-input label={manualPlaceholder} value={manualLotSerial} onchange={handleManualLot} disabled={disabled}></lightning-input>
+        <lightning-input class="manual-lot" label={manualPlaceholder} value={manualLotSerial} onchange={handleManualLot} disabled={disabled}></lightning-input>
         <lightning-button class="slds-m-top_x-small" label="Add" variant="brand" onclick={handleManualAdd} disabled={disabled}></lightning-button>
     </div>
 </template>

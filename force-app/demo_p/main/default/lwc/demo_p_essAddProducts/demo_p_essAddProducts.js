@@ -56,6 +56,14 @@ export default class Demo_p_essAddProducts extends LightningElement {
         }
         let lot = r.lot, serial = r.serial;
         if (r.product.serialized && !serial && lot) { serial = lot; lot = null; }
+        if (!lot && !serial) {
+            // Catalogue number (or GS1 without lot/serial): pick the product below and ask for the lot / serial.
+            this.manualProduct = r.product.productId;
+            this.manualLotSerial = '';
+            this.toast(r.product.name, 'Type its ' + (r.product.serialized ? 'serial' : 'lot') + ' number below, then Add.', 'info');
+            Promise.resolve().then(() => { const i = this.template.querySelector('.manual-lot'); if (i) i.focus(); });
+            return;
+        }
         this.addLine(r.product, lot, serial, r.expiry);
     }
 

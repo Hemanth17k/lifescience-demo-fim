@@ -8,6 +8,8 @@ import { ShowToastEvent } from 'lightning/platformShowToastEvent';
 import { createRecord, updateRecord, deleteRecord } from 'lightning/uiRecordApi';
 import { getRelatedListRecords } from 'lightning/uiRelatedListApi';
 import getEssContext from '@salesforce/apex/demo_p_EssController.getEssContext';
+import getLines from '@salesforce/apex/demo_p_EssController.getLines';
+import { refreshApex } from '@salesforce/apex';
 import { refreshSilently, onReconnect, isOnline } from 'c/demo_p_refreshLib';
 
 const LINE_FIELDS = ['Id', 'Product2Id', 'PricebookEntryId', 'UnitPrice', 'Quantity', 'demo_p_Lot_Number__c', 'demo_p_Serial_Number__c',
@@ -19,7 +21,8 @@ export default class Demo_p_essHub extends LightningElement {
     ctxWire;
     linesWire;
     ctx;
-    rawLines = [];
+    rawLines = [];      // from the LDS related-list wire (first load, offline drafts)
+    freshLines = null;  // from getLines after a change while online; wins over the wire until we go offline
     refreshing = false;
     offline = !isOnline();
     busy = false;
@@ -60,7 +63,8 @@ export default class Demo_p_essHub extends LightningElement {
         if (!this.ctx) return [];
         const catalog = new Map(this.ctx.catalog.map((c) => [c.productId, c]));
         const trunkByOwner = new Map(this.ctx.trunks.map((t) => [t.ownerId, t]));
-        return this.rawLines.map((r) => {
+        const src = this.freshLines && isOnline() ? this.freshLines : this.rawLines;
+        return src.map((r) => {
             const f = r.fields;
             const v = (k) => (f[k] ? f[k].value : null);
             const product = catalog.get(v('Product2Id')) || {};
@@ -88,6 +92,7 @@ export default class Demo_p_essHub extends LightningElement {
         if (this.offline) return;
         this.refreshing = true;
         await refreshSilently({ key: 'essHub-' + this.recordId, wiredResults: [this.ctxWire, this.linesWire], recordIds: [this.recordId] });
+        await this.refreshLinesQuietly();
         this.refreshing = false;
         this.offline = !isOnline();
     }
@@ -98,7 +103,7 @@ export default class Demo_p_essHub extends LightningElement {
         this.busy = true;
         try {
             await createRecord({ apiName: 'OrderItem', fields });
-            if (this.ctx.status === 'New' && this.rawLines.length === 0) {
+            if (this.ctx.status === 'New' && (this.freshLines || this.rawLines).length === 0) {
                 await updateRecord({ fields: { Id: this.recordId, demo_p_ESS_Status__c: 'Incomplete', demo_p_Started_Offline__c: !isOnline() } });
             }
             this.toast('Added', '', 'success');
@@ -146,8 +151,24 @@ export default class Demo_p_essHub extends LightningElement {
         }
     }
 
-    refreshLinesQuietly() {
-        if (isOnline() && this.linesWire) refreshSilently({ key: 'essLines-' + this.recordId, wiredResults: [this.linesWire] });
+    /**
+     * After an add / change / delete: reload lines with a non-cached Apex read (refreshApex on the LDS related-list wire
+     * did not refetch in testing) and refresh the context so the status line updates. Offline: the LDS draft shows instead.
+     */
+    async refreshLinesQuietly() {
+        if (!isOnline()) { this.freshLines = null; return; }
+        if (!this.orderId) return;
+        try {
+            const recs = await getLines({ orderId: this.orderId });
+            this.freshLines = recs.map((r) => ({
+                id: r.Id,
+                fields: Object.fromEntries(LINE_FIELDS.map((f) => f.split('.')[1]).map((k) => [k, { value: r[k] === undefined ? null : r[k] }]))
+            }));
+            if (this.ctxWire) await refreshApex(this.ctxWire);
+        } catch (e) {
+            // eslint-disable-next-line no-console
+            console.debug('demo_p lines refresh skipped', e);
+        }
     }
 
     message(err) {

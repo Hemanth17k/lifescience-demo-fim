@@ -100,6 +100,7 @@ function permSet(api, label, opts) {
   if (objs.ProductItem && !objs.Product2) objs.Product2 = {};
   for (const [obj, p] of Object.entries(objs).sort()) x += objPerm(obj, p);
   for (const t of (opts.tabs || [])) x += `    <tabSettings>\n        <tab>${t}</tab>\n        <visibility>Visible</visibility>\n    </tabSettings>\n`;
+  for (const u of (opts.uperms || [])) x += `    <userPermissions>\n        <enabled>true</enabled>\n        <name>${u}</name>\n    </userPermissions>\n`;
   x += '</PermissionSet>\n';
   w(`permissionsets/${api}.permissionset-meta.xml`, x);
 }
@@ -109,6 +110,9 @@ permSet('demo_p_Base', 'FIM Demo Base', {
   fields: [...flsFields.map(f => [fqn(f), false]), ...MANAGED_READ_FIELDS.map(f => [f, false])],
   objs: Object.fromEntries([...READ_OBJS, ...MANAGED_READ_OBJS].map(o => [o, {}])),
   tabs: ['demo_p_Non_Serialized_Product__c'],
+  // Industries 'Visits' user permission: without it Lightning hides the Visit tab and won't open Visit pages (Apex works either way).
+  // Needs the Industries Visit licence, which the seed assigns to every demo_p user.
+  uperms: ['ManageIndustriesVisit'],
 });
 // My Inventory / Hospital Inventory: reps and AD only (not Back Office)
 const INVENTORY_TABS = ['demo_p_Trunk_Inventory', 'demo_p_Hospital_Inventory'];

@@ -100,4 +100,13 @@ public with sharing class demo_p_EssController {
         c.inTransit = [SELECT COUNT() FROM ProductRequest WHERE demo_p_Visit__c = :visitId AND Status IN ('Submitted', 'In Progress')];
         return c;
     }
+
+    /** Fresh (not cached) lines for the hub after an add / change / delete. The LDS related-list wire stays for first load and offline. */
+    @AuraEnabled
+    public static List<OrderItem> getLines(Id orderId) {
+        return [SELECT Id, Product2Id, PricebookEntryId, UnitPrice, Quantity, demo_p_Lot_Number__c, demo_p_Serial_Number__c,
+                       demo_p_Expiration_Date__c, demo_p_Reason__c, demo_p_Replenish__c, demo_p_Stock__c, demo_p_Stock_Owner__c,
+                       demo_p_Not_In_Stock__c, demo_p_Approval_Status__c, demo_p_Client_Key__c
+                FROM OrderItem WHERE OrderId = :orderId ORDER BY CreatedDate, Id];
+    }
 }
