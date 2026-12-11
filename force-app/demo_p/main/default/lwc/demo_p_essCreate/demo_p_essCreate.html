@@ -1,6 +1,6 @@
 <template>
-    <lightning-card title="New Form" icon-name="standard:visit_templates">
-        <div class="slds-p-horizontal_small">
+    <lightning-card title="New ESS" icon-name="standard:visit_templates">
+        <div class="slds-p-horizontal_small slds-is-relative">
             <template lwc:if={created}>
                 <div class="slds-text-align_center slds-p-vertical_small">
                     <lightning-icon icon-name="utility:success" variant="success" size="small" alternative-text="Success"></lightning-icon>
@@ -18,24 +18,29 @@
                         <dd class="slds-item_detail">{createdCoOwners}</dd>
                     </template>
                 </dl>
-                <div class="slds-m-top_medium">
-                    <lightning-button label="New Form" onclick={handleNewForm}></lightning-button>
-                    <lightning-button class="slds-m-left_x-small" label="Open" variant="brand" onclick={handleOpen}></lightning-button>
+                <div class="slds-m-top_medium slds-text-align_right">
+                    <lightning-button label="Open" variant="brand" onclick={handleOpen}></lightning-button>
                 </div>
             </template>
             <template lwc:else>
+                <template lwc:if={busy}><lightning-spinner alternative-text="Creating the ESS" size="small"></lightning-spinner></template>
                 <template lwc:if={offline}><p class="slds-text-color_error slds-m-bottom_small">You're offline. Create the ESS when you have a connection; you can add lines offline after that.</p></template>
-                <lightning-combobox label="Hospital" value={accountId} options={hospitals} onchange={handleHospital} required></lightning-combobox>
-                <lightning-input class="slds-m-top_small" type="date" label="Date" value={visitDate} onchange={handleDate} required></lightning-input>
-                <template lwc:if={hasCandidates}>
-                    <lightning-checkbox-group class="slds-m-top_small" label="Co-owners (optional)" options={candidates} value={coOwnerIds} onchange={handleCoOwners}></lightning-checkbox-group>
+                <!-- keyed by reset generation: a reset re-creates the inputs, so no stale values or "Complete this field" messages remain -->
+                <template for:each={formKeys} for:item="f">
+                    <div key={f.key}>
+                        <lightning-combobox label="Hospital" value={accountId} options={hospitals} onchange={handleHospital} required></lightning-combobox>
+                        <lightning-input class="slds-m-top_small" type="date" label="Date" value={visitDate} onchange={handleDate} required></lightning-input>
+                        <template lwc:if={hasCandidates}>
+                            <lightning-checkbox-group class="slds-m-top_small" label="Co-owners (optional)" options={candidates} value={coOwnerIds} onchange={handleCoOwners}></lightning-checkbox-group>
+                        </template>
+                        <lightning-input class="slds-m-top_small" label="Type" value={formType} max-length="255" onchange={handleFormType}></lightning-input>
+                        <lightning-textarea class="slds-m-top_small" label="Notes" value={notes} max-length="32768" onchange={handleNotes}></lightning-textarea>
+                        <lightning-textarea class="slds-m-top_small" label="Patient Details" value={patientDetails} max-length="32768" onchange={handlePatientDetails}></lightning-textarea>
+                    </div>
                 </template>
-                <lightning-input class="slds-m-top_small" label="Type" value={formType} max-length="255" onchange={handleFormType}></lightning-input>
-                <lightning-textarea class="slds-m-top_small" label="Notes" value={notes} max-length="32768" onchange={handleNotes}></lightning-textarea>
-                <lightning-textarea class="slds-m-top_small" label="Patient Details" value={patientDetails} max-length="32768" onchange={handlePatientDetails}></lightning-textarea>
                 <div class="slds-m-top_medium">
-                    <lightning-button label="Cancel" onclick={handleCancel}></lightning-button>
-                    <lightning-button class="slds-m-left_x-small" label="Create ESS" variant="brand" onclick={handleCreate} disabled={createDisabled}></lightning-button>
+                    <lightning-button label="Cancel" onclick={handleCancel} disabled={cancelDisabled}></lightning-button>
+                    <lightning-button class="slds-m-left_x-small" label={createLabel} variant="brand" onclick={handleCreate} disabled={createDisabled}></lightning-button>
                 </div>
             </template>
         </div>
