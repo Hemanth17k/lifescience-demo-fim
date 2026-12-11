@@ -1,24 +1,21 @@
 <template>
-    <lightning-card title="Trunk Inventory" icon-name="custom:custom98">
+    <lightning-card title="My Inventory" icon-name="custom:custom98">
         <div slot="actions">
             <c-demo_p_ui-data-age served-at={servedAt} refreshing={refreshing} offline={offline} onrefresh={refresh}></c-demo_p_ui-data-age>
         </div>
         <div class="slds-p-horizontal_small">
-            <template lwc:if={hasTrunks}>
-                <lightning-combobox label="Trunk" value={selectedId} options={options} onchange={handlePick}></lightning-combobox>
-                <template lwc:if={selected}>
-                    <div class="slds-grid slds-wrap slds-m-vertical_small">
-                        <span class="slds-badge slds-theme_error">Expired {selected.expired}</span>
-                        <span class="slds-badge slds-theme_warning">Expiring {selected.expiring}</span>
-                        <span class="slds-badge slds-theme_success">OK {selected.ok}</span>
-                        <span class="slds-badge">In transit {selected.inTransit}</span>
-                        <template lwc:if={readOnly}><span class="slds-badge slds-badge_inverse">Read-only</span></template>
-                    </div>
-                    <c-demo_p_inventory-list rows={selected.rows} empty-message="This trunk is empty."></c-demo_p_inventory-list>
-                </template>
+            <template lwc:if={showPicker}>
+                <lightning-combobox label="Trunk" value={trunkId} options={options} onchange={handlePick}></lightning-combobox>
+            </template>
+            <template lwc:if={trunk}>
+                <p class="slds-text-title_bold slds-m-top_x-small">{trunk.name}</p>
+                <div class="slds-m-vertical_small">
+                    <span class="slds-badge slds-theme_error">Expired {trunk.expired}</span>
+                </div>
+                <c-demo_p_inventory-list rows={trunk.rows} empty-message="This trunk is empty."></c-demo_p_inventory-list>
             </template>
             <template lwc:else>
-                <p class="slds-text-color_weak slds-p-around_small">No trunk to show yet.</p>
+                <p class="slds-text-color_weak slds-p-around_small">No trunk to show.</p>
             </template>
         </div>
     </lightning-card>

@@ -61,9 +61,9 @@ ATM and CS don't share a hospital, so they don't see each other's trunk. That's 
 | `demo_p_InventoryService` | Apex | Owners, ProductItem link, quantity |
 | `demo_p_InventorySharingService` | Apex (`without sharing`, only writes shares) | `recompute(Set<Id> locationIds)` |
 | `demo_p_InventoryController` | Apex, `with sharing`, cacheable | `getTrunks()` (own + shared, own first, with stock rows and in-transit counts; this is also how **shared trunks reach the phone offline**, D26) and `getHospitals()` (each visible hospital with its consignment stock). One call per tab, so one cached answer covers the whole tab offline. Each answer has `servedAt` |
-| `demo_p_inventoryList` | LWC leaf | Grouped by product: lot/serial, expiry, qty, band badge; band filter chips |
-| `demo_p_trunkInventory` | LWC tab | Trunk picker (own trunk default; shared trunks marked *read-only*), counts per band, in-transit count |
-| `demo_p_hospitalInventory` | LWC tab | Hospital picker → list |
+| `demo_p_inventoryList` | LWC leaf | Grouped by product: lot/serial, expiry, qty; an *Expired* tag only on expired rows (no OK / Expiring tags); band filter chips (All / Expired / Expiring / OK) |
+| `demo_p_trunkInventory` | LWC tab, label **My Inventory** | The user's **own trunk only**, no picker (trunks shared with co-workers are not shown here; sharing is used by ESS 'Stock from'). Expired count only. Users without a trunk (AD, Back Office) get a picker of the trunks they can see |
+| `demo_p_hospitalInventory` | LWC tab | Hospital picker → Expired count → list |
 | `demo_p_refreshLib`, `demo_p_uiDataAge` | LWC module + leaf | Silent refresh on open / reconnect / tap, data-age chip (Stage 7 §7.3) |
 
 **Not handled (assumed fine for the demo):** if a hospital changes owner after seeding, its `CONSIGN` Location keeps the old owner.
@@ -73,7 +73,7 @@ ATM and CS don't share a hospital, so they don't see each other's trunk. That's 
 ## 3.4 Acceptance
 
 - [ ] TM, ATM and CS each own a trunk; their stock rows are owned by them.
-- [ ] TM sees ATM's and CS's trunks read-only; ATM can't see CS's trunk and vice versa.
+- [ ] My Inventory shows only the user's own trunk. (Sharing: TM can read ATM's and CS's trunks; ATM can't read CS's and vice versa — checked with scripts/apex/demo_p_check_access.apex.)
 - [ ] Remove ATM from B: the ATM loses the TM trunk and B's stock; the TM loses the ATM trunk.
 - [ ] Bands: rows dated yesterday / +30 / +200 show Expired / Expiring / OK.
 - [ ] No `LocationShare` rows from the `fa_*` triggers on our Locations.

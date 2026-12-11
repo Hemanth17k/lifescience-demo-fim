@@ -55,7 +55,7 @@ ProductRequest (demo_p_Replenishment)  Submitted ──Ship──► In Progress
   - one stock row per line in the destination trunk: lot `R-<yyMMdd>-<n>` (serialized: serial `S-<yyMMdd>-<n>`), expiry today + 365, quantity 1
   - status `Received`
   - **bell to the rep** "Replenishment received — n units" (D18)
-- The rep sees *In transit* counts on Trunk Inventory and the requests on the ESS page.
+- The rep sees in-transit requests on the ESS page (My Inventory shows only stock on hand; no In transit label).
 
 ## 5.5 Build
 
@@ -73,4 +73,4 @@ ProductRequest (demo_p_Replenishment)  Submitted ──Ship──► In Progress
 - [ ] ESS with no approval lines: no email, PR at submit.
 - [ ] Back Office: Submitted → PO Pending → PO Processed → Closed; each move shows in the list views and the SAP panel.
 - [ ] Discard of an ESS with pending lines: status `Discard`, pending → Not Required.
-- [ ] Ship → In transit; Receive → new row in the trunk (band OK), rep gets the bell, Trunk Inventory shows it.
+- [ ] Ship → In transit; Receive → new row in the trunk (band OK), rep gets the bell, My Inventory shows it.

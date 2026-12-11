@@ -9,8 +9,6 @@
                 <template lwc:if={selected}>
                     <div class="slds-grid slds-wrap slds-m-vertical_small">
                         <span class="slds-badge slds-theme_error">Expired {selected.expired}</span>
-                        <span class="slds-badge slds-theme_warning">Expiring {selected.expiring}</span>
-                        <span class="slds-badge slds-theme_success">OK {selected.ok}</span>
                     </div>
                     <c-demo_p_inventory-list rows={selected.rows} empty-message="No consignment stock at this hospital."></c-demo_p_inventory-list>
                 </template>

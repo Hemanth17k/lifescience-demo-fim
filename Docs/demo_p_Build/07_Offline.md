@@ -74,13 +74,13 @@ Assigned to group `demo_p_Field_Offline` (TM, ATM, CS).
 | `demo_p_Field_Inventory` | `BriefcaseDefinition` |
 | `demo_p_Field_Offline` | Public group |
 | LWC meta | Hubs as `lightning__RecordAction` + `lightning__RecordPage`; tabs as `lightning__Tab`; mobile form factor |
-| Offline landing | Field Inventory Home: Trunk Inventory, *My ESS – Open*, *My Audits – Open* |
+| Offline landing | Field Inventory Home: My Inventory, *My ESS – Open*, *My Audits – Open* |
 
 ## 7.6 Phone test (repeat for TM, ATM, CS; at least one full run)
 
-1. Online: open the app, Trunk Inventory, the open ESS and the open audit, so they're primed. Wait for "up to date".
+1. Online: open the app, My Inventory, the open ESS and the open audit, so they're primed. Wait for "up to date".
 2. Airplane mode on.
-3. Trunk Inventory shows data and the *Saved data* chip, with no error.
+3. My Inventory shows data and the *Saved data* chip, with no error.
 4. ESS: scan 2 units (one unknown), one line `Demo In Field (Non-sterile use)` + replenish, Submit.
 5. Audit: Start, scan 3, review, Submit.
 6. Airplane mode off; drafts sync.
@@ -94,6 +94,6 @@ Assigned to group `demo_p_Field_Offline` (TM, ATM, CS).
 - [ ] Co-owner CS opens the TM's ESS offline, read-only.
 - [ ] TM, offline, adds a unit with *Stock from: CS trunk*. After sync the CS trunk row has dropped by 1.
 - [ ] Editing a submitted ESS line offline is rejected on sync with the lock message (deliberate test).
-- [ ] Change a quantity on desktop; with network, opening Trunk Inventory on the phone shows it (*Updated*).
+- [ ] Change a quantity on desktop; with network, opening My Inventory on the phone shows it (*Updated*).
 - [ ] Airplane mode: *Saved data*, no error. Bad network: no error, data stays.
 - [ ] After a redeploy and re-prime, the Hubs still open offline.

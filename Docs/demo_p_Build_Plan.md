@@ -514,7 +514,7 @@ The **Back Office** user gets `demo_p_Base` + the 4 office sets.
 
 | Tab | Field users | Back Office |
 |---|---|---|
-| Trunk Inventory | ✓ | ✓ (picks any trunk) |
+| My Inventory | ✓ (own trunk only) | ✓ (picks any trunk) |
 | Hospital Inventory | ✓ | ✓ |
 | Visits (ESS / Audit list views) | ✓ | ✓ |
 | Accounts, Locations, Non Serialized Products, Product Requests | ✓ | ✓ |
@@ -598,9 +598,9 @@ ATM and CS don't share a hospital, so they don't see each other's trunk. That's 
 | `demo_p_InventoryService` | Apex | Owners, ProductItem link, quantity |
 | `demo_p_InventorySharingService` | Apex (`without sharing`, only writes shares) | `recompute(Set<Id> locationIds)` |
 | `demo_p_InventoryController` | Apex, `with sharing`, cacheable | `getTrunks()` (own + shared, own first, with stock rows and in-transit counts; this is also how **shared trunks reach the phone offline**, D26) and `getHospitals()` (each visible hospital with its consignment stock). One call per tab, so one cached answer covers the whole tab offline. Each answer has `servedAt` |
-| `demo_p_inventoryList` | LWC leaf | Grouped by product: lot/serial, expiry, qty, band badge; band filter chips |
-| `demo_p_trunkInventory` | LWC tab | Trunk picker (own trunk default; shared trunks marked *read-only*), counts per band, in-transit count |
-| `demo_p_hospitalInventory` | LWC tab | Hospital picker → list |
+| `demo_p_inventoryList` | LWC leaf | Grouped by product: lot/serial, expiry, qty; an *Expired* tag only on expired rows (no OK / Expiring tags); band filter chips (All / Expired / Expiring / OK) |
+| `demo_p_trunkInventory` | LWC tab, label **My Inventory** | The user's **own trunk only**, no picker (trunks shared with co-workers are not shown here; sharing is used by ESS 'Stock from'). Expired count only. Users without a trunk (AD, Back Office) get a picker of the trunks they can see |
+| `demo_p_hospitalInventory` | LWC tab | Hospital picker → Expired count → list |
 | `demo_p_refreshLib`, `demo_p_uiDataAge` | LWC module + leaf | Silent refresh on open / reconnect / tap, data-age chip (Stage 7 §7.3) |
 
 **Not handled (assumed fine for the demo):** if a hospital changes owner after seeding, its `CONSIGN` Location keeps the old owner.
@@ -610,7 +610,7 @@ ATM and CS don't share a hospital, so they don't see each other's trunk. That's 
 ### 3.4 Acceptance
 
 - [ ] TM, ATM and CS each own a trunk; their stock rows are owned by them.
-- [ ] TM sees ATM's and CS's trunks read-only; ATM can't see CS's trunk and vice versa.
+- [ ] My Inventory shows only the user's own trunk. (Sharing: TM can read ATM's and CS's trunks; ATM can't read CS's and vice versa — checked with scripts/apex/demo_p_check_access.apex.)
 - [ ] Remove ATM from B: the ATM loses the TM trunk and B's stock; the TM loses the ATM trunk.
 - [ ] Bands: rows dated yesterday / +30 / +200 show Expired / Expiring / OK.
 - [ ] No `LocationShare` rows from the `fa_*` triggers on our Locations.
@@ -792,7 +792,7 @@ ProductRequest (demo_p_Replenishment)  Submitted ──Ship──► In Progress
   - one stock row per line in the destination trunk: lot `R-<yyMMdd>-<n>` (serialized: serial `S-<yyMMdd>-<n>`), expiry today + 365, quantity 1
   - status `Received`
   - **bell to the rep** "Replenishment received — n units" (D18)
-- The rep sees *In transit* counts on Trunk Inventory and the requests on the ESS page.
+- The rep sees in-transit requests on the ESS page (My Inventory shows only stock on hand; no In transit label).
 
 ### 5.5 Build
 
@@ -810,7 +810,7 @@ ProductRequest (demo_p_Replenishment)  Submitted ──Ship──► In Progress
 - [ ] ESS with no approval lines: no email, PR at submit.
 - [ ] Back Office: Submitted → PO Pending → PO Processed → Closed; each move shows in the list views and the SAP panel.
 - [ ] Discard of an ESS with pending lines: status `Discard`, pending → Not Required.
-- [ ] Ship → In transit; Receive → new row in the trunk (band OK), rep gets the bell, Trunk Inventory shows it.
+- [ ] Ship → In transit; Receive → new row in the trunk (band OK), rep gets the bell, My Inventory shows it.
 
 ---
 
@@ -981,13 +981,13 @@ Assigned to group `demo_p_Field_Offline` (TM, ATM, CS).
 | `demo_p_Field_Inventory` | `BriefcaseDefinition` |
 | `demo_p_Field_Offline` | Public group |
 | LWC meta | Hubs as `lightning__RecordAction` + `lightning__RecordPage`; tabs as `lightning__Tab`; mobile form factor |
-| Offline landing | Field Inventory Home: Trunk Inventory, *My ESS – Open*, *My Audits – Open* |
+| Offline landing | Field Inventory Home: My Inventory, *My ESS – Open*, *My Audits – Open* |
 
 ### 7.6 Phone test (repeat for TM, ATM, CS; at least one full run)
 
-1. Online: open the app, Trunk Inventory, the open ESS and the open audit, so they're primed. Wait for "up to date".
+1. Online: open the app, My Inventory, the open ESS and the open audit, so they're primed. Wait for "up to date".
 2. Airplane mode on.
-3. Trunk Inventory shows data and the *Saved data* chip, with no error.
+3. My Inventory shows data and the *Saved data* chip, with no error.
 4. ESS: scan 2 units (one unknown), one line `Demo In Field (Non-sterile use)` + replenish, Submit.
 5. Audit: Start, scan 3, review, Submit.
 6. Airplane mode off; drafts sync.
@@ -1001,7 +1001,7 @@ Assigned to group `demo_p_Field_Offline` (TM, ATM, CS).
 - [ ] Co-owner CS opens the TM's ESS offline, read-only.
 - [ ] TM, offline, adds a unit with *Stock from: CS trunk*. After sync the CS trunk row has dropped by 1.
 - [ ] Editing a submitted ESS line offline is rejected on sync with the lock message (deliberate test).
-- [ ] Change a quantity on desktop; with network, opening Trunk Inventory on the phone shows it (*Updated*).
+- [ ] Change a quantity on desktop; with network, opening My Inventory on the phone shows it (*Updated*).
 - [ ] Airplane mode: *Saved data*, no error. Bad network: no error, data stays.
 - [ ] After a redeploy and re-prime, the Hubs still open offline.
 

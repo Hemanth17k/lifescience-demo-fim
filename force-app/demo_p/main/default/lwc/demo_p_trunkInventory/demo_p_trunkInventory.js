@@ -5,7 +5,7 @@ import { refreshSilently, onReconnect, isOnline } from 'c/demo_p_refreshLib';
 export default class Demo_p_trunkInventory extends LightningElement {
     wired;
     data;
-    selectedId;
+    pickedId;
     refreshing = false;
     offline = !isOnline();
     unsubscribe;
@@ -21,9 +21,6 @@ export default class Demo_p_trunkInventory extends LightningElement {
         }
         if (result.data) {
             this.data = result.data;
-            if (!this.selectedId || !this.data.places.some((p) => p.id === this.selectedId)) {
-                this.selectedId = this.data.places.length ? this.data.places[0].id : null;
-            }
         }
     }
 
@@ -43,22 +40,31 @@ export default class Demo_p_trunkInventory extends LightningElement {
         this.offline = !isOnline();
     }
 
+    // Reps see only their own trunk (trunks shared with co-workers are not shown here).
+    // Users without a trunk (AD, Back Office) pick from the trunks they can see.
+    get places() {
+        return this.data?.places || [];
+    }
+    get myTrunk() {
+        return this.places.find((p) => p.isMine);
+    }
+    get showPicker() {
+        return !this.myTrunk && this.places.length > 0;
+    }
     get options() {
-        return (this.data?.places || []).map((p) => ({ label: p.isMine ? `${p.name} (mine)` : `${p.name} · ${p.ownerName} · read-only`, value: p.id }));
+        return this.places.map((p) => ({ label: p.name, value: p.id }));
     }
-    get selected() {
-        return (this.data?.places || []).find((p) => p.id === this.selectedId);
+    get trunk() {
+        if (this.myTrunk) return this.myTrunk;
+        return this.places.find((p) => p.id === this.pickedId) || this.places[0];
     }
-    get hasTrunks() {
-        return (this.data?.places || []).length > 0;
+    get trunkId() {
+        return this.trunk?.id;
+    }
+    handlePick(e) {
+        this.pickedId = e.detail.value;
     }
     get servedAt() {
         return this.data?.servedAt;
-    }
-    get readOnly() {
-        return this.selected && !this.selected.isMine;
-    }
-    handlePick(e) {
-        this.selectedId = e.detail.value;
     }
 }

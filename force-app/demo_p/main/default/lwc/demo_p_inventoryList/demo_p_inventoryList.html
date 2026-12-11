@@ -20,7 +20,7 @@
                 <template for:each={g.items} for:item="i">
                     <li key={i.id} class="slds-grid slds-grid_align-spread slds-p-vertical_xxx-small">
                         <span>{i.ident} · exp <lightning-formatted-date-time value={i.expirationDate} time-zone="UTC"></lightning-formatted-date-time> · qty {i.quantity}</span>
-                        <span class={i.badgeClass}>{i.band}</span>
+                        <template lwc:if={i.isExpired}><span class="slds-badge slds-theme_error">Expired</span></template>
                     </li>
                 </template>
             </ul>

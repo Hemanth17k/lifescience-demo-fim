@@ -59,7 +59,7 @@ The **Back Office** user gets `demo_p_Base` + the 4 office sets.
 
 | Tab | Field users | Back Office |
 |---|---|---|
-| Trunk Inventory | ✓ | ✓ (picks any trunk) |
+| My Inventory | ✓ (own trunk only) | ✓ (picks any trunk) |
 | Hospital Inventory | ✓ | ✓ |
 | Visits (ESS / Audit list views) | ✓ | ✓ |
 | Accounts, Locations, Non Serialized Products, Product Requests | ✓ | ✓ |

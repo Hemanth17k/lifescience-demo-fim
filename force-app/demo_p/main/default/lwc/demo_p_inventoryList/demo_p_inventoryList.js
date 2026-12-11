@@ -23,7 +23,7 @@ export default class Demo_p_inventoryList extends LightningElement {
                 g.items.push({
                     ...r,
                     ident: r.serialNumber ? `SN ${r.serialNumber}` : `Lot ${r.lotNumber || '-'}`,
-                    badgeClass: 'slds-badge ' + (r.band === 'Expired' ? 'slds-theme_error' : r.band === 'Expiring' ? 'slds-theme_warning' : 'slds-theme_success')
+                    isExpired: r.band === 'Expired'
                 });
             });
         return [...byProduct.values()];
