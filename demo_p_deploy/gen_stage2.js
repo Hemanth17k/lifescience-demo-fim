@@ -113,7 +113,8 @@ permSet('demo_p_Base', 'FIM Demo Base', {
   tabs: ['demo_p_Non_Serialized_Product__c'],
   // Industries 'Visits' user permission: without it Lightning hides the Visit tab and won't open Visit pages (Apex works either way).
   // Needs the Industries Visit licence, which the seed assigns to every demo_p user.
-  uperms: ['ManageIndustriesVisit'],
+  // FieldServiceAccess: Product Request (replenishment) tab and pages are Field Service objects; same gap as Visit.
+  uperms: ['FieldServiceAccess', 'ManageIndustriesVisit'],
 });
 // My Inventory / Hospital Inventory: reps and AD only (not Back Office)
 const INVENTORY_TABS = ['demo_p_Trunk_Inventory', 'demo_p_Hospital_Inventory'];

@@ -74,3 +74,18 @@ ProductRequest (demo_p_Replenishment)  Submitted ──Ship──► In Progress
 - [ ] Back Office: Submitted → PO Pending → PO Processed → Closed; each move shows in the list views and the SAP panel.
 - [ ] Discard of an ESS with pending lines: status `Discard`, pending → Not Required.
 - [ ] Ship → In transit; Receive → new row in the trunk (band OK), rep gets the bell, My Inventory shows it.
+
+## 5.7 As built (deployed to Demo 2026-12-11)
+
+| Item | As built | Why |
+|---|---|---|
+| Back Office and Ship / Receive | **LWC quick actions** `Visit.demo_p_Back_Office_Action` (`demo_p_essBackOffice`) and `ProductRequest.demo_p_Replenishment_Action` (`demo_p_replenishmentAction`), not screen flows. Action API names as planned. Rules are in Apex: `demo_p_EssBackOfficeController`, `demo_p_ReplenishmentController`. | Testable in Apex, same pattern as the Stage 4 actions; no flow XML to maintain. `shipInvocable` stays for Stage 8. |
+| Office-only actions | Office profile gets `Visit-demo_p ESS Office Layout` and `ProductRequest-demo_p Replenishment Office Layout` (with the actions); reps get the same layouts without them. The controllers also refuse anyone without `demo_p_Back_Office`. | Reps never see buttons they can't use. |
+| Who decides | The visit's approver, Back Office, or any `demo_p_Approver` (AD) who can see the ESS (role hierarchy). Lines can be decided only after submit and before close. | |
+| Replenishment owner | Requests are owned by the destination trunk's rep (also at submit). | An AD-raised or co-owner-trunk request stays visible to that rep. |
+| SAP panel extras | `ESS closed by back office`, `ESS discarded — stock not restored`. | Every status move leaves a trace. |
+| List views | 6 ESS (2 My ESS + 4 back office) and 2 replenishment (Open, In transit), shared with the demo_p roles only. | Other demos' users don't see them. |
+| Page refresh | The decision card and both actions send a page refresh; the ESS hub listens (`lightning/refresh`, registered on `this.template.host`). | Badges and the SAP panel update without a reload. |
+| Reps' and back office's Product Request access | `FieldServiceAccess` user permission in `demo_p_Base`. | Without it Lightning hides the Product Requests tab and won't open a request (same gap as `ManageIndustriesVisit` for Visit). |
+
+Checked in the browser (2026-12-11): TM submits 2 no-charge lines → AD card shows both → approve 1, reject 1 with comment → PR owned by TM, pending 0, SAP panel updates live; Back Office list view, action shows only valid steps, PO Pending.

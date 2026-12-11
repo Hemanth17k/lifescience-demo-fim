@@ -49,7 +49,7 @@ export default class Demo_p_essHub extends LightningElement {
     connectedCallback() {
         this.unsubscribe = onReconnect(() => this.refresh());
         // page refresh (AD decision card, back-office action) also reloads the hub
-        this.refreshHandlerId = registerRefreshHandler(this, this.handlePageRefresh);
+        this.refreshHandlerId = registerRefreshHandler(this.template.host, this.handlePageRefresh.bind(this));
     }
     disconnectedCallback() {
         if (this.unsubscribe) this.unsubscribe();
