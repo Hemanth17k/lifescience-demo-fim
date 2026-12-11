@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>demo_p_Reason__c</fullName>
+    <label>Reason for Charge</label>
+    <description>demo_p lightweight FIM demo</description>
+    <type>Picklist</type>
+    <required>false</required>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value>
+                <fullName>Invoice at Best Price - Charge</fullName>
+                <default>true</default>
+                <label>Invoice at Best Price - Charge</label>
+            </value>
+            <value>
+                <fullName>Opened/Unused - No Charge</fullName>
+                <default>false</default>
+                <label>Opened/Unused - No Charge</label>
+            </value>
+            <value>
+                <fullName>Complaint - Charge</fullName>
+                <default>false</default>
+                <label>Complaint - Charge</label>
+            </value>
+            <value>
+                <fullName>Complaint - No Charge</fullName>
+                <default>false</default>
+                <label>Complaint - No Charge</label>
+            </value>
+            <value>
+                <fullName>Demo In Field (Non-sterile use)</fullName>
+                <default>false</default>
+                <label>Demo In Field (Non-sterile use)</label>
+            </value>
+            <value>
+                <fullName>Evaluation - No Charge</fullName>
+                <default>false</default>
+                <label>Evaluation - No Charge</label>
+            </value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

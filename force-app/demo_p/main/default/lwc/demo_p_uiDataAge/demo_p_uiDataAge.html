@@ -1,0 +1,7 @@
+<template>
+    <div class="slds-grid slds-grid_vertical-align-center">
+        <span class={chipClass}>{label}</span>
+        <lightning-button-icon icon-name="utility:refresh" variant="bare" alternative-text="Refresh" title="Refresh"
+            class="slds-m-left_x-small" onclick={handleRefresh} disabled={refreshing}></lightning-button-icon>
+    </div>
+</template>

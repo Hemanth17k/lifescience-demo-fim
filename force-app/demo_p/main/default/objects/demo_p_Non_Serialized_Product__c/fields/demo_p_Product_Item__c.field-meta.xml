@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>demo_p_Product_Item__c</fullName>
+    <label>Product Item</label>
+    <description>demo_p lightweight FIM demo</description>
+    <type>Lookup</type>
+    <referenceTo>ProductItem</referenceTo>
+    <relationshipName>demo_p_Stock_Rows</relationshipName>
+    <relationshipLabel>Non Serialized Products</relationshipLabel>
+    <required>false</required>
+    <deleteConstraint>SetNull</deleteConstraint>
+</CustomField>

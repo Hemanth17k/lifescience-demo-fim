@@ -1,0 +1,25 @@
+<template>
+    <lightning-card title="Trunk Inventory" icon-name="custom:custom98">
+        <div slot="actions">
+            <c-demo_p_ui-data-age served-at={servedAt} refreshing={refreshing} offline={offline} onrefresh={refresh}></c-demo_p_ui-data-age>
+        </div>
+        <div class="slds-p-horizontal_small">
+            <template lwc:if={hasTrunks}>
+                <lightning-combobox label="Trunk" value={selectedId} options={options} onchange={handlePick}></lightning-combobox>
+                <template lwc:if={selected}>
+                    <div class="slds-grid slds-wrap slds-m-vertical_small">
+                        <span class="slds-badge slds-theme_error">Expired {selected.expired}</span>
+                        <span class="slds-badge slds-theme_warning">Expiring {selected.expiring}</span>
+                        <span class="slds-badge slds-theme_success">OK {selected.ok}</span>
+                        <span class="slds-badge">In transit {selected.inTransit}</span>
+                        <template lwc:if={readOnly}><span class="slds-badge slds-badge_inverse">Read-only</span></template>
+                    </div>
+                    <c-demo_p_inventory-list rows={selected.rows} empty-message="This trunk is empty."></c-demo_p_inventory-list>
+                </template>
+            </template>
+            <template lwc:else>
+                <p class="slds-text-color_weak slds-p-around_small">No trunk to show yet.</p>
+            </template>
+        </div>
+    </lightning-card>
+</template>

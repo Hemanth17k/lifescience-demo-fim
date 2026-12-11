@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<SharingRules xmlns="http://soap.sforce.com/2006/04/metadata">
+    <sharingOwnerRules>
+        <fullName>demo_p_Hospitals_to_Back_Office</fullName>
+        <accessLevel>Read</accessLevel>
+        <accountSettings>
+            <caseAccessLevel>None</caseAccessLevel>
+            <contactAccessLevel>None</contactAccessLevel>
+            <opportunityAccessLevel>None</opportunityAccessLevel>
+        </accountSettings>
+        <description>demo_p lightweight FIM demo</description>
+        <label>FIM hospitals to Back Office</label>
+        <sharedTo>
+            <role>demo_p_Back_Office</role>
+        </sharedTo>
+        <sharedFrom>
+            <roleAndSubordinatesInternal>demo_p_AD</roleAndSubordinatesInternal>
+        </sharedFrom>
+    </sharingOwnerRules>
+</SharingRules>

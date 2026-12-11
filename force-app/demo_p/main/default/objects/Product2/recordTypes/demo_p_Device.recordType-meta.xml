@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<RecordType xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>demo_p_Device</fullName>
+    <active>true</active>
+    <label>Device</label>
+    <description>demo_p lightweight FIM demo</description>
+    <picklistValues>
+        <picklist>demo_p_Segment__c</picklist>
+        <values>
+            <fullName>Neuro</fullName>
+            <default>false</default>
+        </values>
+        <values>
+            <fullName>Vascular</fullName>
+            <default>false</default>
+        </values>
+    </picklistValues>
+</RecordType>

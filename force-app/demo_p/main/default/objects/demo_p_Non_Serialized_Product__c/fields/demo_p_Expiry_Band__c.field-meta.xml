@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>demo_p_Expiry_Band__c</fullName>
+    <label>Expiry Band</label>
+    <description>demo_p lightweight FIM demo</description>
+    <type>Text</type>
+    <formula>IF(ISBLANK(demo_p_Expiration_Date__c), 'OK', IF(demo_p_Expiration_Date__c &lt; TODAY(), 'Expired', IF(demo_p_Expiration_Date__c - TODAY() &lt;= BLANKVALUE($Setup.demo_p_Settings__c.demo_p_Expiring_Days__c, 90), 'Expiring', 'OK')))</formula>
+    <formulaTreatBlanksAs>BlankAsZero</formulaTreatBlanksAs>
+</CustomField>

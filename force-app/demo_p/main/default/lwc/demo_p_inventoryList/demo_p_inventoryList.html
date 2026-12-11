@@ -1,0 +1,29 @@
+<template>
+    <div class="slds-m-bottom_small">
+        <template for:each={chips} for:item="c">
+            <lightning-button key={c.label} label={c.label} variant={c.variant} class="slds-m-right_xx-small" onclick={handleBand}></lightning-button>
+        </template>
+    </div>
+    <template lwc:if={isEmpty}>
+        <p class="slds-text-color_weak slds-p-around_small">{emptyMessage}</p>
+    </template>
+    <template for:each={groups} for:item="g">
+        <div key={g.key} class="slds-box slds-box_x-small slds-m-bottom_x-small">
+            <div class="slds-grid slds-grid_align-spread">
+                <div>
+                    <p class="slds-text-title_bold">{g.name}</p>
+                    <p class="slds-text-body_small slds-text-color_weak">{g.catalog}</p>
+                </div>
+                <span class="slds-text-heading_small">{g.total}</span>
+            </div>
+            <ul class="slds-m-top_x-small">
+                <template for:each={g.items} for:item="i">
+                    <li key={i.id} class="slds-grid slds-grid_align-spread slds-p-vertical_xxx-small">
+                        <span>{i.ident} · exp <lightning-formatted-date-time value={i.expirationDate} time-zone="UTC"></lightning-formatted-date-time> · qty {i.quantity}</span>
+                        <span class={i.badgeClass}>{i.band}</span>
+                    </li>
+                </template>
+            </ul>
+        </div>
+    </template>
+</template>

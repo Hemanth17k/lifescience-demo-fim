@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>demo_p_Stock_Owner__c</fullName>
+    <label>Stock From</label>
+    <description>demo_p lightweight FIM demo</description>
+    <type>Lookup</type>
+    <referenceTo>User</referenceTo>
+    <relationshipName>demo_p_ESS_Lines_Stock</relationshipName>
+    <relationshipLabel>ESS Lines From My Stock</relationshipLabel>
+    <required>false</required>
+    <deleteConstraint>SetNull</deleteConstraint>
+</CustomField>
