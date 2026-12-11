@@ -1,0 +1,114 @@
+# Stage 4 — ESS (Electronic Sticker Sheet), online and offline
+
+**Batch:** B. **Depends on:** Stages 1–3. **Estimate:** 1.5 h. **Decisions:** D7, D10–D13, D18, D20.
+
+## 4.1 Goal
+
+A field rep (TM, ATM or CS) records the units used at a hospital, one line per unit, from their own trunk. They set a reason for charge, ask for replacements, and submit. On submit the server:
+- takes the stock off
+- marks lines not found in the trunk
+- prices the lines
+- sends no-charge replenishment lines to the AD (Stage 5)
+- raises replenishment for the rest
+- writes the "Sent to SAP (simulated)" panel
+
+**One Hub component serves online and offline.** It reads only through LDS and cacheable `@wire` Apex, and writes only through `lightning/uiRecordApi`, which become offline drafts. All business logic runs on the server **when the status changes**, so a live submit and an offline sync behave the same. **There are no holds** (D11).
+
+## 4.2 Life cycle
+
+```
+New ──first line──► Incomplete ──Submit──► Submitted ──► PO Pending ──► PO Processed ──► ESS Closed
+                                                       (back office, Stage 5)          Discard (BO Admin, any time)
+Per-line approval runs alongside (Stage 5): Visit.demo_p_Approval_Lines_Pending__c > 0 while the AD hasn't decided.
+```
+
+## 4.3 How it works
+
+1. **Create (online only, D7).** Action *New ESS* on a hospital (or the *New ESS* list button) opens `demo_p_essCreate`.
+   - The rep picks one of their visible hospitals and, optionally, **co-owners** (D22). The picker is a multi-select of TM / ATM / CS on that hospital's team, including the hospital owner, but not the rep.
+   - The component inserts a Visit with:
+     - RT `demo_p_ESS`, `VisitTypeId` = ESS WorkType
+     - `AccountId` = hospital, `PlaceId` = **the rep's own trunk**
+     - `PlannedVisitStartTime` = now, status `New`
+   - The same call inserts one `demo_p_ESS_Co_Owner__c` per co-owner.
+   - **Server (`demo_p_EssCoOwnerTrigger` → `demo_p_EssSharingService`)** gives each co-owner **Read** on the Visit and its Order (Manual share; the lines follow the Order). The shares are removed when the row is deleted. Co-owners can be added or removed from the ESS page while it is `New`/`Incomplete`. A co-owner can't be removed while a line uses their stock **(assumed)**.
+   - **Server (`demo_p_VisitTrigger` after insert)** creates an Order: RT `demo_p_ESS`, `Draft`, today, **Standard Price Book**, USD, `demo_p_Visit__c`. It links it back on `Visit.demo_p_Order__c`.
+2. **Hub** (`demo_p_essHub`; Visit quick action *Open ESS* + on the ESS record page): steps **Products**, **Lines & Replenish**, **Review & Submit**. When the status isn't `New`/`Incomplete` it's read-only. It refreshes silently on open (Stage 7 §7.3).
+3. **Add products** (`demo_p_essAddProducts`):
+   - **Capture**: camera (`getBarcodeScanner`, phone); Bluetooth wedge or keyboard (focused input + Enter); manual (catalogue picker, or catalogue number + lot/serial).
+   - **"Stock from"** selector at the top of the screen (D23): *My trunk* (default) or a co-owner's trunk. Each new line records `demo_p_Stock_Owner__c`. Only the **creator** adds lines; co-owners see the Hub read-only.
+   - **GS1 parse** (`demo_p_gs1`): 01 GTIN (14 → 12), 10 lot, 17 expiry, 21 serial. Product by GTIN or catalogue number from the primed catalogue. Stock match in the primed rows of **the selected trunk**.
+   - **Unknown barcode**: line on the `UNKNOWN` product with the raw text in the lot field (D12).
+   - **Duplicates**: same serial twice is blocked; same lot twice shows a warning.
+   - Each unit is one `OrderItem` via `createRecord`:
+     - `OrderId`, `PricebookEntryId`, `Quantity = 1`, `UnitPrice` = list price
+     - lot / serial / expiry, `demo_p_Stock__c` if matched
+     - reason `Invoice at Best Price - Charge`, `demo_p_Client_Key__c` (UUID)
+   - On the first line the Hub sets `Incomplete` and `demo_p_Started_Offline__c = !navigator.onLine`.
+4. **Lines & Replenish** (`demo_p_essLines`): lines from LDS `getRelatedListRecords` on the Order, so offline drafts show.
+   - Per line: reason, *Replenish* toggle, delete.
+   - Badges: *Needs AD approval* (replenish + one of the 3 reasons); *Not in trunk* (no matching stock row in the primed trunk; replenish is switched off for it).
+5. **Review & Submit** (`demo_p_essReview`): units, charge total, lines needing approval, lines not in trunk. **Submit** = `updateRecord` Visit: status `Submitted`, `demo_p_Submitted_Offline__c = !navigator.onLine`.
+6. **Server: `demo_p_EssSubmitService.submit(visitIds)`.** Called by `demo_p_VisitTrigger` when the status becomes `Submitted` from `New`/`Incomplete`. It runs in one transaction:
+   1. Stamp `demo_p_Submitted_On__c`.
+   2. **Stock recheck**: per line, find a row in **the trunk of `demo_p_Stock_Owner__c`** with the same product + lot/serial and quantity > 0. Found: link `demo_p_Stock__c`. Not found: `demo_p_Not_In_Stock__c = true`, `demo_p_Replenish__c = false` (D12).
+   3. **Consume** (D10): each linked row quantity − 1, in whichever trunk it sits. The service is `without sharing`, because the creator only has Read on a co-owner's trunk. ProductItem follows.
+   4. **Price**: no-charge reasons → `UnitPrice = 0`.
+   5. **Approval split** (D13): replenish lines with an approval reason → `demo_p_Approval_Status__c = Pending`; others → `Not Required`.
+      - `Visit.demo_p_Approval_Lines_Pending__c` = count of Pending lines.
+      - `Visit.demo_p_Approver__c` = the hospital team member with role `AD`, else the Back Office user (settings).
+      - If count > 0: **one email to the AD** (template `demo_p_ESS_Approval_Needed`: hospital, rep, pending lines, link to the ESS).
+   6. **Replenishment** (D24): replenish lines that are `Not Required` are grouped by stock owner. Each group gets one `ProductRequest` (RT `demo_p_Replenishment`, `Submitted`, **destination = that owner's trunk**, `demo_p_Visit__c`) with one line per unit. The approved lines follow later (Stage 5).
+   7. **SAP panel** (D11): append to `demo_p_SAP_Log__c`, one line per would-be log:
+      - `10:42  Billing log created — 3 charge lines`
+      - `10:42  Demo stock log created — 1 line` (Demo In Field lines)
+      - `10:42  Replenishment log created — PR-0012 (2 lines)`
+      - `10:42  Waiting for AD approval — 1 line`
+   8. **Bell to Back Office**: "ESS submitted — <hospital> — <rep>" (D18).
+7. **Lock** (`demo_p_EssLock`, in the Visit and OrderItem triggers): when the ESS status isn't `New`/`Incomplete`, line insert/update/delete and Visit edits fail with *"This ESS is submitted. Ask back office to change it."*
+   - Exempt: custom permission `demo_p_Back_Office` / `demo_p_Approver` (approval fields only), and our services (static bypass).
+8. **SAP panel display** (`demo_p_essSapPanel`, ESS record page): read-only card *Sent to SAP (simulated)* listing the lines of `demo_p_SAP_Log__c`. It comes from an LDS read, so it works offline after sync.
+
+## 4.4 Build
+
+| Component | Kind |
+|---|---|
+| `demo_p_VisitTrigger` + `demo_p_VisitTriggerHandler` | Trigger (routes ESS RT → ESS services, Audit RT → Stage 6) |
+| `demo_p_OrderItemTrigger` | Trigger (Order RT filter): lock, no-charge price, client-key dedupe |
+| `demo_p_EssService` | Apex: Order on Visit insert, status helpers, SAP log append |
+| `demo_p_EssSubmitService` | Apex: §4.3 step 6 |
+| `demo_p_EssLock` | Apex |
+| `demo_p_EssController` | Apex, `with sharing`, cacheable: `getEssContext(visitId)`, which returns Visit, Order, co-owners, **stock rows of the creator's and each co-owner's trunk** (readable because they share the hospital team), catalogue (PBE Id + price), reasons, `servedAt` |
+| `demo_p_EssCoOwnerTrigger` + `demo_p_EssSharingService` | Co-owner Read shares on Visit + Order (insert/delete) |
+| `demo_p_essCoOwners` | LWC card on the ESS page: list, add, remove (creator, online, while open) |
+| `demo_p_EssCreateController` | Apex (online): `getMyHospitals()`, `createEss(accountId)` |
+| `demo_p_essCreate`, `demo_p_essHub`, `demo_p_essAddProducts`, `demo_p_essLines`, `demo_p_essReview`, `demo_p_essSapPanel` | LWC |
+| `demo_p_scanLib` (+ `demo_p_gs1`), `demo_p_ui*`, `demo_p_refreshLib` | LWC modules / leaves |
+| `demo_p_ESS_Approval_Needed` | Email template (folder `demo_p_Templates`) |
+| Quick actions `Visit.demo_p_Open_ESS`, `Account.demo_p_New_ESS` | On our layouts |
+| Visit list views | My ESS – Open; My ESS – Submitted |
+
+## 4.5 First test of the stage (managed packages, guide §7.2 C5)
+
+As TM, create an ESS and add 1 line. CPQ, Billing and Vlocity triggers and Billing validation rules run on OrderItem and can't be guarded. If a Billing rule fails, fill the Billing fields it needs on our 6 products; don't change their rules.
+
+## 4.6 Acceptance
+
+- [ ] TM creates an ESS at A: Order (Draft, Standard Price Book) linked.
+- [ ] Scan 2 known units + 1 unknown: 3 lines, `Incomplete`. Same serial again is blocked.
+- [ ] One line `Evaluation - No Charge` + replenish, one `Invoice…` + replenish.
+- [ ] Submit:
+  - known rows −1
+  - unknown line marked *Not in trunk*, not replenished
+  - no-charge line price 0 and `Pending`
+  - AD gets one email
+  - PR raised for the charge line
+  - SAP panel shows 4 lines
+  - Back Office gets the bell
+- [ ] TM can't edit lines after submit; Back Office can.
+- [ ] ATM and CS can create and submit an ESS from their own trunks.
+- [ ] TM creates an ESS at A with co-owner CS:
+  - CS sees it read-only and can't add lines.
+  - TM adds one unit with *Stock from: CS trunk*.
+  - At submit the CS trunk row drops by 1, and its replacement PR has the **CS** trunk as destination.
+- [ ] The co-owner picker offers only A's team field reps (CS). The AD is not offered because they aren't a field rep.
