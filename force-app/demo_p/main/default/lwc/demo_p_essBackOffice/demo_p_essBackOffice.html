@@ -20,6 +20,28 @@
                 <template lwc:if={noChoices}>
                     <p class="slds-text-color_weak">Nothing to do on this ESS now.</p>
                 </template>
+                <h3 class="slds-text-heading_small slds-m-top_medium slds-m-bottom_x-small">Replenishment</h3>
+                <template for:each={state.requests} for:item="r">
+                    <div key={r.id} class="slds-box slds-box_x-small slds-m-bottom_x-small">
+                        <div class="slds-grid slds-grid_vertical-align-center slds-gutters_x-small">
+                            <div class="slds-col">
+                                <p class="slds-text-title_bold">{r.requestNumber} · {r.status}</p>
+                                <p class="slds-text-body_small slds-text-color_weak">{r.units} unit(s) for {r.destination}</p>
+                            </div>
+                            <div class="slds-col slds-grow-none">
+                                <template lwc:if={r.canShip}>
+                                    <lightning-button label="Ship" variant="brand" data-id={r.id} data-action="SHIP" onclick={handleRequest} disabled={busy}></lightning-button>
+                                </template>
+                                <template lwc:if={r.canReceive}>
+                                    <lightning-button label="Receive" variant="brand" data-id={r.id} data-action="RECEIVE" onclick={handleRequest} disabled={busy}></lightning-button>
+                                </template>
+                            </div>
+                        </div>
+                    </div>
+                </template>
+                <template lwc:if={noRequests}>
+                    <p class="slds-text-color_weak">No replenishment requests on this ESS.</p>
+                </template>
             </template>
             <template lwc:else>
                 <p class="slds-text-color_weak">Only back office can move an ESS.</p>

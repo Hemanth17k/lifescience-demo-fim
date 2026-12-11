@@ -13,7 +13,19 @@ public with sharing class demo_p_EssBackOfficeController {
         Choice(String value, String label, String help) { this.value = value; this.label = label; this.help = help; }
     }
 
+    /** One replenishment request raised from this ESS (Ship / Receive here: no Product Request page needed). */
+    public class Request {
+        @AuraEnabled public Id id;
+        @AuraEnabled public String requestNumber;
+        @AuraEnabled public String status;
+        @AuraEnabled public String destination;
+        @AuraEnabled public Integer units;
+        @AuraEnabled public Boolean canShip = false;
+        @AuraEnabled public Boolean canReceive = false;
+    }
+
     public class State {
+        @AuraEnabled public List<Request> requests = new List<Request>();
         @AuraEnabled public Boolean allowed = false;
         @AuraEnabled public String status;
         @AuraEnabled public Integer pendingLines = 0;
@@ -33,6 +45,19 @@ public with sharing class demo_p_EssBackOfficeController {
             s.allowed = isBackOffice();
             if (!s.allowed) return s;
             for (Choice c : choicesFor(v.demo_p_ESS_Status__c)) s.choices.add(c);
+            for (ProductRequest pr : [SELECT Id, ProductRequestNumber, Status, DestinationLocation.Name, (SELECT Id FROM ProductRequestLineItems)
+                                      FROM ProductRequest WHERE demo_p_Visit__c = :visitId AND RecordType.DeveloperName = 'demo_p_Replenishment'
+                                      ORDER BY CreatedDate]) {
+                Request r = new Request();
+                r.id = pr.Id;
+                r.requestNumber = pr.ProductRequestNumber;
+                r.status = pr.Status == 'In Progress' ? 'In transit' : pr.Status;
+                r.destination = pr.DestinationLocation.Name;
+                r.units = pr.ProductRequestLineItems.size();
+                r.canShip = pr.Status == 'Submitted';
+                r.canReceive = pr.Status == 'In Progress';
+                s.requests.add(r);
+            }
             return s;
         } catch (Exception e) {
             throw aura(e);
@@ -64,6 +89,19 @@ public with sharing class demo_p_EssBackOfficeController {
         } catch (Exception e) {
             throw aura(e);
         }
+    }
+
+    /** Ship / Receive one replenishment request of this ESS (back office). */
+    @AuraEnabled
+    public static String actOnRequest(Id visitId, Id requestId, String action) {
+        try {
+            if ([SELECT COUNT() FROM ProductRequest WHERE Id = :requestId AND demo_p_Visit__c = :visitId] == 0) {
+                throw new demo_p_Config.DemoException('That request does not belong to this ESS.');
+            }
+        } catch (Exception e) {
+            throw aura(e);
+        }
+        return demo_p_ReplenishmentController.act(requestId, action);
     }
 
     static List<Choice> choicesFor(String status) {

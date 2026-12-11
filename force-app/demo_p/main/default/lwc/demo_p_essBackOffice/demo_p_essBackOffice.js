@@ -9,6 +9,7 @@ import { notifyRecordUpdateAvailable } from 'lightning/uiRecordApi';
 import { RefreshEvent } from 'lightning/refresh';
 import getState from '@salesforce/apex/demo_p_EssBackOfficeController.getState';
 import apply from '@salesforce/apex/demo_p_EssBackOfficeController.apply';
+import actOnRequest from '@salesforce/apex/demo_p_EssBackOfficeController.actOnRequest';
 
 export default class Demo_p_essBackOffice extends LightningElement {
     _recordId;
@@ -28,6 +29,7 @@ export default class Demo_p_essBackOffice extends LightningElement {
     }
 
     get choices() { return (this.state ? this.state.choices : []).map((c) => ({ ...c, variant: c.destructive ? 'destructive' : 'brand' })); }
+    get noRequests() { return !(this.state && this.state.requests && this.state.requests.length); }
     get noChoices() { return this.choices.length === 0; }
     get pendingNote() {
         const p = this.state ? this.state.pendingLines : 0;
@@ -43,6 +45,23 @@ export default class Demo_p_essBackOffice extends LightningElement {
             await notifyRecordUpdateAvailable([{ recordId: this._recordId }]);
             this.dispatchEvent(new RefreshEvent());
             this.close();
+        } catch (err) {
+            this.toast('Could not do that', this.msg(err), 'error');
+            this.load();
+        } finally {
+            this.busy = false;
+        }
+    }
+
+    /** Ship / Receive a replenishment request of this ESS; the panel stays open so the next step can follow. */
+    async handleRequest(e) {
+        const { id, action } = e.target.dataset;
+        this.busy = true;
+        try {
+            const status = await actOnRequest({ visitId: this._recordId, requestId: id, action });
+            this.toast(action === 'SHIP' ? 'Shipped: in transit' : 'Received into the trunk', 'Request is now ' + (status === 'In Progress' ? 'In transit' : status) + '.', 'success');
+            await this.load();
+            this.dispatchEvent(new RefreshEvent());
         } catch (err) {
             this.toast('Could not do that', this.msg(err), 'error');
             this.load();

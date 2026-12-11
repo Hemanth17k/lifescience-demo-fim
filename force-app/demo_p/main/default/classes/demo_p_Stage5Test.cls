@@ -135,10 +135,14 @@ private class demo_p_Stage5Test {
             System.assertEquals('PO Processed', demo_p_EssBackOfficeController.apply(visitId, 'PO_PROCESSED'));
             System.assertEquals('ESS Closed', demo_p_EssBackOfficeController.apply(visitId, 'CLOSE'));
 
-            demo_p_ReplenishmentController.State rs = demo_p_ReplenishmentController.getState(pr.Id);
-            System.assert(rs.canShip && !rs.canReceive);
-            System.assertEquals('In Progress', demo_p_ReplenishmentController.act(pr.Id, 'SHIP'));
-            System.assertEquals('Received', demo_p_ReplenishmentController.act(pr.Id, 'RECEIVE'));
+            // Ship / Receive from the ESS Back Office action (no Product Request page needed)
+            demo_p_EssBackOfficeController.Request rq = demo_p_EssBackOfficeController.getState(visitId).requests[0];
+            System.assertEquals(pr.Id, rq.id);
+            System.assert(rq.canShip && !rq.canReceive);
+            System.assertEquals('In Progress', demo_p_EssBackOfficeController.actOnRequest(visitId, pr.Id, 'SHIP'));
+            System.assert(demo_p_EssBackOfficeController.getState(visitId).requests[0].canReceive);
+            System.assertEquals('Received', demo_p_EssBackOfficeController.actOnRequest(visitId, pr.Id, 'RECEIVE'));
+            System.assert(demo_p_ReplenishmentController.getState(pr.Id).allowed);
         }
         Test.stopTest();
 

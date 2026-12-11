@@ -113,8 +113,7 @@ permSet('demo_p_Base', 'FIM Demo Base', {
   tabs: ['demo_p_Non_Serialized_Product__c'],
   // Industries 'Visits' user permission: without it Lightning hides the Visit tab and won't open Visit pages (Apex works either way).
   // Needs the Industries Visit licence, which the seed assigns to every demo_p user.
-  // FieldServiceAccess: Product Request (replenishment) tab and pages are Field Service objects; same gap as Visit.
-  uperms: ['FieldServiceAccess', 'ManageIndustriesVisit'],
+  uperms: ['ManageIndustriesVisit'],
 });
 // My Inventory / Hospital Inventory: reps and AD only (not Back Office)
 const INVENTORY_TABS = ['demo_p_Trunk_Inventory', 'demo_p_Hospital_Inventory'];
@@ -252,7 +251,8 @@ for (const [api, label, lwc, motif] of [['demo_p_Trunk_Inventory', 'My Inventory
 }
 
 // ---------- app ----------
-const PROFILES = ['demo_p Field User', 'demo_p Office User'];
+// 'Admin' = System Administrator: same pages inside this app only (overrides are per app, so other demos' apps are untouched)
+const PROFILES = ['demo_p Field User', 'demo_p Office User', 'Admin'];
 let overrides = '';
 for (const p of PROFILES) {
   for (const [page, obj, rtName, ff] of [['demo_p_Hospital_Page', 'Account', 'Account.demo_p_Hospital', 'Large'], ['demo_p_Location_Page', 'Location', null, 'Large'],
@@ -268,7 +268,7 @@ ${rtName ? `        <recordType>${rtName}</recordType>\n` : ''}        <type>Fle
 `;
   }
 }
-const APP_TABS = ['demo_p_Trunk_Inventory', 'demo_p_Hospital_Inventory', 'demo_p_New_ESS', 'standard-Visit', 'standard-Account', 'standard-Location', 'demo_p_Non_Serialized_Product__c', 'standard-ProductRequest'];
+const APP_TABS = ['demo_p_Trunk_Inventory', 'demo_p_Hospital_Inventory', 'demo_p_New_ESS', 'standard-Visit', 'standard-Account', 'standard-Location', 'demo_p_Non_Serialized_Product__c'];
 w('applications/demo_p_Field_Inventory.app-meta.xml', `${H}<CustomApplication ${NS}>
     <brand>
         <headerColor>#0B5CAB</headerColor>
@@ -297,7 +297,7 @@ function profile(name, office) {
     </applicationVisibilities>
     <custom>true</custom>
     <description>${DESC}${office ? ' (back office)' : ' (TM, ATM, CS, AD)'}</description>
-${la('Account-demo_p Hospital Layout', 'Account.demo_p_Hospital')}${la('Location-demo_p Location Layout')}${la(office ? 'Visit-demo_p ESS Office Layout' : 'Visit-demo_p ESS Layout', 'Visit.demo_p_ESS')}${la(office ? 'ProductRequest-demo_p Replenishment Office Layout' : 'ProductRequest-demo_p Replenishment Layout', 'ProductRequest.demo_p_Replenishment')}${la('Visit-demo_p Audit Layout', 'Visit.demo_p_Audit')}${la('demo_p_Non_Serialized_Product__c-demo_p Stock Layout')}${la('demo_p_Scan_Line__c-demo_p Audit Line Layout')}${la('demo_p_ESS_Co_Owner__c-demo_p Co-Owner Layout')}${rtv('Account.demo_p_Hospital', true)}${rtv('Order.demo_p_ESS', true)}${rtv('Product2.demo_p_Device', true)}${rtv('ProductRequest.demo_p_Replenishment', true)}${rtv('ProductRequestLineItem.demo_p_Replenishment', true)}${rtv('Visit.demo_p_Audit', !!office)}${rtv('Visit.demo_p_ESS', !office)}${['standard-Location', 'standard-ProductRequest', 'standard-Visit'].map(t => '    <tabVisibilities>\n        <tab>' + t + '</tab>\n        <visibility>DefaultOn</visibility>\n    </tabVisibilities>\n').join('')}    <userLicense>Salesforce</userLicense>
+${la('Account-demo_p Hospital Layout', 'Account.demo_p_Hospital')}${la('Location-demo_p Location Layout')}${la(office ? 'Visit-demo_p ESS Office Layout' : 'Visit-demo_p ESS Layout', 'Visit.demo_p_ESS')}${la(office ? 'ProductRequest-demo_p Replenishment Office Layout' : 'ProductRequest-demo_p Replenishment Layout', 'ProductRequest.demo_p_Replenishment')}${la('Visit-demo_p Audit Layout', 'Visit.demo_p_Audit')}${la('demo_p_Non_Serialized_Product__c-demo_p Stock Layout')}${la('demo_p_Scan_Line__c-demo_p Audit Line Layout')}${la('demo_p_ESS_Co_Owner__c-demo_p Co-Owner Layout')}${rtv('Account.demo_p_Hospital', true)}${rtv('Order.demo_p_ESS', true)}${rtv('Product2.demo_p_Device', true)}${rtv('ProductRequest.demo_p_Replenishment', true)}${rtv('ProductRequestLineItem.demo_p_Replenishment', true)}${rtv('Visit.demo_p_Audit', !!office)}${rtv('Visit.demo_p_ESS', !office)}${['standard-Location', 'standard-Visit'].map(t => '    <tabVisibilities>\n        <tab>' + t + '</tab>\n        <visibility>DefaultOn</visibility>\n    </tabVisibilities>\n').join('')}    <userLicense>Salesforce</userLicense>
     <userPermissions>
         <enabled>true</enabled>
         <name>LightningExperienceUser</name>
@@ -307,6 +307,22 @@ ${la('Account-demo_p Hospital Layout', 'Account.demo_p_Hospital')}${la('Location
 }
 profile('demo_p Field User', false);
 profile('demo_p Office User', true);
+
+// ---------- System Administrator: additive only ----------
+// A partial profile: a deploy changes just these elements (app visibility, our tabs, layouts for OUR record types).
+// Nothing else on the shared Admin profile is touched.
+{
+  const la = (layoutName, rt) => `    <layoutAssignments>\n        <layout>${layoutName}</layout>\n        <recordType>${rt}</recordType>\n    </layoutAssignments>\n`;
+  const tv = t => `    <tabVisibilities>\n        <tab>${t}</tab>\n        <visibility>DefaultOn</visibility>\n    </tabVisibilities>\n`;
+  w('profiles/Admin.profile-meta.xml', `${H}<Profile ${NS}>
+    <applicationVisibilities>
+        <application>demo_p_Field_Inventory</application>
+        <default>false</default>
+        <visible>true</visible>
+    </applicationVisibilities>
+${la('Account-demo_p Hospital Layout', 'Account.demo_p_Hospital')}${la('ProductRequest-demo_p Replenishment Office Layout', 'ProductRequest.demo_p_Replenishment')}${la('Visit-demo_p Audit Layout', 'Visit.demo_p_Audit')}${la('Visit-demo_p ESS Office Layout', 'Visit.demo_p_ESS')}${['demo_p_Hospital_Inventory', 'demo_p_New_ESS', 'demo_p_Non_Serialized_Product__c', 'demo_p_Trunk_Inventory'].map(tv).join('')}</Profile>
+`);
+}
 
 // ---------- sharing rule: our hospitals (owned under demo_p_AD) -> Read for Back Office role ----------
 w('sharingRules/Account.sharingRules-meta.xml', `${H}<SharingRules ${NS}>

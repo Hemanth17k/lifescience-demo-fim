@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Profile xmlns="http://soap.sforce.com/2006/04/metadata">
+    <applicationVisibilities>
+        <application>demo_p_Field_Inventory</application>
+        <default>false</default>
+        <visible>true</visible>
+    </applicationVisibilities>
+    <layoutAssignments>
+        <layout>Account-demo_p Hospital Layout</layout>
+        <recordType>Account.demo_p_Hospital</recordType>
+    </layoutAssignments>
+    <layoutAssignments>
+        <layout>ProductRequest-demo_p Replenishment Office Layout</layout>
+        <recordType>ProductRequest.demo_p_Replenishment</recordType>
+    </layoutAssignments>
+    <layoutAssignments>
+        <layout>Visit-demo_p Audit Layout</layout>
+        <recordType>Visit.demo_p_Audit</recordType>
+    </layoutAssignments>
+    <layoutAssignments>
+        <layout>Visit-demo_p ESS Office Layout</layout>
+        <recordType>Visit.demo_p_ESS</recordType>
+    </layoutAssignments>
+    <tabVisibilities>
+        <tab>demo_p_Hospital_Inventory</tab>
+        <visibility>DefaultOn</visibility>
+    </tabVisibilities>
+    <tabVisibilities>
+        <tab>demo_p_New_ESS</tab>
+        <visibility>DefaultOn</visibility>
+    </tabVisibilities>
+    <tabVisibilities>
+        <tab>demo_p_Non_Serialized_Product__c</tab>
+        <visibility>DefaultOn</visibility>
+    </tabVisibilities>
+    <tabVisibilities>
+        <tab>demo_p_Trunk_Inventory</tab>
+        <visibility>DefaultOn</visibility>
+    </tabVisibilities>
+</Profile>
