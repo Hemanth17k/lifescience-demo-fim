@@ -97,3 +97,21 @@ Assigned to group `demo_p_Field_Offline` (TM, ATM, CS).
 - [ ] Change a quantity on desktop; with network, opening My Inventory on the phone shows it (*Updated*).
 - [ ] Airplane mode: *Saved data*, no error. Bad network: no error, data stays.
 - [ ] After a redeploy and re-prime, the Hubs still open offline.
+
+## 7.8 As built (deployed to Demo 2026-12-11)
+
+| Item | As built |
+|---|---|
+| Briefcase | `demo_p_Field_Inventory` (active), 3 rules: (1) Visit, owner = me, RT ESS or Audit → Order → OrderItem, Audit Lines, ESS Co-Owners, Account, Location (`PlaceId`) → stock rows; (2) Location, owner = me, demo + TRUNK → stock rows, ProductItems; (3) Product2 RT Device, active → PricebookEntry. No date filter: newest 200 Visits by SystemModstamp. |
+| **No co-owned ESS offline** | Decided by the user: reps download only **their own** visits. Rule 4 (ESS Co-Owner → Visit) dropped; a co-owner opens a shared ESS online (read-only). The §7.7 co-owner-offline check is removed. |
+| Assignment | Public group `demo_p_Field_Offline` (FIM Field Offline) = Tara, Alex, Casey; one `BriefcaseAssignment` to the group. Our users are in no other briefcase group. |
+| Mobile offline | Org setting `enableS1OfflinePref` was already on (shared org; not changed). Mobile Offline PSL assigned by the seed. |
+| Refresh | Unchanged from Stages 3–6: `demo_p_refreshLib` + `demo_p_uiDataAge` in My Inventory, Hospital Inventory, ESS Hub, Audit Hub. Both Hubs call Apex imperatively only when online (fresh lines after a change); offline they render the LDS copy. |
+
+### Phone test (needs a phone: P3)
+1. Salesforce mobile app, log in as **dptm** (and later dpatm, dpcs). Wait for the briefcase to download (Settings → Offline / "Sync" shows FIM Field Inventory).
+2. Online, open: My Inventory, one open ESS (Open ESS), one open audit (Open Audit). Wait for "Updated hh:mm".
+3. Airplane mode on → My Inventory shows *Saved data*, no error.
+4. ESS: scan/type 2 units (one unknown), set one line to *Demo In Field (Non-sterile use)* + Replenish, Submit → "will submit when you are back online".
+5. Audit: scan 3, Review, Submit.
+6. Airplane mode off → drafts sync. Desktop: ESS *Submitted Offline*, stock −1, AD email, SAP panel; audit tally built, result bell.
