@@ -35,10 +35,10 @@ public without sharing class demo_p_AuditLock {
         if (exempt()) return;
         for (Visit v : audits) {
             Visit o = olds.get(v.Id);
-            String from_ = o.demo_p_Audit_Status__c, to = v.demo_p_Audit_Status__c;
-            if (!OPEN.contains(from_)) { v.addError(MSG); continue; }
-            if (from_ == to) continue;
-            Boolean ok = (from_ == 'New' && to == 'In Progress') || to == 'Submitted';
+            String fromStatus = o.demo_p_Audit_Status__c, to = v.demo_p_Audit_Status__c;
+            if (!OPEN.contains(fromStatus)) { v.addError(MSG); continue; }
+            if (fromStatus == to) continue;
+            Boolean ok = (fromStatus == 'New' && to == 'In Progress') || to == 'Submitted';
             if (!ok) v.demo_p_Audit_Status__c.addError('You can only start or submit an audit.');
         }
     }
