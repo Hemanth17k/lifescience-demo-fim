@@ -90,8 +90,9 @@ public without sharing class demo_p_ReplenishmentService {
             for (ProductRequestLineItem i : pr.ProductRequestLineItems) {
                 n++;
                 Boolean serial = i.Product2.demo_p_Is_Serialized__c == true;
+                String seq = stamp + String.valueOf(n).leftPad(3, '0'); // no hyphens in lots / serials, e.g. R261211001
                 rows.add(new demo_p_Non_Serialized_Product__c(demo_p_Location__c = pr.DestinationLocationId, demo_p_Product__c = i.Product2Id,
-                    demo_p_Lot_Number__c = serial ? null : 'R-' + stamp + '-' + n, demo_p_Serial_Number__c = serial ? 'S-' + stamp + '-' + n : null,
+                    demo_p_Lot_Number__c = serial ? null : 'R' + seq, demo_p_Serial_Number__c = serial ? 'S' + seq : null,
                     demo_p_Expiration_Date__c = Date.today().addDays(365), demo_p_Quantity__c = 1, demo_p_Scenario__c = 'Replenishment'));
                 items.add(new ProductRequestLineItem(Id = i.Id, Status = 'Received'));
             }

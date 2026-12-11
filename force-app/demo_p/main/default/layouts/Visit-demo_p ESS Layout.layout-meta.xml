@@ -22,6 +22,8 @@
                 <behavior>Readonly</behavior>
                 <field>demo_p_ESS_Status__c</field>
             </layoutItems>
+        </layoutColumns>
+        <layoutColumns>
             <layoutItems>
                 <behavior>Readonly</behavior>
                 <field>demo_p_Order__c</field>
@@ -30,27 +32,9 @@
                 <behavior>Readonly</behavior>
                 <field>OwnerId</field>
             </layoutItems>
-        </layoutColumns>
-        <layoutColumns>
-            <layoutItems>
-                <behavior>Readonly</behavior>
-                <field>demo_p_Approval_Lines_Pending__c</field>
-            </layoutItems>
-            <layoutItems>
-                <behavior>Readonly</behavior>
-                <field>demo_p_Approver__c</field>
-            </layoutItems>
             <layoutItems>
                 <behavior>Readonly</behavior>
                 <field>demo_p_Submitted_On__c</field>
-            </layoutItems>
-            <layoutItems>
-                <behavior>Readonly</behavior>
-                <field>demo_p_Started_Offline__c</field>
-            </layoutItems>
-            <layoutItems>
-                <behavior>Readonly</behavior>
-                <field>demo_p_Submitted_Offline__c</field>
             </layoutItems>
         </layoutColumns>
         <style>TwoColumnsTopToBottom</style>
@@ -59,7 +43,7 @@
         <customLabel>true</customLabel>
         <detailHeading>true</detailHeading>
         <editHeading>true</editHeading>
-        <label>Sent to SAP (simulated)</label>
+        <label>Sent to SAP</label>
         <layoutColumns>
             <layoutItems>
                 <behavior>Readonly</behavior>

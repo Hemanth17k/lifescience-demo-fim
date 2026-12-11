@@ -13,7 +13,7 @@ private class demo_p_SeedServiceTest {
         Test.stopTest();
         System.assertEquals(3, [SELECT COUNT() FROM Account WHERE RecordType.DeveloperName = 'demo_p_Hospital']);
         System.assertEquals(6, [SELECT COUNT() FROM Location WHERE demo_p_Is_Demo__c = true]);
-        System.assertEquals(15, [SELECT COUNT() FROM demo_p_Non_Serialized_Product__c WHERE demo_p_Scenario__c = 'Seed']);
+        System.assertEquals(22, [SELECT COUNT() FROM demo_p_Non_Serialized_Product__c WHERE demo_p_Scenario__c = 'Seed']);
         System.assertEquals(5, [SELECT COUNT() FROM AccountTeamMember WHERE Account.RecordType.DeveloperName = 'demo_p_Hospital']);
         System.assertNotEquals(null, demo_p_Settings__c.getOrgDefaults().demo_p_ESS_WorkType_Id__c);
     }

@@ -8,7 +8,7 @@ const GS = String.fromCharCode(29);
 // fixed-length AIs we read; 10 (lot) and 21 (serial) are variable length, ended by GS or end of text
 const FIXED = { '01': 14, '17': 6, '11': 6 };
 
-/** Parses GS1 element strings like "(01)00000000100016(17)281231(10)L-ASP-2401" or the raw FNC1 form. */
+/** Parses GS1 element strings like "(01)00000000100016(17)281231(10)LASP2401" or the raw FNC1 form. */
 export function parseGs1(raw) {
     const out = { raw, gtin: null, lot: null, serial: null, expiry: null, isGs1: false };
     if (!raw) return out;

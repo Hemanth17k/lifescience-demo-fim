@@ -185,10 +185,12 @@ function layout(name, sections, actions, relatedLists) {
   w(`layouts/${name}.layout-meta.xml`, x);
 }
 const E = 'Edit', R = 'Readonly', Q = 'Required';
+// Visit layouts deliberately omit standard Status (we use demo_p_ESS_Status__c / demo_p_Audit_Status__c) and the code-only fields
+// demo_p_Approval_Lines_Pending__c, demo_p_Approver__c, demo_p_Started_Offline__c, demo_p_Submitted_Offline__c (FLS stays; Apex/LWC use them).
 const ESS_SECTIONS = [
   ['ESS', [['AccountId', E], ['PlaceId', Q], ['PlannedVisitStartTime', Q], ['demo_p_ESS_Status__c', R], ['demo_p_Order__c', R], ['OwnerId', R],
-    ['demo_p_Approval_Lines_Pending__c', R], ['demo_p_Approver__c', R], ['demo_p_Submitted_On__c', R], ['demo_p_Started_Offline__c', R], ['demo_p_Submitted_Offline__c', R]]],
-  ['Sent to SAP (simulated)', [['demo_p_SAP_Log__c', R]]],
+    ['demo_p_Submitted_On__c', R]]],
+  ['Sent to SAP', [['demo_p_SAP_Log__c', R]]],
 ];
 layout('Visit-demo_p ESS Layout', ESS_SECTIONS, [['Visit.demo_p_Open_ESS']]);
 layout('Visit-demo_p ESS Office Layout', ESS_SECTIONS, [['Visit.demo_p_Back_Office_Action'], ['Visit.demo_p_Open_ESS']]);
@@ -197,7 +199,7 @@ layout('ProductRequest-demo_p Replenishment Layout', PR_SECTIONS, [], ['ProductR
 layout('ProductRequest-demo_p Replenishment Office Layout', PR_SECTIONS, [['ProductRequest.demo_p_Replenishment_Action']], ['ProductRequestLineItem']);
 layout('Visit-demo_p Audit Layout', [
   ['Audit', [['PlaceId', Q], ['AccountId', E], ['PlannedVisitStartTime', Q], ['demo_p_Audit_Type__c', E], ['demo_p_Audit_Status__c', R], ['demo_p_Due_Date__c', E],
-    ['OwnerId', R], ['demo_p_First_Scan_On__c', R], ['demo_p_Submitted_On__c', R], ['demo_p_Started_Offline__c', R], ['demo_p_Submitted_Offline__c', R]]],
+    ['OwnerId', R], ['demo_p_First_Scan_On__c', R], ['demo_p_Submitted_On__c', R]]],
 ], [['Visit.demo_p_Open_Audit']]);
 layout('Account-demo_p Hospital Layout', [['Hospital', [['Name', Q], ['demo_p_Hospital_Code__c', E], ['OwnerId', R], ['ParentId', E], ['Phone', E]]]], [['Account.demo_p_New_ESS']]);
 const LOC_SECTIONS = [['Location', [['Name', Q], ['LocationType', Q], ['demo_p_Rep__c', E], ['demo_p_Account__c', E], ['IsInventoryLocation', E], ['demo_p_Is_Demo__c', R], ['ParentLocationId', E], ['OwnerId', R]]]];
@@ -226,7 +228,7 @@ ${[...(extra[name] || []), comp].map(item).join('')}        <name>${name}</name>
     </flexiPageRegions>
 `;
   w(`flexipages/${api}.flexipage-meta.xml`, `${H}<FlexiPage ${NS}>
-${region('header', 'force:highlightsPanel')}${region('main', 'force:detailPanel')}${region('sidebar', 'force:relatedListContainer')}    <masterLabel>${esc(label)}</masterLabel>
+${extra.highlights ? dynamicHighlights(extra.highlights) : region('header', 'force:highlightsPanel')}${region('main', 'force:detailPanel')}${region('sidebar', 'force:relatedListContainer')}    <masterLabel>${esc(label)}</masterLabel>
     <sobjectType>${sobject}</sobjectType>
     <template>
         <name>flexipage:recordHomeTemplateDesktop</name>
@@ -235,10 +237,82 @@ ${region('header', 'force:highlightsPanel')}${region('main', 'force:detailPanel'
 </FlexiPage>
 `);
 }
+// Dynamic Highlights Panel header (Visit has no compact layouts in this org, so this is how we pick the header fields).
+// h.fields: secondary fields in display order (primary is Name). h.actions: [actionName, visibility] where visibility is
+// 'mobile' ({!$Client.FormFactor} = Small), 'cperm:<CustomPermission>' or falsy (always). Actions listed here replace the
+// layout's action list on this page; the layouts' platformActionList is still kept for the mobile app.
+function dynamicHighlights(h) {
+  const fi = f => `        <itemInstances>
+            <fieldInstance>
+                <fieldInstanceProperties>
+                    <name>uiBehavior</name>
+                    <value>readonly</value>
+                </fieldInstanceProperties>
+                <fieldItem>Record.${f}</fieldItem>
+                <identifier>Record${f.replace(/_/g, '')}Field</identifier>
+            </fieldInstance>
+        </itemInstances>
+`;
+  const facet = (name, flds) => `    <flexiPageRegions>
+${flds.map(fi).join('')}        <name>${name}</name>
+        <type>Facet</type>
+    </flexiPageRegions>
+`;
+  const rule = v => {
+    if (!v) return '';
+    const [left, right] = v === 'mobile' ? ['{!$Client.FormFactor}', 'Small'] : [`{!$Permission.CustomPermission.${v.replace(/^cperm:/, '')}}`, 'true'];
+    return `
+                            <visibilityRule>
+                                <criteria>
+                                    <leftValue>${left}</leftValue>
+                                    <operator>EQUAL</operator>
+                                    <rightValue>${right}</rightValue>
+                                </criteria>
+                            </visibilityRule>`;
+  };
+  return `    <flexiPageRegions>
+        <itemInstances>
+            <componentInstance>
+                <componentInstanceProperties>
+                    <name>actionNames</name>
+                    <valueList>
+${h.actions.map(([a, v]) => `                        <valueListItems>
+                            <value>${a}</value>${rule(v)}
+                        </valueListItems>
+`).join('')}                    </valueList>
+                </componentInstanceProperties>
+                <componentInstanceProperties>
+                    <name>primaryField</name>
+                    <value>Facet-demo_p_primary</value>
+                </componentInstanceProperties>
+                <componentInstanceProperties>
+                    <name>secondaryFields</name>
+                    <value>Facet-demo_p_secondary</value>
+                </componentInstanceProperties>
+                <componentName>record_flexipage:dynamicHighlights</componentName>
+                <identifier>record_flexipage_dynamicHighlights</identifier>
+            </componentInstance>
+        </itemInstances>
+        <name>header</name>
+        <type>Region</type>
+    </flexiPageRegions>
+${facet('Facet-demo_p_primary', ['Name'])}${facet('Facet-demo_p_secondary', h.fields)}`;
+}
 recordPage('demo_p_Hospital_Page', 'FIM Hospital', 'Account');
 recordPage('demo_p_Location_Page', 'FIM Location', 'Location');
-recordPage('demo_p_Visit_ESS_Page', 'FIM ESS', 'Visit', { main: ['c:demo_p_essApprovalDecision', 'c:demo_p_essHub'], sidebar: ['c:demo_p_essSapPanel', 'c:demo_p_essCoOwners'] });
-recordPage('demo_p_Visit_Audit_Page', 'FIM Audit', 'Visit', { main: ['c:demo_p_auditTally', 'c:demo_p_auditHub'] });
+// The ESS hub (c:demo_p_essHub) is NOT on the record page: reps open it from the Open ESS quick action, which is shown on
+// mobile only (desktop users work from the SAP / approval / co-owner panels; office users also get Back Office).
+recordPage('demo_p_Visit_ESS_Page', 'FIM ESS', 'Visit', {
+  main: ['c:demo_p_essApprovalDecision'], sidebar: ['c:demo_p_essSapPanel', 'c:demo_p_essCoOwners'],
+  highlights: {
+    fields: ['PlaceId', 'demo_p_Order__c', 'VisitTypeId', 'demo_p_ESS_Status__c', 'VisitorId'],
+    actions: [['Visit.demo_p_Back_Office_Action', 'cperm:demo_p_Back_Office'], ['Visit.demo_p_Open_ESS', 'mobile'], ['Edit']],
+  },
+});
+recordPage('demo_p_Visit_Audit_Page', 'FIM Audit', 'Visit', {
+  main: ['c:demo_p_auditTally', 'c:demo_p_auditHub'],
+  highlights: { fields: ['PlaceId', 'demo_p_Order__c', 'VisitTypeId', 'demo_p_Audit_Status__c', 'VisitorId'], actions: [['Visit.demo_p_Open_Audit'], ['Edit']] },
+});
 
 // ---------- quick actions (LWC) ----------
 for (const [api, label, lwc] of [['Visit.demo_p_Open_ESS', 'Open ESS', 'demo_p_essHub'], ['Account.demo_p_New_ESS', 'New ESS', 'demo_p_essCreate'],

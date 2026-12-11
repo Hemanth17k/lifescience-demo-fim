@@ -18,7 +18,15 @@ public without sharing class demo_p_EssService {
             if (String.isBlank(v.demo_p_ESS_Status__c)) v.demo_p_ESS_Status__c = 'New';
             if (v.VisitTypeId == null) v.VisitTypeId = demo_p_Config.essWorkTypeId();
             if (v.PlannedVisitStartTime == null) v.PlannedVisitStartTime = System.now();
+            defaultVisitor(v);
         }
+    }
+
+    /** Before insert (ESS and Audit): standard Visitor = the visit owner (the rep) when blank. Visitor can't hold a queue, so a Group owner is skipped. */
+    public static void defaultVisitor(Visit v) {
+        if (v.VisitorId != null) return;
+        Id owner = v.OwnerId != null ? v.OwnerId : UserInfo.getUserId();
+        if (owner.getSObjectType() == User.SObjectType) v.VisitorId = owner;
     }
 
     /** One Draft Order per new ESS (Standard Price Book). demo_p_Visit__c is set on insert, so other demos' Order flow skips it. */

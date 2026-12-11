@@ -1,6 +1,6 @@
 /**
  * demo_p lightweight FIM demo, Stage 6: Audit branch of the Visit trigger.
- *  - before insert: defaults (status New, WorkType, start time, type from the Location)
+ *  - before insert: defaults (status New, WorkType, start time, Visitor = owner, type from the Location)
  *  - before update: rep lock + Submitted On stamp
  *  - after insert: bell to the assignee
  *  - after update: into Submitted -> tally (same path for an offline sync)
@@ -34,6 +34,7 @@ public without sharing class demo_p_AuditHooks {
             if (String.isBlank(v.demo_p_Audit_Status__c)) v.demo_p_Audit_Status__c = 'New';
             if (v.VisitTypeId == null) v.VisitTypeId = demo_p_Config.auditWorkTypeId();
             if (v.PlannedVisitStartTime == null) v.PlannedVisitStartTime = System.now();
+            demo_p_EssService.defaultVisitor(v);
             Schema.Location l = locs.get(v.PlaceId);
             if (l == null) continue;
             if (String.isBlank(v.demo_p_Audit_Type__c)) v.demo_p_Audit_Type__c = l.LocationType == 'TRUNK' ? 'Trunk' : 'Consignment';

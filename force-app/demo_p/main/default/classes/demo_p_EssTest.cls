@@ -30,8 +30,10 @@ private class demo_p_EssTest {
         System.runAs(tm) {
             visitId = demo_p_EssCreateController.createEss(hosp('HOSP-A'), new List<Id>{ cs.Id });
         }
-        Visit v = [SELECT Id, demo_p_Order__c, demo_p_ESS_Status__c, demo_p_Order__r.Status, demo_p_Order__r.Pricebook2Id FROM Visit WHERE Id = :visitId];
+        Visit v = [SELECT Id, OwnerId, VisitorId, demo_p_Order__c, demo_p_ESS_Status__c, demo_p_Order__r.Status, demo_p_Order__r.Pricebook2Id FROM Visit WHERE Id = :visitId];
         System.assertNotEquals(null, v.demo_p_Order__c, 'Order created');
+        System.assertEquals(tm.Id, v.OwnerId);
+        System.assertEquals(tm.Id, v.VisitorId, 'Visitor defaults to the rep who owns the ESS');
         System.assertEquals('Draft', v.demo_p_Order__r.Status);
         System.assertEquals('New', v.demo_p_ESS_Status__c);
 
@@ -40,19 +42,19 @@ private class demo_p_EssTest {
             System.assertEquals(2, ctx.trunks.size(), 'creator + co-owner trunks');
             System.assert(ctx.isCreator && ctx.isOpen);
             insert new List<OrderItem>{
-                line(v.demo_p_Order__c, 'DP-ASP6F', 'L-ASP-2401', null, 'Invoice at Best Price - Charge', null),
-                line(v.demo_p_Order__c, 'DP-COIL3', null, 'SN-COIL-0001', 'Evaluation - No Charge', null),
-                line(v.demo_p_Order__c, 'UNKNOWN', 'RAW-BARCODE-123', null, 'Invoice at Best Price - Charge', null),
-                line(v.demo_p_Order__c, 'DP-MC021', 'L-MC-2406', null, 'Invoice at Best Price - Charge', cs.Id) };
+                line(v.demo_p_Order__c, 'DP-ASP6F', 'LASP2401', null, 'Invoice at Best Price - Charge', null),
+                line(v.demo_p_Order__c, 'DP-COIL3', null, 'SNCOIL0001', 'Evaluation - No Charge', null),
+                line(v.demo_p_Order__c, 'UNKNOWN', 'RAWBARCODE123', null, 'Invoice at Best Price - Charge', null),
+                line(v.demo_p_Order__c, 'DP-MC021', 'LMC2406', null, 'Invoice at Best Price - Charge', cs.Id) };
             System.assertEquals(4, demo_p_EssController.getLines(v.demo_p_Order__c).size(), 'hub reads fresh lines');
             try {
-                insert line(v.demo_p_Order__c, 'DP-COIL3', null, 'SN-COIL-0001', 'Invoice at Best Price - Charge', null);
+                insert line(v.demo_p_Order__c, 'DP-COIL3', null, 'SNCOIL0001', 'Invoice at Best Price - Charge', null);
                 System.assert(false, 'same serial twice must be blocked');
             } catch (DmlException e) {
                 System.assert(e.getMessage().contains('already on this ESS'), e.getMessage());
             }
             // Rep removes a wrong line before submit (Billing's OrderItem delete trigger checks the rep's read access).
-            OrderItem extra = line(v.demo_p_Order__c, 'DP-GS8F', 'L-TEMP', null, 'Invoice at Best Price - Charge', null);
+            OrderItem extra = line(v.demo_p_Order__c, 'DP-GS8F', 'LTEMP', null, 'Invoice at Best Price - Charge', null);
             insert extra;
             delete extra;
         }
@@ -62,19 +64,19 @@ private class demo_p_EssTest {
         System.runAs(tm) { update new Visit(Id = visitId, demo_p_ESS_Status__c = 'Submitted'); }
         Test.stopTest();
 
-        System.assertEquals(2, qty('L-ASP-2401'), 'TM trunk row -1');
-        System.assertEquals(0, qty('SN-COIL-0001'));
-        System.assertEquals(1, qty('L-MC-2406'), 'CS trunk row -1');
+        System.assertEquals(2, qty('LASP2401'), 'TM trunk row -1');
+        System.assertEquals(0, qty('SNCOIL0001'));
+        System.assertEquals(1, qty('LMC2406'), 'CS trunk row -1');
         Map<String, OrderItem> byLot = new Map<String, OrderItem>();
         for (OrderItem l : [SELECT demo_p_Lot_Number__c, demo_p_Serial_Number__c, UnitPrice, demo_p_Approval_Status__c, demo_p_Not_In_Stock__c, demo_p_Replenish__c
                             FROM OrderItem WHERE OrderId = :v.demo_p_Order__c]) {
             byLot.put(l.demo_p_Serial_Number__c != null ? l.demo_p_Serial_Number__c : l.demo_p_Lot_Number__c, l);
         }
-        System.assertEquals(0, byLot.get('SN-COIL-0001').UnitPrice);
-        System.assertEquals('Pending', byLot.get('SN-COIL-0001').demo_p_Approval_Status__c);
-        System.assert(byLot.get('RAW-BARCODE-123').demo_p_Not_In_Stock__c);
-        System.assert(!byLot.get('RAW-BARCODE-123').demo_p_Replenish__c);
-        System.assertEquals('Not Required', byLot.get('L-ASP-2401').demo_p_Approval_Status__c);
+        System.assertEquals(0, byLot.get('SNCOIL0001').UnitPrice);
+        System.assertEquals('Pending', byLot.get('SNCOIL0001').demo_p_Approval_Status__c);
+        System.assert(byLot.get('RAWBARCODE123').demo_p_Not_In_Stock__c);
+        System.assert(!byLot.get('RAWBARCODE123').demo_p_Replenish__c);
+        System.assertEquals('Not Required', byLot.get('LASP2401').demo_p_Approval_Status__c);
 
         Visit after = [SELECT demo_p_Approval_Lines_Pending__c, demo_p_Approver__c, demo_p_SAP_Log__c, demo_p_Submitted_On__c FROM Visit WHERE Id = :visitId];
         System.assertEquals(1, after.demo_p_Approval_Lines_Pending__c);
@@ -92,7 +94,7 @@ private class demo_p_EssTest {
         // locked for the rep after submit
         System.runAs(tm) {
             try {
-                update new OrderItem(Id = byLot.get('L-ASP-2401').Id, demo_p_Reason__c = 'Complaint - Charge');
+                update new OrderItem(Id = byLot.get('LASP2401').Id, demo_p_Reason__c = 'Complaint - Charge');
                 System.assert(false, 'locked');
             } catch (DmlException e) {
                 System.assert(e.getMessage().contains('submitted'), e.getMessage());

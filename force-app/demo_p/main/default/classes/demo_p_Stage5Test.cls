@@ -43,8 +43,8 @@ private class demo_p_Stage5Test {
     static void adDecidesEachLine() {
         User tm = u('dptm'), ad = u('dpad');
         Id visitId = submittedEss(tm, new List<List<String>>{
-            new List<String>{ 'DP-COIL3', null, 'SN-COIL-0001', 'Evaluation - No Charge' },
-            new List<String>{ 'DP-ASP6F', 'L-ASP-2401', null, 'Opened/Unused - No Charge' } });
+            new List<String>{ 'DP-COIL3', null, 'SNCOIL0001', 'Evaluation - No Charge' },
+            new List<String>{ 'DP-ASP6F', 'LASP2401', null, 'Opened/Unused - No Charge' } });
         Visit v = [SELECT demo_p_Approval_Lines_Pending__c, demo_p_Approver__c FROM Visit WHERE Id = :visitId];
         System.assertEquals(2, v.demo_p_Approval_Lines_Pending__c);
         System.assertEquals(ad.Id, v.demo_p_Approver__c);
@@ -69,11 +69,11 @@ private class demo_p_Stage5Test {
             for (demo_p_EssApprovalController.Row r : s.pending) byIdent.put(r.ident, r.id);
             // two sittings
             demo_p_EssApprovalService.Result r1 = demo_p_EssApprovalController.decide(visitId, new List<demo_p_EssApprovalService.Decision>{
-                dec(byIdent.get('SN SN-COIL-0001'), true, null) });
+                dec(byIdent.get('SN SNCOIL0001'), true, null) });
             System.assertEquals(1, r1.approved);
             System.assertEquals(1, r1.stillPending);
             demo_p_EssApprovalService.Result r2 = demo_p_EssApprovalController.decide(visitId, new List<demo_p_EssApprovalService.Decision>{
-                dec(byIdent.get('Lot L-ASP-2401'), false, 'Opened but used on the patient') });
+                dec(byIdent.get('Lot LASP2401'), false, 'Opened but used on the patient') });
             System.assertEquals(1, r2.rejected);
             System.assertEquals(0, r2.stillPending);
         }
@@ -103,7 +103,7 @@ private class demo_p_Stage5Test {
     @IsTest
     static void backOfficeMovesAndShipsReplenishment() {
         User tm = u('dptm'), bo = u('dpbo');
-        Id visitId = submittedEss(tm, new List<List<String>>{ new List<String>{ 'DP-GS8F', 'L-GS-2403', null, 'Invoice at Best Price - Charge' } });
+        Id visitId = submittedEss(tm, new List<List<String>>{ new List<String>{ 'DP-GS8F', 'LGS2403', null, 'Invoice at Best Price - Charge' } });
         ProductRequest pr = [SELECT Id, OwnerId, Status FROM ProductRequest WHERE demo_p_Visit__c = :visitId];
         System.assertEquals(tm.Id, pr.OwnerId);
         Id trunk = [SELECT Id FROM Location WHERE Name = 'TM Trunk - Tara Mendez'].Id;
@@ -147,15 +147,15 @@ private class demo_p_Stage5Test {
         Test.stopTest();
 
         String log = sap(visitId);
-        System.assert(log.contains('PO requested') && log.contains('PO processed (simulated SAP confirmation)') && log.contains('ESS closed'), log);
-        System.assertEquals(1, [SELECT COUNT() FROM demo_p_Non_Serialized_Product__c WHERE demo_p_Location__c = :trunk AND demo_p_Lot_Number__c LIKE 'R-%']);
+        System.assert(log.contains('PO requested') && log.contains('PO processed (SAP confirmation)') && !log.contains('simulated') && log.contains('ESS closed'), log);
+        System.assertEquals(1, [SELECT COUNT() FROM demo_p_Non_Serialized_Product__c WHERE demo_p_Location__c = :trunk AND demo_p_Lot_Number__c LIKE 'R%']);
         System.assert(demo_p_Notify.titles.contains('Replenishment received — 1 unit'), String.join(demo_p_Notify.titles, ' | '));
     }
 
     @IsTest
     static void discardClearsPendingLines() {
         User tm = u('dptm'), bo = u('dpbo');
-        Id visitId = submittedEss(tm, new List<List<String>>{ new List<String>{ 'DP-COIL3', null, 'SN-COIL-0001', 'Evaluation - No Charge' } });
+        Id visitId = submittedEss(tm, new List<List<String>>{ new List<String>{ 'DP-COIL3', null, 'SNCOIL0001', 'Evaluation - No Charge' } });
         System.assertEquals(1, [SELECT demo_p_Approval_Lines_Pending__c FROM Visit WHERE Id = :visitId].demo_p_Approval_Lines_Pending__c);
         Test.startTest();
         System.runAs(bo) { System.assertEquals('Discard', demo_p_EssBackOfficeController.apply(visitId, 'DISCARD')); }

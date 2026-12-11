@@ -52,7 +52,7 @@ ProductRequest (demo_p_Replenishment)  Submitted ──Ship──► In Progress
 
 - Action `ProductRequest.demo_p_Replenishment_Action` opens screen flow `demo_p_Replenishment_Action` (Ship / Receive). The scenario job does the same (Stage 8).
 - **Receive** (`demo_p_ReplenishmentService.receive`):
-  - one stock row per line in the destination trunk: lot `R-<yyMMdd>-<n>` (serialized: serial `S-<yyMMdd>-<n>`), expiry today + 365, quantity 1
+  - one stock row per line in the destination trunk: lot `R<yyMMdd><nnn>` (serialized: serial `S<yyMMdd><nnn>`; no hyphens), expiry today + 365, quantity 1
   - status `Received`
   - **bell to the rep** "Replenishment received — n units" (D18)
 - The rep sees in-transit requests on the ESS page (My Inventory shows only stock on hand; no In transit label).

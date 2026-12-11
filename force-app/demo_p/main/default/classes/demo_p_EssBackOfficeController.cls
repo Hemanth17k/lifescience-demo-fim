@@ -74,7 +74,7 @@ public with sharing class demo_p_EssBackOfficeController {
             if (!ok) throw new demo_p_Config.DemoException('That step is not possible while the ESS is ' + v.demo_p_ESS_Status__c + '.');
             String next, sap;
             if (choice == 'PO_PENDING') { next = 'PO Pending'; sap = 'PO requested'; }
-            else if (choice == 'PO_PROCESSED') { next = 'PO Processed'; sap = 'PO processed (simulated SAP confirmation)'; }
+            else if (choice == 'PO_PROCESSED') { next = 'PO Processed'; sap = 'PO processed (SAP confirmation)'; }
             else if (choice == 'CLOSE') { next = 'ESS Closed'; sap = 'ESS closed by back office'; }
             else { next = 'Discard'; sap = 'ESS discarded — stock not restored'; }
             Elevated el = new Elevated();
@@ -107,7 +107,7 @@ public with sharing class demo_p_EssBackOfficeController {
     static List<Choice> choicesFor(String status) {
         List<Choice> res = new List<Choice>();
         if (status == 'Submitted') res.add(new Choice('PO_PENDING', 'Mark PO Pending', 'Ask SAP for the purchase order. Lines still waiting for the AD are not affected.'));
-        if (status == 'PO Pending') res.add(new Choice('PO_PROCESSED', 'Mark PO Processed', 'SAP confirmed the purchase order (simulated).'));
+        if (status == 'PO Pending') res.add(new Choice('PO_PROCESSED', 'Mark PO Processed', 'SAP confirmed the purchase order.'));
         if (status == 'PO Processed') res.add(new Choice('CLOSE', 'Close ESS', 'Nothing more to do on this ESS.'));
         if (isAdmin() && status != 'Discard') {
             Choice d = new Choice('DISCARD', 'Discard ESS', 'Stops this ESS. Lines waiting for the AD become Not Required. Stock taken from trunks is NOT put back.');

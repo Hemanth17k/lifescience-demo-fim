@@ -26,12 +26,12 @@
                 <behavior>Readonly</behavior>
                 <field>demo_p_Audit_Status__c</field>
             </layoutItems>
+        </layoutColumns>
+        <layoutColumns>
             <layoutItems>
                 <behavior>Edit</behavior>
                 <field>demo_p_Due_Date__c</field>
             </layoutItems>
-        </layoutColumns>
-        <layoutColumns>
             <layoutItems>
                 <behavior>Readonly</behavior>
                 <field>OwnerId</field>
@@ -43,14 +43,6 @@
             <layoutItems>
                 <behavior>Readonly</behavior>
                 <field>demo_p_Submitted_On__c</field>
-            </layoutItems>
-            <layoutItems>
-                <behavior>Readonly</behavior>
-                <field>demo_p_Started_Offline__c</field>
-            </layoutItems>
-            <layoutItems>
-                <behavior>Readonly</behavior>
-                <field>demo_p_Submitted_Offline__c</field>
             </layoutItems>
         </layoutColumns>
         <style>TwoColumnsTopToBottom</style>

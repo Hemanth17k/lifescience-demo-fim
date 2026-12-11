@@ -78,7 +78,7 @@ public without sharing class demo_p_SeedService {
         return ids;
     }
 
-    /** Step 2: settings, WorkTypes, hospitals, teams, products, prices, locations, 15 stock rows. */
+    /** Step 2: settings, WorkTypes, hospitals, teams, products, prices, locations, 22 stock rows. */
     public static void seedData() {
         Map<String, Id> u = new Map<String, Id>();
         Map<String, String> usernames = new Map<String, String>();
@@ -189,25 +189,33 @@ public without sharing class demo_p_SeedService {
         for (String n : want.keySet()) if (!loc.containsKey(n)) { newLoc.add(want.get(n)); loc.put(n, want.get(n)); }
         insert newLoc;
 
-        // 15 stock rows (only when none tagged Seed exist yet)
+        // 22 stock rows (only when none tagged Seed exist yet); every location holds 1-2 expired rows. Lots / serials carry no hyphens.
         if ([SELECT COUNT() FROM demo_p_Non_Serialized_Product__c WHERE demo_p_Scenario__c = :SEED] == 0) {
             Date t = Date.today();
             insert new List<demo_p_Non_Serialized_Product__c>{
-                stock(loc, 'TM Trunk - Tara Mendez', prod, 'DP-ASP6F', 'L-ASP-2401', null, t.addDays(400), 3),
-                stock(loc, 'TM Trunk - Tara Mendez', prod, 'DP-MC021', 'L-MC-2402', null, t.addDays(45), 2),
-                stock(loc, 'TM Trunk - Tara Mendez', prod, 'DP-COIL3', null, 'SN-COIL-0001', t.addDays(300), 1),
-                stock(loc, 'TM Trunk - Tara Mendez', prod, 'DP-THROMB', null, 'SN-TH-0001', t.addDays(500), 1),
-                stock(loc, 'TM Trunk - Tara Mendez', prod, 'DP-GS8F', 'L-GS-2403', null, t.addDays(250), 4),
-                stock(loc, 'ATM Trunk - Alex Turner', prod, 'DP-ASP6F', 'L-ASP-2404', null, t.addDays(220), 2),
-                stock(loc, 'ATM Trunk - Alex Turner', prod, 'DP-COIL3', null, 'SN-COIL-0002', t.addDays(330), 1),
-                stock(loc, 'ATM Trunk - Alex Turner', prod, 'DP-GS8F', 'L-GS-2405', null, t.addDays(180), 3),
-                stock(loc, 'CS Trunk - Casey Shah', prod, 'DP-MC021', 'L-MC-2406', null, t.addDays(150), 2),
-                stock(loc, 'CS Trunk - Casey Shah', prod, 'DP-THROMB', null, 'SN-TH-0002', t.addDays(-10), 1),
-                stock(loc, 'CS Trunk - Casey Shah', prod, 'DP-ASP6F', 'L-ASP-2407', null, t.addDays(365), 2),
-                stock(loc, 'Consignment - Northgate General', prod, 'DP-ASP6F', 'L-ASP-2408', null, t.addDays(270), 2),
-                stock(loc, 'Consignment - Northgate General', prod, 'DP-COIL3', null, 'SN-COIL-0003', t.addDays(120), 1),
-                stock(loc, 'Consignment - Lakeside Medical Center', prod, 'DP-GS8F', 'L-GS-2409', null, t.addDays(200), 2),
-                stock(loc, 'Consignment - Maple Ridge Hospital', prod, 'DP-MC021', 'L-MC-2410', null, t.addDays(310), 2)
+                stock(loc, 'TM Trunk - Tara Mendez', prod, 'DP-ASP6F', 'LASP2401', null, t.addDays(400), 3),
+                stock(loc, 'TM Trunk - Tara Mendez', prod, 'DP-MC021', 'LMC2402', null, t.addDays(45), 2),
+                stock(loc, 'TM Trunk - Tara Mendez', prod, 'DP-COIL3', null, 'SNCOIL0001', t.addDays(300), 1),
+                stock(loc, 'TM Trunk - Tara Mendez', prod, 'DP-THROMB', null, 'SNTH0001', t.addDays(500), 1),
+                stock(loc, 'TM Trunk - Tara Mendez', prod, 'DP-GS8F', 'LGS2403', null, t.addDays(250), 4),
+                stock(loc, 'ATM Trunk - Alex Turner', prod, 'DP-ASP6F', 'LASP2404', null, t.addDays(220), 2),
+                stock(loc, 'ATM Trunk - Alex Turner', prod, 'DP-COIL3', null, 'SNCOIL0002', t.addDays(330), 1),
+                stock(loc, 'ATM Trunk - Alex Turner', prod, 'DP-GS8F', 'LGS2405', null, t.addDays(180), 3),
+                stock(loc, 'CS Trunk - Casey Shah', prod, 'DP-MC021', 'LMC2406', null, t.addDays(150), 2),
+                stock(loc, 'CS Trunk - Casey Shah', prod, 'DP-THROMB', null, 'SNTH0002', t.addDays(-10), 1),
+                stock(loc, 'CS Trunk - Casey Shah', prod, 'DP-ASP6F', 'LASP2407', null, t.addDays(365), 2),
+                stock(loc, 'Consignment - Northgate General', prod, 'DP-ASP6F', 'LASP2408', null, t.addDays(270), 2),
+                stock(loc, 'Consignment - Northgate General', prod, 'DP-COIL3', null, 'SNCOIL0003', t.addDays(120), 1),
+                stock(loc, 'Consignment - Lakeside Medical Center', prod, 'DP-GS8F', 'LGS2409', null, t.addDays(200), 2),
+                stock(loc, 'Consignment - Maple Ridge Hospital', prod, 'DP-MC021', 'LMC2410', null, t.addDays(310), 2),
+                // expired (CS trunk's is SNTH0002 above)
+                stock(loc, 'TM Trunk - Tara Mendez', prod, 'DP-GS8F', 'LGS2311', null, t.addDays(-20), 1),
+                stock(loc, 'ATM Trunk - Alex Turner', prod, 'DP-THROMB', null, 'SNTH0003', t.addDays(-15), 1),
+                stock(loc, 'ATM Trunk - Alex Turner', prod, 'DP-MC021', 'LMC2312', null, t.addDays(-40), 1),
+                stock(loc, 'Consignment - Northgate General', prod, 'DP-MC021', 'LMC2313', null, t.addDays(-45), 1),
+                stock(loc, 'Consignment - Lakeside Medical Center', prod, 'DP-COIL3', null, 'SNCOIL0004', t.addDays(-5), 1),
+                stock(loc, 'Consignment - Lakeside Medical Center', prod, 'DP-ASP6F', 'LASP2314', null, t.addDays(-60), 1),
+                stock(loc, 'Consignment - Maple Ridge Hospital', prod, 'DP-COIL3', null, 'SNCOIL0005', t.addDays(-25), 1)
             };
         }
         System.debug(LoggingLevel.INFO, 'demo_p seedData: ' + newAcc.size() + ' hospitals, ' + atm.size() + ' team members, ' + newProd.size() + ' products, ' + newLoc.size() + ' locations');

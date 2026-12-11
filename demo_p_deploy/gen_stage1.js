@@ -92,7 +92,7 @@ rt('Visit', 'demo_p_Audit', 'Audit', [['demo_p_Audit_Status__c', AUDIT_STATUS, '
 field('Visit', { api: 'demo_p_ESS_Status__c', label: 'ESS Status', type: 'Picklist', values: ESS_STATUS });
 field('Visit', { api: 'demo_p_Approval_Lines_Pending__c', label: 'Lines Awaiting Approval', type: 'Number', p: 3 });
 field('Visit', { api: 'demo_p_Approver__c', label: 'Approver', type: 'Lookup', to: 'User', rel: 'demo_p_Approver_Visits', relLabel: 'ESS To Approve' });
-field('Visit', { api: 'demo_p_SAP_Log__c', label: 'Sent to SAP (simulated)', type: 'LongTextArea', len: 5000 });
+field('Visit', { api: 'demo_p_SAP_Log__c', label: 'Sent to SAP', type: 'LongTextArea', len: 5000 });
 field('Visit', { api: 'demo_p_Audit_Status__c', label: 'Audit Status', type: 'Picklist', values: AUDIT_STATUS });
 field('Visit', { api: 'demo_p_Audit_Type__c', label: 'Audit Type', type: 'Picklist', values: ['Consignment', 'Trunk'] });
 field('Visit', { api: 'demo_p_Due_Date__c', label: 'Due Date', type: 'Date' });
