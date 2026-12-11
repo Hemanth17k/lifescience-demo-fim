@@ -44,4 +44,12 @@
         <object>Visit</object>
         <viewAllRecords>false</viewAllRecords>
     </objectPermissions>
+    <tabSettings>
+        <tab>demo_p_Trunk_Inventory</tab>
+        <visibility>Visible</visibility>
+    </tabSettings>
+    <tabSettings>
+        <tab>demo_p_Hospital_Inventory</tab>
+        <visibility>Visible</visibility>
+    </tabSettings>
 </PermissionSet>

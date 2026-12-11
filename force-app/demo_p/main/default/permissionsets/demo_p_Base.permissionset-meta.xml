@@ -436,14 +436,6 @@
         <viewAllRecords>false</viewAllRecords>
     </objectPermissions>
     <tabSettings>
-        <tab>demo_p_Trunk_Inventory</tab>
-        <visibility>Visible</visibility>
-    </tabSettings>
-    <tabSettings>
-        <tab>demo_p_Hospital_Inventory</tab>
-        <visibility>Visible</visibility>
-    </tabSettings>
-    <tabSettings>
         <tab>demo_p_Non_Serialized_Product__c</tab>
         <visibility>Visible</visibility>
     </tabSettings>

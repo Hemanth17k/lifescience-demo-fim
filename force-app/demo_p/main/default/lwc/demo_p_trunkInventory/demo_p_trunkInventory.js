@@ -5,7 +5,6 @@ import { refreshSilently, onReconnect, isOnline } from 'c/demo_p_refreshLib';
 export default class Demo_p_trunkInventory extends LightningElement {
     wired;
     data;
-    pickedId;
     refreshing = false;
     offline = !isOnline();
     unsubscribe;
@@ -40,29 +39,9 @@ export default class Demo_p_trunkInventory extends LightningElement {
         this.offline = !isOnline();
     }
 
-    // Reps see only their own trunk (trunks shared with co-workers are not shown here).
-    // Users without a trunk (AD, Back Office) pick from the trunks they can see.
-    get places() {
-        return this.data?.places || [];
-    }
+    // Everyone sees only their own trunk (trunks shared with co-workers are not shown here).
     get myTrunk() {
-        return this.places.find((p) => p.isMine);
-    }
-    get showPicker() {
-        return !this.myTrunk && this.places.length > 0;
-    }
-    get options() {
-        return this.places.map((p) => ({ label: p.name, value: p.id }));
-    }
-    get trunk() {
-        if (this.myTrunk) return this.myTrunk;
-        return this.places.find((p) => p.id === this.pickedId) || this.places[0];
-    }
-    get trunkId() {
-        return this.trunk?.id;
-    }
-    handlePick(e) {
-        this.pickedId = e.detail.value;
+        return (this.data?.places || []).find((p) => p.isMine);
     }
     get servedAt() {
         return this.data?.servedAt;

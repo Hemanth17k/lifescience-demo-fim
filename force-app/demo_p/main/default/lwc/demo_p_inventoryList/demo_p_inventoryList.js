@@ -1,6 +1,6 @@
 import { LightningElement, api } from 'lwc';
 
-const BANDS = ['All', 'Expired', 'Expiring', 'OK'];
+const BANDS = ['All', 'Expired'];
 
 export default class Demo_p_inventoryList extends LightningElement {
     @api rows = [];

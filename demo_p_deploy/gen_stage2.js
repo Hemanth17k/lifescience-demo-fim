@@ -1,6 +1,6 @@
 // Stage 2: roles, custom permissions, permission sets, profiles, layouts, record pages, tabs, app, sharing rule
 const fs = require('fs'); const path = require('path');
-const ROOT = 'C:/Users/HemanthKoti/Documents/LifeScience Demo/force-app/demo_p/main/default';
+const ROOT = process.env.DEMO_P_OUT || 'C:/Users/HemanthKoti/Documents/LifeScience Demo/force-app/demo_p/main/default';
 const H = '<?xml version="1.0" encoding="UTF-8"?>\n';
 const NS = 'xmlns="http://soap.sforce.com/2006/04/metadata"';
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -102,14 +102,17 @@ permSet('demo_p_Base', 'FIM Demo Base', {
   classes: CLASSES,
   fields: flsFields.map(f => [fqn(f), false]),
   objs: Object.fromEntries(READ_OBJS.map(o => [o, {}])),
-  tabs: CUSTOM_TABS,
+  tabs: ['demo_p_Non_Serialized_Product__c'],
 });
+// My Inventory / Hospital Inventory: reps and AD only (not Back Office)
+const INVENTORY_TABS = ['demo_p_Trunk_Inventory', 'demo_p_Hospital_Inventory'];
 const repEditable = flsFields.filter(f => !f.formula && !SERVER_ONLY.has(fqn(f)) && !APPROVAL_FIELDS.includes(fqn(f)) && !RECON_FIELDS.includes(fqn(f)));
 const repOpts = label => ({
   cperms: ['demo_p_Field_Rep'],
   fields: repEditable.map(f => [fqn(f), true]),
   objs: { Visit: { c: 1, e: 1 }, Order: { c: 1, e: 1 }, ProductRequest: { c: 1 }, ProductRequestLineItem: { c: 1 },
     demo_p_Scan_Line__c: { c: 1, e: 1, d: 1 }, demo_p_Non_Serialized_Product__c: { e: 1 } },
+  tabs: INVENTORY_TABS,
 });
 permSet('demo_p_TM', 'FIM Territory Manager', repOpts());
 permSet('demo_p_ATM', 'FIM Associate TM', repOpts());
@@ -118,6 +121,7 @@ permSet('demo_p_AD', 'FIM Area Director', {
   cperms: ['demo_p_Approver'],
   fields: APPROVAL_FIELDS.map(f => [f, true]),
   objs: { Visit: { e: 1 }, Order: { e: 1 } },
+  tabs: INVENTORY_TABS,
 });
 const VA = { va: 1 };
 permSet('demo_p_BO', 'FIM Back Office', {
@@ -198,7 +202,7 @@ recordPage('demo_p_Location_Page', 'FIM Location', 'Location');
 
 // ---------- tabs ----------
 w('tabs/demo_p_Non_Serialized_Product__c.tab-meta.xml', `${H}<CustomTab ${NS}>\n    <customObject>true</customObject>\n    <motif>Custom98: Box</motif>\n</CustomTab>\n`);
-for (const [api, label, lwc, motif] of [['demo_p_Trunk_Inventory', 'Trunk Inventory', 'demo_p_trunkInventory', 'Custom31: Truck'],
+for (const [api, label, lwc, motif] of [['demo_p_Trunk_Inventory', 'My Inventory', 'demo_p_trunkInventory', 'Custom31: Truck'],
   ['demo_p_Hospital_Inventory', 'Hospital Inventory', 'demo_p_hospitalInventory', 'Custom7: Hospital']]) {
   w(`tabs/${api}.tab-meta.xml`, `${H}<CustomTab ${NS}>\n    <label>${label}</label>\n    <lwcComponent>${lwc}</lwcComponent>\n    <motif>${motif}</motif>\n</CustomTab>\n`);
 }

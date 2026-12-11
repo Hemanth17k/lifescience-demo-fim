@@ -4,18 +4,15 @@
             <c-demo_p_ui-data-age served-at={servedAt} refreshing={refreshing} offline={offline} onrefresh={refresh}></c-demo_p_ui-data-age>
         </div>
         <div class="slds-p-horizontal_small">
-            <template lwc:if={showPicker}>
-                <lightning-combobox label="Trunk" value={trunkId} options={options} onchange={handlePick}></lightning-combobox>
-            </template>
-            <template lwc:if={trunk}>
-                <p class="slds-text-title_bold slds-m-top_x-small">{trunk.name}</p>
+            <template lwc:if={myTrunk}>
+                <p class="slds-text-title_bold">{myTrunk.name}</p>
                 <div class="slds-m-vertical_small">
-                    <span class="slds-badge slds-theme_error">Expired {trunk.expired}</span>
+                    <span class="slds-badge slds-theme_error">Expired {myTrunk.expired}</span>
                 </div>
-                <c-demo_p_inventory-list rows={trunk.rows} empty-message="This trunk is empty."></c-demo_p_inventory-list>
+                <c-demo_p_inventory-list rows={myTrunk.rows} empty-message="Your trunk is empty."></c-demo_p_inventory-list>
             </template>
             <template lwc:else>
-                <p class="slds-text-color_weak slds-p-around_small">No trunk to show.</p>
+                <p class="slds-text-color_weak slds-p-around_small">You don't have a trunk.</p>
             </template>
         </div>
     </lightning-card>

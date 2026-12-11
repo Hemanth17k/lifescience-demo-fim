@@ -55,7 +55,7 @@ Sign-off in **3 batches**: A = Stages 1–3, B = 4–6, C = 7–9.
 |---|---|---|---|
 | 1 | `01_Foundation.md` | Visit RTs, WorkTypes, data model, settings, switch, guards in other demos' triggers | 0.9 h |
 | 2 | `02_Security_and_Account_Sharing.md` | Personas, 2 profiles, roles, permission sets, app, 5 users, account-team access | 0.6 h |
-| 3 | `03_Inventory.md` | 3 trunks + 3 hospitals' stock, ownership, sharing, Trunk / Hospital Inventory screens, silent refresh | 0.75 h |
+| 3 | `03_Inventory.md` | 3 trunks + 3 hospitals' stock, ownership, sharing, My Inventory / Hospital Inventory screens, silent refresh | 0.75 h |
 | 4 | `04_ESS.md` | ESS create (online), co-owners + "Stock from", one Hub for online and offline, scan, lines, replenish, submit, stock use, SAP panel, lock | 1.5 h |
 | 5 | `05_Approvals_and_Back_Office.md` | Per-line AD approval + email, back-office statuses, discard, ship/receive | 0.9 h |
 | 6 | `06_Audit.md` | Audit count, submit, tally (Scanned/Expected/Accounted/Recon/Diff), Run button, create button | 0.9 h |
