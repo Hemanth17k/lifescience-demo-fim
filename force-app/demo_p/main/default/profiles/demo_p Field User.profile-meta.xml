@@ -19,6 +19,10 @@
         <recordType>Visit.demo_p_ESS</recordType>
     </layoutAssignments>
     <layoutAssignments>
+        <layout>ProductRequest-demo_p Replenishment Layout</layout>
+        <recordType>ProductRequest.demo_p_Replenishment</recordType>
+    </layoutAssignments>
+    <layoutAssignments>
         <layout>Visit-demo_p Audit Layout</layout>
         <recordType>Visit.demo_p_Audit</recordType>
     </layoutAssignments>

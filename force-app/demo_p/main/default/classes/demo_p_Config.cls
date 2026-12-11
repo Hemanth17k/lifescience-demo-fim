@@ -3,6 +3,9 @@
  * A missing org-default settings record counts as "triggers on".
  */
 public without sharing class demo_p_Config {
+    /** A rule the user broke; controllers turn it into a readable error. */
+    public class DemoException extends Exception {}
+
     public static final String PREFIX = 'demo_p_';
     @TestVisible static demo_p_Settings__c testSettings;
     static Map<String, Id> rtIdCache = new Map<String, Id>();

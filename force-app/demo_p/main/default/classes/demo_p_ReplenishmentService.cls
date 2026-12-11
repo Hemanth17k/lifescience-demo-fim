@@ -22,8 +22,9 @@ public without sharing class demo_p_ReplenishmentService {
             Id visitId = visitByOrder.get(l.OrderId);
             String k = visitId + '|' + trunk;
             if (!prByKey.containsKey(k)) {
+                // owned by the trunk's rep, so they see it (in transit) even when the AD or a co-owner's ESS raised it
                 ProductRequest pr = new ProductRequest(Status = 'Submitted', DestinationLocationId = trunk, demo_p_Visit__c = visitId,
-                                                       NeedByDate = Datetime.now().addDays(3));
+                                                       NeedByDate = Datetime.now().addDays(3), OwnerId = l.demo_p_Stock_Owner__c);
                 pr.put('RecordTypeId', prRt);
                 prByKey.put(k, pr);
                 linesByKey.put(k, new List<OrderItem>());

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ListView xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>demo_p_ESS_Closed_Discarded</fullName>
+    <columns>Name</columns>
+    <columns>Account</columns>
+    <columns>Owner</columns>
+    <columns>demo_p_ESS_Status__c</columns>
+    <columns>demo_p_Approval_Lines_Pending__c</columns>
+    <columns>demo_p_Approver__c</columns>
+    <columns>demo_p_Submitted_On__c</columns>
+    <filterScope>Everything</filterScope>
+    <filters>
+        <field>RecordType</field>
+        <operation>equals</operation>
+        <value>Visit.demo_p_ESS</value>
+    </filters>
+    <filters>
+        <field>demo_p_ESS_Status__c</field>
+        <operation>equals</operation>
+        <value>ESS Closed,Discard</value>
+    </filters>
+    <label>ESS – Closed &amp; Discarded</label>
+    <sharedTo>
+        <role>demo_p_Back_Office</role>
+        <roleAndSubordinates>demo_p_AD</roleAndSubordinates>
+    </sharedTo>
+</ListView>

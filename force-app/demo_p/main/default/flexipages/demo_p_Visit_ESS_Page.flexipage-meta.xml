@@ -13,6 +13,12 @@
     <flexiPageRegions>
         <itemInstances>
             <componentInstance>
+                <componentName>c:demo_p_essApprovalDecision</componentName>
+                <identifier>c_demo_p_essApprovalDecision</identifier>
+            </componentInstance>
+        </itemInstances>
+        <itemInstances>
+            <componentInstance>
                 <componentName>c:demo_p_essHub</componentName>
                 <identifier>c_demo_p_essHub</identifier>
             </componentInstance>

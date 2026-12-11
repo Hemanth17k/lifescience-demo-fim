@@ -18,4 +18,8 @@
         <value>Submitted,PO Pending,PO Processed</value>
     </filters>
     <label>My ESS – Submitted</label>
+    <sharedTo>
+        <role>demo_p_Back_Office</role>
+        <roleAndSubordinates>demo_p_AD</roleAndSubordinates>
+    </sharedTo>
 </ListView>

@@ -1,0 +1,32 @@
+<template>
+    <lightning-quick-action-panel header="Back Office">
+        <template lwc:if={busy}><lightning-spinner size="small" alternative-text="Working"></lightning-spinner></template>
+        <template lwc:if={state}>
+            <p class="slds-m-bottom_small">This ESS is <strong>{state.status}</strong>.{pendingNote}</p>
+            <template lwc:if={state.allowed}>
+                <template for:each={choices} for:item="c">
+                    <div key={c.value} class="slds-box slds-box_x-small slds-m-bottom_x-small">
+                        <div class="slds-grid slds-grid_vertical-align-center slds-gutters_x-small">
+                            <div class="slds-col">
+                                <p class="slds-text-title_bold">{c.label}</p>
+                                <p class="slds-text-body_small slds-text-color_weak">{c.help}</p>
+                            </div>
+                            <div class="slds-col slds-grow-none">
+                                <lightning-button label={c.label} variant={c.variant} data-value={c.value} onclick={handleChoice} disabled={busy}></lightning-button>
+                            </div>
+                        </div>
+                    </div>
+                </template>
+                <template lwc:if={noChoices}>
+                    <p class="slds-text-color_weak">Nothing to do on this ESS now.</p>
+                </template>
+            </template>
+            <template lwc:else>
+                <p class="slds-text-color_weak">Only back office can move an ESS.</p>
+            </template>
+        </template>
+        <div slot="footer">
+            <lightning-button label="Close" onclick={close}></lightning-button>
+        </div>
+    </lightning-quick-action-panel>
+</template>

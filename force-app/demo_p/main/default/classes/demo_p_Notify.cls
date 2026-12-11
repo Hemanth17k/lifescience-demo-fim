@@ -5,6 +5,7 @@
 public without sharing class demo_p_Notify {
     static Id typeId;
     @TestVisible static Integer sent = 0;
+    @TestVisible static List<String> titles = new List<String>();
 
     public static void bell(Set<Id> userIds, String title, String body, Id targetId) {
         try {
@@ -13,6 +14,7 @@ public without sharing class demo_p_Notify {
                 for (Id u : userIds) if (u != null) recipients.add(u);
             }
             if (recipients.isEmpty() || targetId == null) return;
+            titles.add(title);
             if (typeId == null) {
                 List<CustomNotificationType> t = [SELECT Id FROM CustomNotificationType WHERE DeveloperName = 'demo_p_Field_Inventory' LIMIT 1];
                 if (t.isEmpty()) return;

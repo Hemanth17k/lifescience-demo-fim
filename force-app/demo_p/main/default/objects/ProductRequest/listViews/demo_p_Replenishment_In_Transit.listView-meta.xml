@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ListView xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>demo_p_Replenishment_In_Transit</fullName>
+    <columns>Name</columns>
+    <columns>Status</columns>
+    <columns>DestinationLocation</columns>
+    <columns>demo_p_Visit__c</columns>
+    <columns>Owner</columns>
+    <columns>NeedByDate</columns>
+    <columns>CREATED_DATE</columns>
+    <filterScope>Everything</filterScope>
+    <filters>
+        <field>RecordType</field>
+        <operation>equals</operation>
+        <value>ProductRequest.demo_p_Replenishment</value>
+    </filters>
+    <filters>
+        <field>Status</field>
+        <operation>equals</operation>
+        <value>In Progress</value>
+    </filters>
+    <label>Replenishment – In transit</label>
+    <sharedTo>
+        <role>demo_p_Back_Office</role>
+        <roleAndSubordinates>demo_p_AD</roleAndSubordinates>
+    </sharedTo>
+</ListView>

@@ -15,8 +15,12 @@
         <layout>Location-demo_p Location Layout</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>Visit-demo_p ESS Layout</layout>
+        <layout>Visit-demo_p ESS Office Layout</layout>
         <recordType>Visit.demo_p_ESS</recordType>
+    </layoutAssignments>
+    <layoutAssignments>
+        <layout>ProductRequest-demo_p Replenishment Office Layout</layout>
+        <recordType>ProductRequest.demo_p_Replenishment</recordType>
     </layoutAssignments>
     <layoutAssignments>
         <layout>Visit-demo_p Audit Layout</layout>

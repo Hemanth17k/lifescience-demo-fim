@@ -10,6 +10,7 @@ import { getRelatedListRecords } from 'lightning/uiRelatedListApi';
 import getEssContext from '@salesforce/apex/demo_p_EssController.getEssContext';
 import getLines from '@salesforce/apex/demo_p_EssController.getLines';
 import { refreshApex } from '@salesforce/apex';
+import { registerRefreshHandler, unregisterRefreshHandler } from 'lightning/refresh';
 import { refreshSilently, onReconnect, isOnline } from 'c/demo_p_refreshLib';
 
 const LINE_FIELDS = ['Id', 'Product2Id', 'PricebookEntryId', 'UnitPrice', 'Quantity', 'demo_p_Lot_Number__c', 'demo_p_Serial_Number__c',
@@ -45,8 +46,16 @@ export default class Demo_p_essHub extends LightningElement {
         if (result.data) this.rawLines = result.data.records || [];
     }
 
-    connectedCallback() { this.unsubscribe = onReconnect(() => this.refresh()); }
-    disconnectedCallback() { if (this.unsubscribe) this.unsubscribe(); }
+    connectedCallback() {
+        this.unsubscribe = onReconnect(() => this.refresh());
+        // page refresh (AD decision card, back-office action) also reloads the hub
+        this.refreshHandlerId = registerRefreshHandler(this, this.handlePageRefresh);
+    }
+    disconnectedCallback() {
+        if (this.unsubscribe) this.unsubscribe();
+        if (this.refreshHandlerId) unregisterRefreshHandler(this.refreshHandlerId);
+    }
+    handlePageRefresh() { return this.refresh().then(() => true); }
 
     get orderId() { return this.ctx ? this.ctx.orderId : undefined; }
     get servedAt() { return this.ctx ? this.ctx.servedAt : null; }

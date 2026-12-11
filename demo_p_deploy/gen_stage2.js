@@ -61,7 +61,8 @@ const CUSTOM_TABS = ['demo_p_Trunk_Inventory', 'demo_p_Hospital_Inventory', 'dem
 const MANAGED = JSON.parse(fs.readFileSync(path.join(__dirname, 'managed_read_fields.json'), 'utf8'));
 const MANAGED_READ_FIELDS = MANAGED.fields;
 const MANAGED_READ_OBJS = MANAGED.objs;
-const CLASSES = ['demo_p_InventoryController', 'demo_p_EssController', 'demo_p_EssCreateController'];
+const CLASSES = ['demo_p_InventoryController', 'demo_p_EssController', 'demo_p_EssCreateController',
+  'demo_p_EssApprovalController', 'demo_p_EssBackOfficeController', 'demo_p_ReplenishmentController'];
 const APPROVAL_FIELDS = ['OrderItem.demo_p_Approval_Status__c', 'OrderItem.demo_p_Approval_Comment__c'];
 const RECON_FIELDS = ['demo_p_Scan_Line__c.demo_p_Recon__c'];
 const SERVER_ONLY = new Set(['Visit.demo_p_Approval_Lines_Pending__c', 'Visit.demo_p_Approver__c', 'Visit.demo_p_SAP_Log__c',
@@ -149,7 +150,7 @@ permSet('demo_p_Recon', 'FIM Recon', {
 permSet('demo_p_Recon_Admin', 'FIM Recon Admin', { cperms: ['demo_p_Recon_Admin'], objs: { Visit: { c: 1, e: 1, va: 1 } } });
 
 // ---------- layouts ----------
-function layout(name, sections, actions) {
+function layout(name, sections, actions, relatedLists) {
   let x = `${H}<Layout ${NS}>\n`;
   for (const [label, items] of sections) {
     const half = Math.ceil(items.length / 2);
@@ -169,15 +170,24 @@ function layout(name, sections, actions) {
     });
     x += '    </platformActionList>\n';
   }
+  for (const r of (relatedLists || [])) x += `    <relatedLists>
+        <relatedList>${r}</relatedList>
+    </relatedLists>
+`;
   x += '    <showEmailCheckbox>false</showEmailCheckbox>\n    <showHighlightsPanel>false</showHighlightsPanel>\n    <showInteractionLogPanel>false</showInteractionLogPanel>\n    <showRunAssignmentRulesCheckbox>false</showRunAssignmentRulesCheckbox>\n    <showSubmitAndAttachButton>false</showSubmitAndAttachButton>\n</Layout>\n';
   w(`layouts/${name}.layout-meta.xml`, x);
 }
 const E = 'Edit', R = 'Readonly', Q = 'Required';
-layout('Visit-demo_p ESS Layout', [
+const ESS_SECTIONS = [
   ['ESS', [['AccountId', E], ['PlaceId', Q], ['PlannedVisitStartTime', Q], ['demo_p_ESS_Status__c', R], ['demo_p_Order__c', R], ['OwnerId', R],
     ['demo_p_Approval_Lines_Pending__c', R], ['demo_p_Approver__c', R], ['demo_p_Submitted_On__c', R], ['demo_p_Started_Offline__c', R], ['demo_p_Submitted_Offline__c', R]]],
   ['Sent to SAP (simulated)', [['demo_p_SAP_Log__c', R]]],
-], [['Visit.demo_p_Open_ESS']]);
+];
+layout('Visit-demo_p ESS Layout', ESS_SECTIONS, [['Visit.demo_p_Open_ESS']]);
+layout('Visit-demo_p ESS Office Layout', ESS_SECTIONS, [['Visit.demo_p_Back_Office_Action'], ['Visit.demo_p_Open_ESS']]);
+const PR_SECTIONS = [['Replenishment', [['ProductRequestNumber', R], ['Status', R], ['DestinationLocationId', R], ['demo_p_Visit__c', R], ['NeedByDate', E], ['OwnerId', R]]]];
+layout('ProductRequest-demo_p Replenishment Layout', PR_SECTIONS, [], ['ProductRequestLineItem']);
+layout('ProductRequest-demo_p Replenishment Office Layout', PR_SECTIONS, [['ProductRequest.demo_p_Replenishment_Action']], ['ProductRequestLineItem']);
 layout('Visit-demo_p Audit Layout', [
   ['Audit', [['PlaceId', Q], ['AccountId', E], ['PlannedVisitStartTime', Q], ['demo_p_Audit_Type__c', E], ['demo_p_Audit_Status__c', R], ['demo_p_Due_Date__c', E],
     ['OwnerId', R], ['demo_p_First_Scan_On__c', R], ['demo_p_Submitted_On__c', R], ['demo_p_Started_Offline__c', R], ['demo_p_Submitted_Offline__c', R]]],
@@ -218,10 +228,11 @@ ${region('header', 'force:highlightsPanel')}${region('main', 'force:detailPanel'
 }
 recordPage('demo_p_Hospital_Page', 'FIM Hospital', 'Account');
 recordPage('demo_p_Location_Page', 'FIM Location', 'Location');
-recordPage('demo_p_Visit_ESS_Page', 'FIM ESS', 'Visit', { main: ['c:demo_p_essHub'], sidebar: ['c:demo_p_essSapPanel', 'c:demo_p_essCoOwners'] });
+recordPage('demo_p_Visit_ESS_Page', 'FIM ESS', 'Visit', { main: ['c:demo_p_essApprovalDecision', 'c:demo_p_essHub'], sidebar: ['c:demo_p_essSapPanel', 'c:demo_p_essCoOwners'] });
 
 // ---------- quick actions (LWC) ----------
-for (const [api, label, lwc] of [['Visit.demo_p_Open_ESS', 'Open ESS', 'demo_p_essHub'], ['Account.demo_p_New_ESS', 'New ESS', 'demo_p_essCreate']]) {
+for (const [api, label, lwc] of [['Visit.demo_p_Open_ESS', 'Open ESS', 'demo_p_essHub'], ['Account.demo_p_New_ESS', 'New ESS', 'demo_p_essCreate'],
+  ['Visit.demo_p_Back_Office_Action', 'Back Office', 'demo_p_essBackOffice'], ['ProductRequest.demo_p_Replenishment_Action', 'Ship / Receive', 'demo_p_replenishmentAction']]) {
   w(`quickActions/${api}.quickAction-meta.xml`, `${H}<QuickAction ${NS}>
     <label>${label}</label>
     <lightningWebComponent>${lwc}</lightningWebComponent>
@@ -285,7 +296,7 @@ function profile(name, office) {
     </applicationVisibilities>
     <custom>true</custom>
     <description>${DESC}${office ? ' (back office)' : ' (TM, ATM, CS, AD)'}</description>
-${la('Account-demo_p Hospital Layout', 'Account.demo_p_Hospital')}${la('Location-demo_p Location Layout')}${la('Visit-demo_p ESS Layout', 'Visit.demo_p_ESS')}${la('Visit-demo_p Audit Layout', 'Visit.demo_p_Audit')}${la('demo_p_Non_Serialized_Product__c-demo_p Stock Layout')}${la('demo_p_Scan_Line__c-demo_p Audit Line Layout')}${la('demo_p_ESS_Co_Owner__c-demo_p Co-Owner Layout')}${rtv('Account.demo_p_Hospital', true)}${rtv('Order.demo_p_ESS', true)}${rtv('Product2.demo_p_Device', true)}${rtv('ProductRequest.demo_p_Replenishment', true)}${rtv('ProductRequestLineItem.demo_p_Replenishment', true)}${rtv('Visit.demo_p_Audit', !!office)}${rtv('Visit.demo_p_ESS', !office)}${['standard-Location', 'standard-ProductRequest', 'standard-Visit'].map(t => '    <tabVisibilities>\n        <tab>' + t + '</tab>\n        <visibility>DefaultOn</visibility>\n    </tabVisibilities>\n').join('')}    <userLicense>Salesforce</userLicense>
+${la('Account-demo_p Hospital Layout', 'Account.demo_p_Hospital')}${la('Location-demo_p Location Layout')}${la(office ? 'Visit-demo_p ESS Office Layout' : 'Visit-demo_p ESS Layout', 'Visit.demo_p_ESS')}${la(office ? 'ProductRequest-demo_p Replenishment Office Layout' : 'ProductRequest-demo_p Replenishment Layout', 'ProductRequest.demo_p_Replenishment')}${la('Visit-demo_p Audit Layout', 'Visit.demo_p_Audit')}${la('demo_p_Non_Serialized_Product__c-demo_p Stock Layout')}${la('demo_p_Scan_Line__c-demo_p Audit Line Layout')}${la('demo_p_ESS_Co_Owner__c-demo_p Co-Owner Layout')}${rtv('Account.demo_p_Hospital', true)}${rtv('Order.demo_p_ESS', true)}${rtv('Product2.demo_p_Device', true)}${rtv('ProductRequest.demo_p_Replenishment', true)}${rtv('ProductRequestLineItem.demo_p_Replenishment', true)}${rtv('Visit.demo_p_Audit', !!office)}${rtv('Visit.demo_p_ESS', !office)}${['standard-Location', 'standard-ProductRequest', 'standard-Visit'].map(t => '    <tabVisibilities>\n        <tab>' + t + '</tab>\n        <visibility>DefaultOn</visibility>\n    </tabVisibilities>\n').join('')}    <userLicense>Salesforce</userLicense>
     <userPermissions>
         <enabled>true</enabled>
         <name>LightningExperienceUser</name>
