@@ -1,0 +1,140 @@
+@IsTest
+private class demo_p_EssTest {
+    @TestSetup
+    static void setup() {
+        System.runAs(new User(Id = UserInfo.getUserId())) { demo_p_SeedService.seedUsers(); }
+        demo_p_SeedService.seedData();
+    }
+
+    static User u(String alias) { return [SELECT Id FROM User WHERE Alias = :alias AND Username LIKE '%.demo_p@fimdemo-%']; }
+    static Id hosp(String code) { return [SELECT Id FROM Account WHERE demo_p_Hospital_Code__c = :code].Id; }
+    static PricebookEntry pbe(String catalog) {
+        return [SELECT Id, UnitPrice, Product2Id FROM PricebookEntry WHERE Product2.demo_p_Catalog_Number__c = :catalog AND Pricebook2Id = :Test.getStandardPricebookId()];
+    }
+    static Integer n = 0;
+    static OrderItem line(Id orderId, String catalog, String lot, String serial, String reason, Id stockOwner) {
+        PricebookEntry e = pbe(catalog);
+        n++;
+        return new OrderItem(OrderId = orderId, PricebookEntryId = e.Id, Quantity = 1, UnitPrice = e.UnitPrice, demo_p_Lot_Number__c = lot,
+                             demo_p_Serial_Number__c = serial, demo_p_Reason__c = reason, demo_p_Replenish__c = true,
+                             demo_p_Stock_Owner__c = stockOwner, demo_p_Client_Key__c = 'test-' + n + '-' + Crypto.getRandomInteger());
+    }
+    static Decimal qty(String lotOrSerial) {
+        return [SELECT demo_p_Quantity__c FROM demo_p_Non_Serialized_Product__c WHERE demo_p_Lot_Number__c = :lotOrSerial OR demo_p_Serial_Number__c = :lotOrSerial].demo_p_Quantity__c;
+    }
+
+    @IsTest
+    static void tmSubmitsEssWithCoOwnerStock() {
+        User tm = u('dptm'), cs = u('dpcs'), ad = u('dpad');
+        Id visitId;
+        System.runAs(tm) {
+            visitId = demo_p_EssCreateController.createEss(hosp('HOSP-A'), new List<Id>{ cs.Id });
+        }
+        Visit v = [SELECT Id, demo_p_Order__c, demo_p_ESS_Status__c, demo_p_Order__r.Status, demo_p_Order__r.Pricebook2Id FROM Visit WHERE Id = :visitId];
+        System.assertNotEquals(null, v.demo_p_Order__c, 'Order created');
+        System.assertEquals('Draft', v.demo_p_Order__r.Status);
+        System.assertEquals('New', v.demo_p_ESS_Status__c);
+
+        System.runAs(tm) {
+            demo_p_EssController.Context ctx = demo_p_EssController.getEssContext(visitId);
+            System.assertEquals(2, ctx.trunks.size(), 'creator + co-owner trunks');
+            System.assert(ctx.isCreator && ctx.isOpen);
+            insert new List<OrderItem>{
+                line(v.demo_p_Order__c, 'DP-ASP6F', 'L-ASP-2401', null, 'Invoice at Best Price - Charge', null),
+                line(v.demo_p_Order__c, 'DP-COIL3', null, 'SN-COIL-0001', 'Evaluation - No Charge', null),
+                line(v.demo_p_Order__c, 'UNKNOWN', 'RAW-BARCODE-123', null, 'Invoice at Best Price - Charge', null),
+                line(v.demo_p_Order__c, 'DP-MC021', 'L-MC-2406', null, 'Invoice at Best Price - Charge', cs.Id) };
+            try {
+                insert line(v.demo_p_Order__c, 'DP-COIL3', null, 'SN-COIL-0001', 'Invoice at Best Price - Charge', null);
+                System.assert(false, 'same serial twice must be blocked');
+            } catch (DmlException e) {
+                System.assert(e.getMessage().contains('already on this ESS'), e.getMessage());
+            }
+        }
+        System.assertEquals('Incomplete', [SELECT demo_p_ESS_Status__c FROM Visit WHERE Id = :visitId].demo_p_ESS_Status__c);
+
+        Test.startTest();
+        System.runAs(tm) { update new Visit(Id = visitId, demo_p_ESS_Status__c = 'Submitted'); }
+        Test.stopTest();
+
+        System.assertEquals(2, qty('L-ASP-2401'), 'TM trunk row -1');
+        System.assertEquals(0, qty('SN-COIL-0001'));
+        System.assertEquals(1, qty('L-MC-2406'), 'CS trunk row -1');
+        Map<String, OrderItem> byLot = new Map<String, OrderItem>();
+        for (OrderItem l : [SELECT demo_p_Lot_Number__c, demo_p_Serial_Number__c, UnitPrice, demo_p_Approval_Status__c, demo_p_Not_In_Stock__c, demo_p_Replenish__c
+                            FROM OrderItem WHERE OrderId = :v.demo_p_Order__c]) {
+            byLot.put(l.demo_p_Serial_Number__c != null ? l.demo_p_Serial_Number__c : l.demo_p_Lot_Number__c, l);
+        }
+        System.assertEquals(0, byLot.get('SN-COIL-0001').UnitPrice);
+        System.assertEquals('Pending', byLot.get('SN-COIL-0001').demo_p_Approval_Status__c);
+        System.assert(byLot.get('RAW-BARCODE-123').demo_p_Not_In_Stock__c);
+        System.assert(!byLot.get('RAW-BARCODE-123').demo_p_Replenish__c);
+        System.assertEquals('Not Required', byLot.get('L-ASP-2401').demo_p_Approval_Status__c);
+
+        Visit after = [SELECT demo_p_Approval_Lines_Pending__c, demo_p_Approver__c, demo_p_SAP_Log__c, demo_p_Submitted_On__c FROM Visit WHERE Id = :visitId];
+        System.assertEquals(1, after.demo_p_Approval_Lines_Pending__c);
+        System.assertEquals(ad.Id, after.demo_p_Approver__c);
+        System.assertNotEquals(null, after.demo_p_Submitted_On__c);
+        System.assert(after.demo_p_SAP_Log__c.contains('Billing log created — 3 charge lines'), after.demo_p_SAP_Log__c);
+        System.assert(after.demo_p_SAP_Log__c.contains('Waiting for AD approval — 1 line'), after.demo_p_SAP_Log__c);
+
+        List<ProductRequest> prs = [SELECT DestinationLocation.demo_p_Rep__c, (SELECT Id FROM ProductRequestLineItems) FROM ProductRequest WHERE demo_p_Visit__c = :visitId];
+        System.assertEquals(2, prs.size(), 'one PR for TM trunk, one for CS trunk');
+        Set<Id> dest = new Set<Id>();
+        for (ProductRequest pr : prs) { dest.add(pr.DestinationLocation.demo_p_Rep__c); System.assertEquals(1, pr.ProductRequestLineItems.size()); }
+        System.assert(dest.contains(cs.Id) && dest.contains(tm.Id));
+
+        // locked for the rep after submit
+        System.runAs(tm) {
+            try {
+                update new OrderItem(Id = byLot.get('L-ASP-2401').Id, demo_p_Reason__c = 'Complaint - Charge');
+                System.assert(false, 'locked');
+            } catch (DmlException e) {
+                System.assert(e.getMessage().contains('submitted'), e.getMessage());
+            }
+        }
+        // co-owner can read the ESS
+        System.assert([SELECT RecordId, HasReadAccess FROM UserRecordAccess WHERE UserId = :cs.Id AND RecordId = :visitId].HasReadAccess);
+    }
+
+    @IsTest
+    static void coOwnerRules() {
+        User tm = u('dptm'), atm = u('dpatm');
+        System.runAs(tm) {
+            List<demo_p_EssCreateController.Option> cand = demo_p_EssCreateController.getCoOwnerCandidates(hosp('HOSP-A'));
+            System.assertEquals(1, cand.size(), 'only CS on A (AD is not a field rep)');
+            try {
+                demo_p_EssCreateController.createEss(hosp('HOSP-A'), new List<Id>{ atm.Id });
+                System.assert(false, 'ATM is not on A');
+            } catch (AuraHandledException e) {
+                System.assert(e.getMessage().contains('field reps'), e.getMessage());
+            }
+        }
+        User ad = u('dpad');
+        System.runAs(ad) {
+            try {
+                demo_p_EssCreateController.createEss(hosp('HOSP-A'), null);
+                System.assert(false, 'AD has no trunk');
+            } catch (AuraHandledException e) {
+                System.assert(e.getMessage().contains('trunk'), e.getMessage());
+            }
+        }
+    }
+
+    @IsTest
+    static void receiveAddsStock() {
+        Id trunk = [SELECT Id FROM Location WHERE Name = 'TM Trunk - Tara Mendez'].Id;
+        ProductRequest pr = new ProductRequest(Status = 'Submitted', DestinationLocationId = trunk);
+        pr.put('RecordTypeId', demo_p_Config.rtId('ProductRequest', 'demo_p_Replenishment'));
+        insert pr;
+        insert new ProductRequestLineItem(ParentId = pr.Id, Product2Id = pbe('DP-GS8F').Product2Id, QuantityRequested = 1, DestinationLocationId = trunk);
+        Integer before = [SELECT COUNT() FROM demo_p_Non_Serialized_Product__c WHERE demo_p_Location__c = :trunk];
+        Test.startTest();
+        demo_p_ReplenishmentService.ship(new Set<Id>{ pr.Id });
+        System.assertEquals('In Progress', [SELECT Status FROM ProductRequest WHERE Id = :pr.Id].Status);
+        demo_p_ReplenishmentService.receive(new Set<Id>{ pr.Id });
+        Test.stopTest();
+        System.assertEquals('Received', [SELECT Status FROM ProductRequest WHERE Id = :pr.Id].Status);
+        System.assertEquals(before + 1, [SELECT COUNT() FROM demo_p_Non_Serialized_Product__c WHERE demo_p_Location__c = :trunk]);
+    }
+}

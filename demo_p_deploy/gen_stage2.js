@@ -55,7 +55,7 @@ for (const [api, label] of Object.entries(CPERMS)) {
 const READ_OBJS = ['Contact', 'Account', 'Product2', 'Location', 'ProductItem', 'Visit', 'Order', 'ProductRequest', 'ProductRequestLineItem',
   'demo_p_Non_Serialized_Product__c', 'demo_p_Scan_Line__c', 'demo_p_ESS_Co_Owner__c'];
 const CUSTOM_TABS = ['demo_p_Trunk_Inventory', 'demo_p_Hospital_Inventory', 'demo_p_Non_Serialized_Product__c'];
-const CLASSES = ['demo_p_InventoryController'];
+const CLASSES = ['demo_p_InventoryController', 'demo_p_EssController', 'demo_p_EssCreateController'];
 const APPROVAL_FIELDS = ['OrderItem.demo_p_Approval_Status__c', 'OrderItem.demo_p_Approval_Comment__c'];
 const RECON_FIELDS = ['demo_p_Scan_Line__c.demo_p_Recon__c'];
 const SERVER_ONLY = new Set(['Visit.demo_p_Approval_Lines_Pending__c', 'Visit.demo_p_Approver__c', 'Visit.demo_p_SAP_Log__c',
@@ -111,7 +111,7 @@ const repOpts = label => ({
   cperms: ['demo_p_Field_Rep'],
   fields: repEditable.map(f => [fqn(f), true]),
   objs: { Visit: { c: 1, e: 1 }, Order: { c: 1, e: 1 }, ProductRequest: { c: 1 }, ProductRequestLineItem: { c: 1 },
-    demo_p_Scan_Line__c: { c: 1, e: 1, d: 1 }, demo_p_Non_Serialized_Product__c: { e: 1 } },
+    demo_p_Scan_Line__c: { c: 1, e: 1, d: 1 }, demo_p_Non_Serialized_Product__c: { e: 1 }, demo_p_ESS_Co_Owner__c: { c: 1 } },
   tabs: INVENTORY_TABS,
 });
 permSet('demo_p_TM', 'FIM Territory Manager', repOpts());
@@ -252,7 +252,7 @@ function profile(name, office) {
     </applicationVisibilities>
     <custom>true</custom>
     <description>${DESC}${office ? ' (back office)' : ' (TM, ATM, CS, AD)'}</description>
-${la('Account-demo_p Hospital Layout', 'Account.demo_p_Hospital')}${la('Location-demo_p Location Layout')}${la('Visit-demo_p ESS Layout', 'Visit.demo_p_ESS')}${la('Visit-demo_p Audit Layout', 'Visit.demo_p_Audit')}${la('demo_p_Non_Serialized_Product__c-demo_p Stock Layout')}${la('demo_p_Scan_Line__c-demo_p Audit Line Layout')}${la('demo_p_ESS_Co_Owner__c-demo_p Co-Owner Layout')}${rtv('Account.demo_p_Hospital', true)}${rtv('Order.demo_p_ESS', true)}${rtv('Product2.demo_p_Device', true)}${rtv('ProductRequest.demo_p_Replenishment', true)}${rtv('ProductRequestLineItem.demo_p_Replenishment', true)}${rtv('Visit.demo_p_Audit', !!office)}${rtv('Visit.demo_p_ESS', !office)}    <userLicense>Salesforce</userLicense>
+${la('Account-demo_p Hospital Layout', 'Account.demo_p_Hospital')}${la('Location-demo_p Location Layout')}${la('Visit-demo_p ESS Layout', 'Visit.demo_p_ESS')}${la('Visit-demo_p Audit Layout', 'Visit.demo_p_Audit')}${la('demo_p_Non_Serialized_Product__c-demo_p Stock Layout')}${la('demo_p_Scan_Line__c-demo_p Audit Line Layout')}${la('demo_p_ESS_Co_Owner__c-demo_p Co-Owner Layout')}${rtv('Account.demo_p_Hospital', true)}${rtv('Order.demo_p_ESS', true)}${rtv('Product2.demo_p_Device', true)}${rtv('ProductRequest.demo_p_Replenishment', true)}${rtv('ProductRequestLineItem.demo_p_Replenishment', true)}${rtv('Visit.demo_p_Audit', !!office)}${rtv('Visit.demo_p_ESS', !office)}${['standard-Location', 'standard-ProductRequest', 'standard-Visit'].map(t => '    <tabVisibilities>\n        <tab>' + t + '</tab>\n        <visibility>DefaultOn</visibility>\n    </tabVisibilities>\n').join('')}    <userLicense>Salesforce</userLicense>
     <userPermissions>
         <enabled>true</enabled>
         <name>LightningExperienceUser</name>
