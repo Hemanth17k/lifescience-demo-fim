@@ -569,41 +569,41 @@ Location CONSIGN (demo_p_Account__c = hospital)          owner = the hospital's 
 
 **Sharing** (`demo_p_InventorySharingService`, synchronous, Manual row cause, **Read**), per D9:
 
-| Stock | Shared Read to|
+| Stock | Shared Read to |
 |---|---|
-| A rep's `TRUNK` (+ ProductItems + stock rows) | Every other user who is on **at least one same hospital account team** as the trunk's owner. The hospital's owner (TM) counts as a team member|
-| A hospital's `CONSIGN` (+ children) | Every account team member of that hospital except the owner|
-| Everything | AD through role hierarchy; Back Office through View All|
+| A rep's `TRUNK` (+ ProductItems + stock rows) | Every other user who is on **at least one same hospital account team** as the trunk's owner. The hospital's owner (TM) counts as a team member |
+| A hospital's `CONSIGN` (+ children) | Every account team member of that hospital except the owner |
+| Everything | AD through role hierarchy; Back Office through View All |
 
 Recompute = delete our Manual shares on the affected Locations and children, then re-insert. It runs on `AccountTeamMember` insert/delete and on Location / stock insert or owner change. That's under 100 rows.
 
 **Seed teams (Stage 8) give this picture:**
 
-| User | Own trunk | Sees trunk of | Sees hospital stock|
+| User | Own trunk | Sees trunk of | Sees hospital stock |
 |---|---|---|---|
-| TM | TM trunk | ATM (B), CS (A) | A, B, C (owner)|
-| ATM | ATM trunk | TM (B) | B|
-| CS | CS trunk | TM (A) | A|
+| TM | TM trunk | ATM (B), CS (A) | A, B, C (owner) |
+| ATM | ATM trunk | TM (B) | B |
+| CS | CS trunk | TM (A) | A |
 
 ATM and CS don't share a hospital, so they don't see each other's trunk. That's the isolation story.
 
 ### 3.3 Build
 
-| Component | Kind | Notes|
+| Component | Kind | Notes |
 |---|---|---|
-| `demo_p_LocationTrigger` | Trigger | Filter `demo_p_Is_Demo__c`. Before: owner. After: sharing|
-| `demo_p_ProductItemTrigger` | Trigger | Filter: our Locations. Before insert: owner|
-| `demo_p_StockTrigger` | Trigger on Non Serialized Product | Before: owner, ProductItem link. After: quantity, sharing|
-| `demo_p_AccountTeamMemberTrigger` | Trigger | Filter: Account RT `demo_p_Hospital`. After insert/delete: recompute that hospital's `CONSIGN` and the trunks of all its team members|
-| `demo_p_InventoryService` | Apex | Owners, ProductItem link, quantity|
-| `demo_p_InventorySharingService` | Apex (`without sharing`, only writes shares) | `recompute(Set<Id> locationIds)`|
-| `demo_p_InventoryController` | Apex, `with sharing`, cacheable | `getTrunks()` (own + shared, own first, with stock rows and in-transit counts; this is also how **shared trunks reach the phone offline**, D26) and `getHospitals()` (each visible hospital with its consignment stock). One call per tab, so one cached answer covers the whole tab offline. Each answer has `servedAt`|
-| `demo_p_inventoryList` | LWC leaf | Grouped by product: lot/serial, expiry, qty; an *Expired* tag only on expired rows (no OK / Expiring tags); filter chips **All / Expired** only. Expiring is still computed (band field, Stage 7 notifications) but not shown on these screens|
-| `demo_p_trunkInventory` | LWC tab, label **My Inventory** | The user's **own trunk only**, no picker (trunks shared with co-workers are not shown here; sharing is used by ESS 'Stock from'). Expired count only. Same for every user, no picker: AD (no trunk) sees *You don't have a trunk.*|
-| `demo_p_hospitalInventory` | LWC tab | Hospital picker (hospitals the user can see) → Expired count → list|
+| `demo_p_LocationTrigger` | Trigger | Filter `demo_p_Is_Demo__c`. Before: owner. After: sharing |
+| `demo_p_ProductItemTrigger` | Trigger | Filter: our Locations. Before insert: owner |
+| `demo_p_StockTrigger` | Trigger on Non Serialized Product | Before: owner, ProductItem link. After: quantity, sharing |
+| `demo_p_AccountTeamMemberTrigger` | Trigger | Filter: Account RT `demo_p_Hospital`. After insert/delete: recompute that hospital's `CONSIGN` and the trunks of all its team members |
+| `demo_p_InventoryService` | Apex | Owners, ProductItem link, quantity |
+| `demo_p_InventorySharingService` | Apex (`without sharing`, only writes shares) | `recompute(Set<Id> locationIds)` |
+| `demo_p_InventoryController` | Apex, `with sharing`, cacheable | `getTrunks()` (own + shared, own first, with stock rows and in-transit counts; this is also how **shared trunks reach the phone offline**, D26) and `getHospitals()` (each visible hospital with its consignment stock). One call per tab, so one cached answer covers the whole tab offline. Each answer has `servedAt` |
+| `demo_p_inventoryList` | LWC leaf | Grouped by product: lot/serial, expiry, qty; an *Expired* tag only on expired rows (no OK / Expiring tags); filter chips **All / Expired** only. Expiring is still computed (band field, Stage 7 notifications) but not shown on these screens |
+| `demo_p_trunkInventory` | LWC tab, label **My Inventory** | The user's **own trunk only**, no picker (trunks shared with co-workers are not shown here; sharing is used by ESS 'Stock from'). Expired count only. Same for every user, no picker: AD (no trunk) sees *You don't have a trunk.* |
+| `demo_p_hospitalInventory` | LWC tab | Hospital picker (hospitals the user can see) → Expired count → list |
+| `demo_p_refreshLib`, `demo_p_uiDataAge` | LWC module + leaf | Silent refresh on open / reconnect / tap, data-age chip (Stage 7 §7.3) |
 
-Tab access: both tabs come from permission sets **TM, ATM, CS, AD** (not `demo_p_Base`), so **Back Office doesn't see them**.|
-| `demo_p_refreshLib`, `demo_p_uiDataAge` | LWC module + leaf | Silent refresh on open / reconnect / tap, data-age chip (Stage 7 §7.3)|
+Tab access: both tabs come from permission sets **TM, ATM, CS, AD** (not `demo_p_Base`), so **Back Office doesn't see them**.
 
 **Not handled (assumed fine for the demo):** if a hospital changes owner after seeding, its `CONSIGN` Location keeps the old owner.
 
