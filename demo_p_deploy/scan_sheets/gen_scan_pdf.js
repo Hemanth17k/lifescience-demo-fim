@@ -290,7 +290,7 @@ for (const sec of sections) {
     if (first) {
         doc.font('Helvetica-Bold').fontSize(20).fillColor(C.ink).text(`${user.Name} Inventory`, L, y, { lineBreak: false });
         doc.font('Helvetica').fontSize(9).fillColor(C.muted).text(`Scan sheet for the demo_p FIM demo · ${sections.length} location${sections.length === 1 ? '' : 's'} + test barcodes · ` +
-            `Barcodes: GS1-128 (01) GTIN, (17) expiry, (10) lot or (21) serial`, L, y + 26, { lineBreak: false });
+            `GS1-128: (01) GTIN (17) expiry (10) lot | (21) serial`, L, y + 26, { lineBreak: false });
         doc.moveTo(L, y + 42).lineTo(R, y + 42).lineWidth(0.6).stroke(C.line);
         doc.y = y + 52;
         y = y + 54;
