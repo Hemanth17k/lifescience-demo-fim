@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <BriefcaseDefinition xmlns="http://soap.sforce.com/2006/04/metadata">
-    <description>demo_p lightweight FIM demo: offline data for our users (group demo_p_Field_Offline): own ESS/audits, hospitals they can see (+ contacts), own trunk, catalogue. Co-owned ESSs stay online-only</description>
+    <description>demo_p lightweight FIM demo: offline data for our users (group demo_p_Field_Offline): Visits and Accounts only - own ESS/audits (+ their account) and the demo_p hospitals. ESS/Audit screens work online only.</description>
     <briefcaseRules>
         <briefcaseRuleFilters>
             <filterOperator>e</filterOperator>
@@ -23,123 +23,11 @@
             <isAscendingOrder>false</isAscendingOrder>
             <queryScope>Everything</queryScope>
             <recordLimit>500</recordLimit>
-            <relatedRules>
-                <isAscendingOrder>false</isAscendingOrder>
-                <queryScope>Everything</queryScope>
-                <recordLimit>500</recordLimit>
-                <relationshipField>OrderId</relationshipField>
-                <relationshipType>ParentToChild</relationshipType>
-                <targetEntity>OrderItem</targetEntity>
-            </relatedRules>
-            <relationshipField>demo_p_Order__c</relationshipField>
-            <relationshipType>ChildToParent</relationshipType>
-            <targetEntity>Order</targetEntity>
-        </relatedRules>
-        <relatedRules>
-            <isAscendingOrder>false</isAscendingOrder>
-            <queryScope>Everything</queryScope>
-            <recordLimit>500</recordLimit>
-            <relationshipField>demo_p_Visit__c</relationshipField>
-            <relationshipType>ParentToChild</relationshipType>
-            <targetEntity>demo_p_Scan_Line__c</targetEntity>
-        </relatedRules>
-        <relatedRules>
-            <isAscendingOrder>false</isAscendingOrder>
-            <queryScope>Everything</queryScope>
-            <recordLimit>500</recordLimit>
-            <relationshipField>demo_p_Visit__c</relationshipField>
-            <relationshipType>ParentToChild</relationshipType>
-            <targetEntity>demo_p_ESS_Co_Owner__c</targetEntity>
-        </relatedRules>
-        <relatedRules>
-            <isAscendingOrder>false</isAscendingOrder>
-            <queryScope>Everything</queryScope>
-            <recordLimit>500</recordLimit>
             <relationshipField>AccountId</relationshipField>
             <relationshipType>ChildToParent</relationshipType>
             <targetEntity>Account</targetEntity>
         </relatedRules>
-        <relatedRules>
-            <isAscendingOrder>false</isAscendingOrder>
-            <queryScope>Everything</queryScope>
-            <recordLimit>500</recordLimit>
-            <relatedRules>
-                <isAscendingOrder>false</isAscendingOrder>
-                <queryScope>Everything</queryScope>
-                <recordLimit>500</recordLimit>
-                <relationshipField>demo_p_Location__c</relationshipField>
-                <relationshipType>ParentToChild</relationshipType>
-                <targetEntity>demo_p_Non_Serialized_Product__c</targetEntity>
-            </relatedRules>
-            <relationshipField>PlaceId</relationshipField>
-            <relationshipType>ChildToParent</relationshipType>
-            <targetEntity>Location</targetEntity>
-        </relatedRules>
         <targetEntity>Visit</targetEntity>
-    </briefcaseRules>
-    <briefcaseRules>
-        <briefcaseRuleFilters>
-            <filterOperator>e</filterOperator>
-            <filterSeqNumber>1</filterSeqNumber>
-            <filterValue>true</filterValue>
-            <targetEntityField>demo_p_Is_Demo__c</targetEntityField>
-        </briefcaseRuleFilters>
-        <briefcaseRuleFilters>
-            <filterOperator>e</filterOperator>
-            <filterSeqNumber>2</filterSeqNumber>
-            <filterValue>TRUNK</filterValue>
-            <targetEntityField>LocationType</targetEntityField>
-        </briefcaseRuleFilters>
-        <filterLogic>1 AND 2</filterLogic>
-        <isAscendingOrder>false</isAscendingOrder>
-        <orderBy>SystemModstamp</orderBy>
-        <queryScope>Mine</queryScope>
-        <recordLimit>20</recordLimit>
-        <relatedRules>
-            <isAscendingOrder>false</isAscendingOrder>
-            <queryScope>Everything</queryScope>
-            <recordLimit>500</recordLimit>
-            <relationshipField>demo_p_Location__c</relationshipField>
-            <relationshipType>ParentToChild</relationshipType>
-            <targetEntity>demo_p_Non_Serialized_Product__c</targetEntity>
-        </relatedRules>
-        <relatedRules>
-            <isAscendingOrder>false</isAscendingOrder>
-            <queryScope>Everything</queryScope>
-            <recordLimit>500</recordLimit>
-            <relationshipField>LocationId</relationshipField>
-            <relationshipType>ParentToChild</relationshipType>
-            <targetEntity>ProductItem</targetEntity>
-        </relatedRules>
-        <targetEntity>Location</targetEntity>
-    </briefcaseRules>
-    <briefcaseRules>
-        <briefcaseRuleFilters>
-            <filterOperator>e</filterOperator>
-            <filterSeqNumber>1</filterSeqNumber>
-            <filterValue>012ak00000FjctLAAR</filterValue>
-            <targetEntityField>RecordTypeId</targetEntityField>
-        </briefcaseRuleFilters>
-        <briefcaseRuleFilters>
-            <filterOperator>e</filterOperator>
-            <filterSeqNumber>2</filterSeqNumber>
-            <filterValue>true</filterValue>
-            <targetEntityField>IsActive</targetEntityField>
-        </briefcaseRuleFilters>
-        <filterLogic>1 AND 2</filterLogic>
-        <isAscendingOrder>false</isAscendingOrder>
-        <orderBy>SystemModstamp</orderBy>
-        <queryScope>Everything</queryScope>
-        <recordLimit>200</recordLimit>
-        <relatedRules>
-            <isAscendingOrder>false</isAscendingOrder>
-            <queryScope>Everything</queryScope>
-            <recordLimit>500</recordLimit>
-            <relationshipField>Product2Id</relationshipField>
-            <relationshipType>ParentToChild</relationshipType>
-            <targetEntity>PricebookEntry</targetEntity>
-        </relatedRules>
-        <targetEntity>Product2</targetEntity>
     </briefcaseRules>
     <briefcaseRules>
         <briefcaseRuleFilters>
@@ -153,14 +41,6 @@
         <orderBy>SystemModstamp</orderBy>
         <queryScope>Everything</queryScope>
         <recordLimit>200</recordLimit>
-        <relatedRules>
-            <isAscendingOrder>false</isAscendingOrder>
-            <queryScope>Everything</queryScope>
-            <recordLimit>500</recordLimit>
-            <relationshipField>AccountId</relationshipField>
-            <relationshipType>ParentToChild</relationshipType>
-            <targetEntity>Contact</targetEntity>
-        </relatedRules>
         <targetEntity>Account</targetEntity>
     </briefcaseRules>
     <isActive>true</isActive>
