@@ -329,7 +329,8 @@ ${h.actions.map(([a, v]) => `                        <valueListItems>
     </flexiPageRegions>
 ${facet('Facet-demo_p_primary', [h.primary || 'Name'])}${facet('Facet-demo_p_secondary', h.fields)}`;
 }
-// Hospital page (desktop and phone; phones stack the sidebar below main). Header: dynamic highlights (Edit only, as the layout).
+// Hospital page (NOT ASSIGNED any more: accounts use demo_p_Account_Page, see the app section; kept in source only).
+// Desktop and phone; phones stack the sidebar below main. Header: dynamic highlights (Edit only, as the layout).
 // Main: summary tiles (c:demo_p_hospitalSummary) + tabs Consignment Stock (c:demo_p_hospitalInventory in record mode) / Visits / Details.
 // Sidebar: Account Team, Contacts, Activity, Files. Every instance gets its own identifier (recordPage() can't do facets or repeats).
 function hospitalPage() {
@@ -444,9 +445,13 @@ for (const [api, label, lwc, motif] of [['demo_p_Trunk_Inventory', 'My Inventory
 // ---------- app ----------
 // 'Admin' = System Administrator: same pages inside this app only (overrides are per app, so other demos' apps are untouched)
 const PROFILES = ['demo_p Field User', 'demo_p Office User', 'Admin'];
+// Accounts: our hospitals and the ~50 shared SDO accounts (shared_accounts.csv, all SDO_Account_Simple) use demo_p_Account_Page,
+// a static copy of the org default SDO_Account_Default without the Field Service, Commerce and Maps tabs
+// (flexipages/demo_p_Account_Page.flexipage-meta.xml, not generated). demo_p_Hospital_Page is still generated but no longer assigned.
+const ACCOUNT_PAGE_RTS = ['Account.demo_p_Hospital', 'Account.SDO_Account_Simple'];
 let overrides = '';
 for (const p of PROFILES) {
-  for (const [page, obj, rtName, ff] of [['demo_p_Hospital_Page', 'Account', 'Account.demo_p_Hospital', 'Large'], ['demo_p_Hospital_Page', 'Account', 'Account.demo_p_Hospital', 'Small'],
+  for (const [page, obj, rtName, ff] of [...ACCOUNT_PAGE_RTS.flatMap(rt => [['demo_p_Account_Page', 'Account', rt, 'Large'], ['demo_p_Account_Page', 'Account', rt, 'Small']]),
       ['demo_p_Location_Page', 'Location', null, 'Large'],
       ['demo_p_Visit_ESS_Page', 'Visit', 'Visit.demo_p_ESS', 'Large'], ['demo_p_Visit_ESS_Page', 'Visit', 'Visit.demo_p_ESS', 'Small'],
       ['demo_p_Visit_Audit_Page', 'Visit', 'Visit.demo_p_Audit', 'Large'], ['demo_p_Visit_Audit_Page', 'Visit', 'Visit.demo_p_Audit', 'Small'],
