@@ -172,7 +172,8 @@ Order / OrderItem / Scan Lines / Location stock / Product2 / PricebookEntry / Co
   - The router and the viewer's hub branches now use `if:true` / `if:false`. The analyzer sees router → viewer → hubs, with `record-id={recordId}` and a literal `embedded`. Zero wire-config findings.
   - The router change is directive only: exactly one of `isOurs` / `isTheirs` / `isPending` is true, and the `c-view-visit` tag is byte-identical.
 - Salesforce's guidance is to use `if:true` / `if:false` for priming. Data behind runtime conditions is not primed (Salesforce answer on the Trailblazer Community).
-- The hub opens only after a tap (private `open`), so priming the view action does **not** prime the hub's wires. That is deliberate: mounting the hub hidden would run its full start-up on every view.
+- The hub opens only after a tap (private `open`, initially false), so priming the view action is **not expected** to prime the hub's wires. This is inferred from the above and not verified on a device.
+  - Mounting the hub hidden to force priming was rejected: it would run the hub's full start-up on every view, and the router's runtime `mode` gate sits above it anyway.
 - Offline the embedded hub reads the same cache entries (`getEssContext` / `getAuditScope({ visitId })`, LDS Visit / lines / object info, all keyed on `recordId`) that the *Open ESS* / *Open Audit* quick actions prime, because those target the same hubs.
   - **Dependency:** those two actions must stay on the ESS / ESS Office / Audit layouts.
   - Confirm on the phone.
