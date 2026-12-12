@@ -2,17 +2,38 @@
     <lightning-card title={title} icon-name="standard:account">
         <div class="slds-p-horizontal_small">
             <template lwc:if={hasData}>
+                <p class="slds-text-body_small slds-text-color_weak slds-p-bottom_x-small">{recordTypeLabel}</p>
                 <div class="slds-grid slds-wrap slds-gutters_x-small">
                     <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
                         <div class="slds-form-element slds-form-element_readonly slds-form-element_stacked">
-                            <span class="slds-form-element__label">Hospital</span>
+                            <span class="slds-form-element__label">Account Name</span>
                             <div class="slds-form-element__control"><div class="slds-form-element__static">{name}</div></div>
+                        </div>
+                    </div>
+                    <template lwc:if={isHospital}>
+                        <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
+                            <div class="slds-form-element slds-form-element_readonly slds-form-element_stacked">
+                                <span class="slds-form-element__label">Hospital Code</span>
+                                <div class="slds-form-element__control"><div class="slds-form-element__static">{hospitalCode}</div></div>
+                            </div>
+                        </div>
+                    </template>
+                    <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
+                        <div class="slds-form-element slds-form-element_readonly slds-form-element_stacked">
+                            <span class="slds-form-element__label">Account Number</span>
+                            <div class="slds-form-element__control"><div class="slds-form-element__static">{accountNumber}</div></div>
                         </div>
                     </div>
                     <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
                         <div class="slds-form-element slds-form-element_readonly slds-form-element_stacked">
-                            <span class="slds-form-element__label">Hospital Code</span>
-                            <div class="slds-form-element__control"><div class="slds-form-element__static">{hospitalCode}</div></div>
+                            <span class="slds-form-element__label">Type</span>
+                            <div class="slds-form-element__control"><div class="slds-form-element__static">{type}</div></div>
+                        </div>
+                    </div>
+                    <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
+                        <div class="slds-form-element slds-form-element_readonly slds-form-element_stacked">
+                            <span class="slds-form-element__label">Industry</span>
+                            <div class="slds-form-element__control"><div class="slds-form-element__static">{industry}</div></div>
                         </div>
                     </div>
                     <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
@@ -23,7 +44,25 @@
                     </div>
                     <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
                         <div class="slds-form-element slds-form-element_readonly slds-form-element_stacked">
-                            <span class="slds-form-element__label">Owner</span>
+                            <span class="slds-form-element__label">Website</span>
+                            <div class="slds-form-element__control"><div class="slds-form-element__static"><template lwc:if={website}><lightning-formatted-url value={website} target="_blank"></lightning-formatted-url></template><template lwc:else>—</template></div></div>
+                        </div>
+                    </div>
+                    <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
+                        <div class="slds-form-element slds-form-element_readonly slds-form-element_stacked">
+                            <span class="slds-form-element__label">Billing Address</span>
+                            <div class="slds-form-element__control"><div class="slds-form-element__static">
+                                <template lwc:if={hasBillingAddress}>
+                                    <lightning-formatted-address street={billingStreet} city={billingCity} province={billingState}
+                                        postal-code={billingPostalCode} country={billingCountry} disabled></lightning-formatted-address>
+                                </template>
+                                <template lwc:else>—</template>
+                            </div></div>
+                        </div>
+                    </div>
+                    <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
+                        <div class="slds-form-element slds-form-element_readonly slds-form-element_stacked">
+                            <span class="slds-form-element__label">Account Owner</span>
                             <div class="slds-form-element__control"><div class="slds-form-element__static">{ownerName}</div></div>
                         </div>
                     </div>
@@ -33,6 +72,14 @@
                             <div class="slds-form-element__control"><div class="slds-form-element__static">{parentName}</div></div>
                         </div>
                     </div>
+                    <template lwc:if={description}>
+                        <div class="slds-col slds-size_1-of-1">
+                            <div class="slds-form-element slds-form-element_readonly slds-form-element_stacked">
+                                <span class="slds-form-element__label">Description</span>
+                                <div class="slds-form-element__control"><div class="slds-form-element__static slds-text-longform">{description}</div></div>
+                            </div>
+                        </div>
+                    </template>
                 </div>
             </template>
             <template lwc:elseif={hasError}>

@@ -21,3 +21,7 @@ Change after this snapshot (2026-12-12): Visit.view now -> `demo_p_visitViewRout
 force-app/demo_p/main/default/quickActions/Visit.view.quickAction-meta.xml). This is another demo's action
 repointed by demo_p; the router shows viewVisit unchanged for all non-demo_p visits. Rollback: ROLLBACK.md
 (single-action folder rollback_visit_view/).
+
+Change (2026-12-12, later): Account.view CREATED -> `demo_p_accountViewer` (all account record types; hospital extras for
+demo_p_Hospital). Deploy 0Afak00000wWYzdCAG. Rollback: ROLLBACK.md (rollback_account_view/, destructive delete of Account.view).
+Viewers/router rewritten to pass @salesforce/eslint-plugin-lwc-graph-analyzer (Komaci) with 0 findings.

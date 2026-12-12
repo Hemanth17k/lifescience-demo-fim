@@ -1,10 +1,11 @@
 /**
  * demo_p Order viewer: read-only ESS order summary for the phone.
  * Offline-safe: one LDS getRecord with constant field lists (Komaci primes it from
- * the demo_p_Field_Inventory briefcase), static template, no Apex.
+ * the demo_p_Field_Inventory briefcase), static template, no Apex. Getters are return-only and read
+ * this.record directly (no helper functions) so @salesforce/eslint-plugin-lwc-graph-analyzer passes.
  */
 import { LightningElement, api, wire } from 'lwc';
-import { getRecord, getFieldValue, getFieldDisplayValue } from 'lightning/uiRecordApi';
+import { getRecord } from 'lightning/uiRecordApi';
 import CURRENCY from '@salesforce/i18n/currency';
 
 const FIELDS = ['Order.OrderNumber'];
@@ -24,29 +25,38 @@ export default class Demo_p_orderViewer extends LightningElement {
     @wire(getRecord, { recordId: '$recordId', fields: FIELDS, optionalFields: OPTIONAL_FIELDS })
     record;
 
-    get data() {
-        return this.record && this.record.data;
-    }
     get hasData() {
-        return !!this.data;
+        return !!this.record?.data;
     }
     get hasError() {
-        return !!(this.record && this.record.error) && !this.data;
-    }
-    val(field) {
-        return this.data ? getFieldValue(this.data, field) : null;
+        return !!this.record?.error && !this.record?.data;
     }
 
-    get title() { return 'Order ' + (this.val('Order.OrderNumber') || ''); }
-    get orderNumber() { return this.val('Order.OrderNumber') || '—'; }
-    get accountName() { return this.val('Order.Account.Name') || '—'; }
-    get visitName() { return this.val('Order.demo_p_Visit__r.Name') || '—'; }
-    get status() {
-        const d = this.data ? getFieldDisplayValue(this.data, 'Order.Status') : null;
-        return d || this.val('Order.Status') || '—';
+    get title() {
+        return 'Order ' + (this.record?.data?.fields?.OrderNumber?.value ?? '');
     }
-    get totalAmount() { return this.val('Order.TotalAmount'); }
-    get hasAmount() { return this.totalAmount !== null && this.totalAmount !== undefined; }
-    get currencyCode() { return this.val('Order.CurrencyIsoCode') || CURRENCY; }
-    get effectiveDate() { return this.val('Order.EffectiveDate'); }
+    get orderNumber() {
+        return this.record?.data?.fields?.OrderNumber?.value || '—';
+    }
+    get accountName() {
+        return this.record?.data?.fields?.Account?.value?.fields?.Name?.value || '—';
+    }
+    get visitName() {
+        return this.record?.data?.fields?.demo_p_Visit__r?.value?.fields?.Name?.value || '—';
+    }
+    get status() {
+        return this.record?.data?.fields?.Status?.displayValue || this.record?.data?.fields?.Status?.value || '—';
+    }
+    get totalAmount() {
+        return this.record?.data?.fields?.TotalAmount?.value;
+    }
+    get hasAmount() {
+        return this.record?.data?.fields?.TotalAmount?.value !== null && this.record?.data?.fields?.TotalAmount?.value !== undefined;
+    }
+    get currencyCode() {
+        return this.record?.data?.fields?.CurrencyIsoCode?.value || CURRENCY;
+    }
+    get effectiveDate() {
+        return this.record?.data?.fields?.EffectiveDate?.value;
+    }
 }

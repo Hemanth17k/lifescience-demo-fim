@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <BriefcaseDefinition xmlns="http://soap.sforce.com/2006/04/metadata">
-    <description>demo_p lightweight FIM demo: offline data for our users (group demo_p_Field_Offline): Visits and Accounts only - own ESS/audits (+ their account) and the demo_p hospitals. ESS/Audit screens work online only.</description>
+    <description>demo_p lightweight FIM demo: offline data for our users (group demo_p_Field_Offline): Visits and Accounts only - own ESS/audits (+ their account) and every account the user can see (no filter). ESS/Audit screens work online only.</description>
     <briefcaseRules>
         <briefcaseRuleFilters>
             <filterOperator>e</filterOperator>
@@ -30,13 +30,6 @@
         <targetEntity>Visit</targetEntity>
     </briefcaseRules>
     <briefcaseRules>
-        <briefcaseRuleFilters>
-            <filterOperator>e</filterOperator>
-            <filterSeqNumber>1</filterSeqNumber>
-            <filterValue>012ak00000FjctJAAR</filterValue>
-            <targetEntityField>RecordTypeId</targetEntityField>
-        </briefcaseRuleFilters>
-        <filterLogic>1</filterLogic>
         <isAscendingOrder>false</isAscendingOrder>
         <orderBy>SystemModstamp</orderBy>
         <queryScope>Everything</queryScope>

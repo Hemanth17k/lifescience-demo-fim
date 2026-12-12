@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    Account.view: reserved, object-wide offline record view in the Salesforce mobile app (lowercase `view`,
+    same pattern as salesforce/offline-app-developer-starter-kit quickActions/Account.view.quickAction-meta.xml).
+    Created by demo_p on 2026-12-12 (no other demo owned Account.view). It applies to EVERY account for every
+    user, so demo_p_accountViewer shows a general account card for all record types and hospital extras only
+    for demo_p_Hospital. Rollback: delete this action (see demo_p_deploy/baseline_offline_view/ROLLBACK.md).
+-->
+<QuickAction xmlns="http://soap.sforce.com/2006/04/metadata">
+    <actionSubtype>ScreenAction</actionSubtype>
+    <label>View</label>
+    <lightningWebComponent>demo_p_accountViewer</lightningWebComponent>
+    <optionsCreateFeedItem>false</optionsCreateFeedItem>
+    <type>LightningWebComponent</type>
+</QuickAction>

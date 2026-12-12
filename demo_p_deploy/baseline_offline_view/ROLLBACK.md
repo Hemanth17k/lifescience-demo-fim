@@ -17,3 +17,19 @@ package.xml also contains Account/Order/Visit.demo_p_View.
 After rollback the `demo_p_visitViewRouter` bundle stays in the org unused (harmless). Also delete or revert
 `force-app/demo_p/main/default/quickActions/Visit.view.quickAction-meta.xml` so a later demo_p deploy does not
 repoint it again.
+
+# Rollback: Account.view (created by demo_p)
+
+On 2026-12-12 demo_p CREATED the reserved, object-wide `Account.view` quick action (no other demo had one;
+checked via QuickActionDefinition) -> LWC `demo_p_accountViewer` (general account card for every record type,
+Hospital Code only for demo_p_Hospital). Deploy 0Afak00000wWYzdCAG. Before this, accounts opened offline in the
+Salesforce mobile app showed "This object isn't configured for offline access".
+
+To remove it again (deletes only that one action):
+
+```
+sf project deploy start -o Demo --metadata-dir demo_p_deploy/baseline_offline_view/rollback_account_view --wait 20
+```
+
+Also delete `force-app/demo_p/main/default/quickActions/Account.view.quickAction-meta.xml` so a later demo_p deploy
+does not recreate it. `demo_p_accountViewer` stays (still used by Account.demo_p_View).

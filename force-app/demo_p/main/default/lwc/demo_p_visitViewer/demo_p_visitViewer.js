@@ -1,10 +1,11 @@
 /**
  * demo_p Visit viewer: read-only ESS / Audit summary for the phone.
  * Offline-safe: one LDS getRecord with constant field lists (Komaci primes it from
- * the demo_p_Field_Inventory briefcase), static template, no Apex.
+ * the demo_p_Field_Inventory briefcase), static template, no Apex. Getters are return-only and read
+ * this.record directly (no helper functions) so @salesforce/eslint-plugin-lwc-graph-analyzer passes.
  */
 import { LightningElement, api, wire } from 'lwc';
-import { getRecord, getFieldValue, getFieldDisplayValue } from 'lightning/uiRecordApi';
+import { getRecord } from 'lightning/uiRecordApi';
 
 const FIELDS = ['Visit.Name'];
 const OPTIONAL_FIELDS = [
@@ -30,55 +31,69 @@ export default class Demo_p_visitViewer extends LightningElement {
     @wire(getRecord, { recordId: '$recordId', fields: FIELDS, optionalFields: OPTIONAL_FIELDS })
     record;
 
-    get data() {
-        return this.record && this.record.data;
-    }
     get hasData() {
-        return !!this.data;
+        return !!this.record?.data;
     }
     get hasError() {
-        return !!(this.record && this.record.error) && !this.data;
-    }
-
-    val(field) {
-        return this.data ? getFieldValue(this.data, field) : null;
-    }
-    disp(field) {
-        if (!this.data) return null;
-        const d = getFieldDisplayValue(this.data, field);
-        return d !== null && d !== undefined ? d : getFieldValue(this.data, field);
+        return !!this.record?.error && !this.record?.data;
     }
 
     /** ESS vs Audit: record type developer name, falling back to the label / audit status when the RecordType row is not cached. */
     get isAudit() {
-        const dev = this.val('Visit.RecordType.DeveloperName');
-        if (dev) return dev === 'demo_p_Audit';
-        const label = this.data && this.data.recordTypeInfo && this.data.recordTypeInfo.name;
-        if (label) return label === 'Audit';
-        return !!this.val('Visit.demo_p_Audit_Status__c');
+        return this.record?.data?.fields?.RecordType?.value?.fields?.DeveloperName?.value
+            ? this.record.data.fields.RecordType.value.fields.DeveloperName.value === 'demo_p_Audit'
+            : this.record?.data?.recordTypeInfo?.name
+              ? this.record.data.recordTypeInfo.name === 'Audit'
+              : !!this.record?.data?.fields?.demo_p_Audit_Status__c?.value;
     }
     get title() {
-        return (this.isAudit ? 'Audit ' : 'ESS ') + (this.val('Visit.Name') || '');
+        return (this.isAudit ? 'Audit ' : 'ESS ') + (this.record?.data?.fields?.Name?.value ?? '');
     }
     get iconName() {
         return this.isAudit ? 'standard:task2' : 'standard:visit_templates';
     }
 
     // ESS
-    get accountName() { return this.val('Visit.Account.Name') || '—'; }
-    get visitNumber() { return this.val('Visit.Name') || '—'; }
+    get accountName() {
+        return this.record?.data?.fields?.Account?.value?.fields?.Name?.value || '—';
+    }
+    get visitNumber() {
+        return this.record?.data?.fields?.Name?.value || '—';
+    }
     /** ESS Visit Date (date only); older or uncached records fall back to the planned start datetime. */
-    get visitDay() { return this.val('Visit.demo_p_Visit_Date__c'); }
-    get visitDate() { return this.val('Visit.PlannedVisitStartTime'); }
-    get essStatus() { return this.disp('Visit.demo_p_ESS_Status__c') || '—'; }
-    get visitType() { return this.val('Visit.demo_p_Visit_Type_Name__c') || '—'; }
-    get orderNumber() { return this.val('Visit.demo_p_Order__r.OrderNumber') || '—'; }
-    get formType() { return this.val('Visit.demo_p_Form_Type__c') || '—'; }
-    get notes() { return this.val('Visit.demo_p_Notes__c') || '—'; }
+    get visitDay() {
+        return this.record?.data?.fields?.demo_p_Visit_Date__c?.value;
+    }
+    get visitDate() {
+        return this.record?.data?.fields?.PlannedVisitStartTime?.value;
+    }
+    get essStatus() {
+        return this.record?.data?.fields?.demo_p_ESS_Status__c?.displayValue || this.record?.data?.fields?.demo_p_ESS_Status__c?.value || '—';
+    }
+    get visitType() {
+        return this.record?.data?.fields?.demo_p_Visit_Type_Name__c?.value || '—';
+    }
+    get orderNumber() {
+        return this.record?.data?.fields?.demo_p_Order__r?.value?.fields?.OrderNumber?.value || '—';
+    }
+    get formType() {
+        return this.record?.data?.fields?.demo_p_Form_Type__c?.value || '—';
+    }
+    get notes() {
+        return this.record?.data?.fields?.demo_p_Notes__c?.value || '—';
+    }
 
     // Audit
-    get placeName() { return this.val('Visit.Place.Name') || '—'; }
-    get auditStatus() { return this.disp('Visit.demo_p_Audit_Status__c') || '—'; }
-    get auditType() { return this.disp('Visit.demo_p_Audit_Type__c') || '—'; }
-    get dueDate() { return this.val('Visit.demo_p_Due_Date__c'); }
+    get placeName() {
+        return this.record?.data?.fields?.Place?.value?.fields?.Name?.value || '—';
+    }
+    get auditStatus() {
+        return this.record?.data?.fields?.demo_p_Audit_Status__c?.displayValue || this.record?.data?.fields?.demo_p_Audit_Status__c?.value || '—';
+    }
+    get auditType() {
+        return this.record?.data?.fields?.demo_p_Audit_Type__c?.displayValue || this.record?.data?.fields?.demo_p_Audit_Type__c?.value || '—';
+    }
+    get dueDate() {
+        return this.record?.data?.fields?.demo_p_Due_Date__c?.value;
+    }
 }

@@ -72,13 +72,13 @@ export default class Demo_p_visitViewRouter extends LightningElement {
     }
 
     get isPending() {
-        return this.mode === PENDING;
+        return this.mode === 'pending'; // literal, not PENDING: Komaci rejects module-level refs in getters
     }
     get isOurs() {
-        return this.mode === OURS;
+        return this.mode === 'ours';
     }
     get isTheirs() {
-        return this.mode === THEIRS;
+        return this.mode === 'theirs';
     }
     get objectName() {
         return this.objectApiName || 'Visit';
