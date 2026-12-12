@@ -12,7 +12,7 @@
                 disabled={disabled}></lightning-input>
         </template>
         <!-- fixed drawing size (the Submit panel is display:none until opened, so it is never measured); CSS scales it to the width -->
-        <canvas class={canvasCls} width="600" height="220" aria-label="Signature" onpointerdown={handleDown} onpointermove={handleMove}
+        <canvas class={canvasCls} width="600" height="220" aria-label="Signature" data-font={fontState} onpointerdown={handleDown} onpointermove={handleMove}
             onpointerup={handleUp} onpointercancel={handleUp} ontouchmove={handleTouchMove}></canvas>
         <p class="pad-hint slds-text-body_small slds-text-color_weak">{hint}</p>
     </div>

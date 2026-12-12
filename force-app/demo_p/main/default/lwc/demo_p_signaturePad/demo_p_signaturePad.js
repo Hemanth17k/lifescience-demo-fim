@@ -1,12 +1,17 @@
 /**
  * demo_p signature pad (ESS Submit tab). Two modes:
  *  - Draw: finger / mouse / pen on a canvas (pointer events; touch-action none so the page doesn't scroll while signing);
- *  - Type: the typed name drawn on the same canvas in a script font (system fonts only: a web font would not load offline).
+ *  - Type: the typed name drawn on the same canvas (the canvas is the preview) in the bundled signature font
+ *    "Great Vibes" (SIL OFL 1.1; static resource demo_p_SignatureFont, a single woff2 file: LWC Offline does not support
+ *    archive static resources; license text in demo_p_SignatureFont_OFL). Loaded with the FontFace API when the pad
+ *    connects, so the first online view caches it (static resources are not primed). If it can't load (offline before
+ *    it was ever cached, or the API is missing) the typed name uses the system script fonts, then cursive.
  * Clear empties both. No wires, no Apex: works the same offline.
  * getSignature() returns a trimmed, downscaled PNG data URL flattened on white, small enough for Visit.demo_p_Signature__c
  * (Long Text 131,072); see MAX_CHARS.
  */
 import { LightningElement, api } from 'lwc';
+import SIGNATURE_FONT_URL from '@salesforce/resourceUrl/demo_p_SignatureFont';
 
 const W = 600, H = 220;                  // drawing buffer (matches the canvas attributes)
 const INK = '#111111';
@@ -14,7 +19,28 @@ const LINE = 4;                          // buffer px; about 2.3 CSS px on a pho
 const PAD = 8;                           // white margin kept around the ink when trimming
 const OUT_MAX_W = 360, OUT_MAX_H = 120;  // exported image fits in this box (downscale only)
 const MAX_CHARS = 100000;                // stay well under the 131,072 field limit
-const SCRIPT_FONT = '"Snell Roundhand", "Segoe Script", "Brush Script MT", "Apple Chancery", "Dancing Script", "Bradley Hand", cursive';
+const FONT_FAMILY = 'demo_p Signature';
+const FALLBACK_FONT = '"Snell Roundhand", "Segoe Script", "Brush Script MT", "Apple Chancery", "Dancing Script", "Bradley Hand", cursive';
+
+/** One load per page for all pads: 'ready' or 'fallback'. Never rejects. */
+let fontLoad;
+function loadSignatureFont() {
+    if (!fontLoad) {
+        fontLoad = (async () => {
+            try {
+                if (typeof FontFace === 'undefined' || !document.fonts) return 'fallback';
+                const face = new FontFace(FONT_FAMILY, `url("${SIGNATURE_FONT_URL}") format("woff2")`);
+                await face.load();
+                document.fonts.add(face);
+                await document.fonts.load(`48px "${FONT_FAMILY}"`);
+                return document.fonts.check(`48px "${FONT_FAMILY}"`) ? 'ready' : 'fallback';
+            } catch (e) {
+                return 'fallback';
+            }
+        })();
+    }
+    return fontLoad;
+}
 
 export default class Demo_p_signaturePad extends LightningElement {
     @api disabled = false;
@@ -28,6 +54,15 @@ export default class Demo_p_signaturePad extends LightningElement {
     current = null;
     canvas;
     ctx;
+    fontState = 'loading'; // loading | ready | fallback (also on the canvas as data-font)
+
+    connectedCallback() {
+        loadSignatureFont().then((state) => {
+            this.fontState = state;
+            if (this.mode === 'type') this.redraw();
+        });
+    }
+    get scriptFont() { return this.fontState === 'ready' ? `"${FONT_FAMILY}", ${FALLBACK_FONT}` : FALLBACK_FONT; }
 
     get isType() { return this.mode === 'type'; }
     get drawCls() { return 'pad-mode' + (this.mode === 'draw' ? ' pad-mode_on' : ''); }
@@ -158,11 +193,12 @@ export default class Demo_p_signaturePad extends LightningElement {
         if (this.mode === 'type') {
             const text = this.typed.trim();
             if (!text) return;
-            let size = 88;
-            c.font = `${size}px ${SCRIPT_FONT}`;
+            const font = this.scriptFont;
+            let size = 96;
+            c.font = `${size}px ${font}`;
             while (size > 24 && c.measureText(text).width > W - 2 * PAD - 16) {
                 size -= 4;
-                c.font = `${size}px ${SCRIPT_FONT}`;
+                c.font = `${size}px ${font}`;
             }
             c.fillStyle = INK;
             c.textBaseline = 'middle';

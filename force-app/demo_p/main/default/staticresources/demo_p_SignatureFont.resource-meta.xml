@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<StaticResource xmlns="http://soap.sforce.com/2006/04/metadata">
+    <cacheControl>Public</cacheControl>
+    <contentType>font/woff2</contentType>
+    <description>demo_p ESS signature pad, Type mode: Great Vibes (latin subset, woff2) by The Great Vibes Pro Project Authors, SIL Open Font License 1.1 (text in demo_p_SignatureFont_OFL). Single file on purpose: LWC Offline does not support archive static resources.</description>
+</StaticResource>
