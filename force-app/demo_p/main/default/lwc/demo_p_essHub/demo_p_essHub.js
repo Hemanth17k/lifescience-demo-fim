@@ -2,10 +2,17 @@
  * demo_p ESS Hub (Stage 4): one component for online and offline.
  * Reads: cacheable getEssContext + LDS related list of lines. Writes: lightning/uiRecordApi only (offline drafts).
  * All business rules run on the server when the status changes.
+ * Opened only from the Open ESS quick action (layout action list on phones; record-page LWCs don't run offline).
+ * Owner-only: OwnerId and status come from LDS getRecord (primed with the briefcase, so it also works offline) and
+ * are compared with @salesforce/user/Id. Anyone else (co-owners, back office, approvers) gets a message and Close.
  */
 import { LightningElement, api, wire } from 'lwc';
 import { ShowToastEvent } from 'lightning/platformShowToastEvent';
-import { createRecord, updateRecord, deleteRecord } from 'lightning/uiRecordApi';
+import { createRecord, updateRecord, deleteRecord, getRecord, getFieldValue } from 'lightning/uiRecordApi';
+import { CloseActionScreenEvent } from 'lightning/actions';
+import USER_ID from '@salesforce/user/Id';
+import VISIT_OWNER from '@salesforce/schema/Visit.OwnerId';
+import VISIT_STATUS from '@salesforce/schema/Visit.demo_p_ESS_Status__c';
 import { getRelatedListRecords } from 'lightning/uiRelatedListApi';
 import getEssContext from '@salesforce/apex/demo_p_EssController.getEssContext';
 import getLines from '@salesforce/apex/demo_p_EssController.getLines';
@@ -16,12 +23,16 @@ import { refreshSilently, onReconnect, isOnline } from 'c/demo_p_refreshLib';
 const LINE_FIELDS = ['Id', 'Product2Id', 'PricebookEntryId', 'UnitPrice', 'Quantity', 'demo_p_Lot_Number__c', 'demo_p_Serial_Number__c',
     'demo_p_Expiration_Date__c', 'demo_p_Reason__c', 'demo_p_Replenish__c', 'demo_p_Stock__c', 'demo_p_Stock_Owner__c', 'demo_p_Not_In_Stock__c',
     'demo_p_Approval_Status__c', 'demo_p_Client_Key__c'].map((f) => 'OrderItem.' + f);
+const OPEN = ['New', 'Incomplete']; // demo_p_EssService.OPEN
+const sameId = (a, b) => !!a && !!b && String(a).slice(0, 15) === String(b).slice(0, 15);
 
 export default class Demo_p_essHub extends LightningElement {
     @api recordId;
     ctxWire;
     linesWire;
     ctx;
+    visit;              // LDS Visit (OwnerId, status; offline drafts included)
+    visitError;
     rawLines = [];      // from the LDS related-list wire (first load, offline drafts)
     freshLines = null;  // from getLines after a change while online; wins over the wire until we go offline
     refreshing = false;
@@ -38,6 +49,12 @@ export default class Demo_p_essHub extends LightningElement {
             this.didInitialRefresh = true;
             Promise.resolve().then(() => this.refresh());
         }
+    }
+
+    @wire(getRecord, { recordId: '$recordId', fields: [VISIT_OWNER, VISIT_STATUS] })
+    handleVisit({ data, error }) {
+        if (data) { this.visit = data; this.visitError = undefined; }
+        else if (error) this.visitError = error;
     }
 
     @wire(getRelatedListRecords, { parentRecordId: '$orderId', relatedListId: 'OrderItems', fields: LINE_FIELDS, pageSize: 200 })
@@ -59,13 +76,22 @@ export default class Demo_p_essHub extends LightningElement {
 
     get orderId() { return this.ctx ? this.ctx.orderId : undefined; }
     get servedAt() { return this.ctx ? this.ctx.servedAt : null; }
-    get editable() { return !!(this.ctx && this.ctx.isOpen && this.ctx.isCreator); }
-    get readOnlyReason() {
-        if (!this.ctx) return '';
-        if (!this.ctx.isOpen) return 'This ESS is ' + this.ctx.status + '. It is read-only.';
-        if (!this.ctx.isCreator) return 'You are a co-owner of this ESS. Only ' + this.ctx.ownerName + ' can add or change lines.';
+    /** true / false once LDS has the visit; undefined while loading. Fails closed: no record, no access. */
+    get isOwner() { return this.visit ? sameId(getFieldValue(this.visit, VISIT_OWNER), USER_ID) : undefined; }
+    get blockedMessage() {
+        if (this.isOwner === false) return 'Only the visit owner can open this ESS.';
+        if (!this.visit && this.visitError) return 'This ESS is not available on this device. Only the visit owner can open this ESS.';
         return '';
     }
+    get showHub() { return this.isOwner === true && !!this.ctx; }
+    get status() { return (this.visit && getFieldValue(this.visit, VISIT_STATUS)) || (this.ctx ? this.ctx.status : ''); }
+    get isOpen() { return OPEN.includes(this.status); }
+    get editable() { return !!(this.isOwner === true && this.ctx && this.isOpen); }
+    get readOnlyReason() {
+        if (!this.ctx || this.isOpen) return '';
+        return 'This ESS is ' + this.status + '. It is read-only.';
+    }
+    handleClose() { this.dispatchEvent(new CloseActionScreenEvent()); }
 
     /** Lines flattened for the children, with names and badges worked out from primed data. */
     get lines() {
@@ -112,7 +138,7 @@ export default class Demo_p_essHub extends LightningElement {
         this.busy = true;
         try {
             await createRecord({ apiName: 'OrderItem', fields });
-            if (this.ctx.status === 'New' && (this.freshLines || this.rawLines).length === 0) {
+            if (this.status === 'New' && (this.freshLines || this.rawLines).length === 0) {
                 await updateRecord({ fields: { Id: this.recordId, demo_p_ESS_Status__c: 'Incomplete', demo_p_Started_Offline__c: !isOnline() } });
             }
             this.toast('Added', '', 'success');

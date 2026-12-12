@@ -9,7 +9,12 @@
                         <valueListItems>
                             <value>Visit.demo_p_Open_Audit</value>
                             <visibilityRule>
-                                <booleanFilter>1 OR 2</booleanFilter>
+                                <booleanFilter>1 AND (2 OR 3)</booleanFilter>
+                                <criteria>
+                                    <leftValue>{!$Client.FormFactor}</leftValue>
+                                    <operator>EQUAL</operator>
+                                    <rightValue>Small</rightValue>
+                                </criteria>
                                 <criteria>
                                     <leftValue>{!Record.demo_p_Audit_Status__c}</leftValue>
                                     <operator>EQUAL</operator>
@@ -102,25 +107,6 @@
             <componentInstance>
                 <componentName>c:demo_p_auditTally</componentName>
                 <identifier>c_demo_p_auditTally</identifier>
-            </componentInstance>
-        </itemInstances>
-        <itemInstances>
-            <componentInstance>
-                <componentName>c:demo_p_auditHub</componentName>
-                <identifier>c_demo_p_auditHub</identifier>
-                <visibilityRule>
-                    <booleanFilter>1 OR 2</booleanFilter>
-                    <criteria>
-                        <leftValue>{!Record.demo_p_Audit_Status__c}</leftValue>
-                        <operator>EQUAL</operator>
-                        <rightValue>New</rightValue>
-                    </criteria>
-                    <criteria>
-                        <leftValue>{!Record.demo_p_Audit_Status__c}</leftValue>
-                        <operator>EQUAL</operator>
-                        <rightValue>In Progress</rightValue>
-                    </criteria>
-                </visibilityRule>
             </componentInstance>
         </itemInstances>
         <itemInstances>

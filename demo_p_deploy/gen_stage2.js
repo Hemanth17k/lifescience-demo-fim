@@ -63,7 +63,7 @@ const MANAGED_READ_FIELDS = MANAGED.fields;
 const MANAGED_READ_OBJS = MANAGED.objs;
 const CLASSES = ['demo_p_InventoryController', 'demo_p_EssController', 'demo_p_EssCreateController',
   'demo_p_EssApprovalController', 'demo_p_EssBackOfficeController', 'demo_p_ReplenishmentController',
-  'demo_p_AuditController', 'demo_p_AuditTallyController', 'demo_p_AuditCreateController'];
+  'demo_p_AuditController', 'demo_p_AuditTallyController', 'demo_p_AuditCreateController', 'demo_p_HospitalSummaryController'];
 const APPROVAL_FIELDS = ['OrderItem.demo_p_Approval_Status__c', 'OrderItem.demo_p_Approval_Comment__c'];
 const RECON_FIELDS = ['demo_p_Scan_Line__c.demo_p_Recon__c'];
 const SERVER_ONLY = new Set(['Visit.demo_p_Approval_Lines_Pending__c', 'Visit.demo_p_Approver__c', 'Visit.demo_p_SAP_Log__c',
@@ -174,15 +174,20 @@ function layout(name, sections, actions, relatedLists) {
   if (actions && actions.length) {
     x += '    <platformActionList>\n        <actionListContext>Record</actionListContext>\n';
     // Visit layouts get no standard Edit: their action list is what phones show (mobile dynamic actions are off for standard objects).
-    [...actions, ...(name.startsWith('Visit-') ? [] : [['Edit', 'StandardButton']])].forEach(([a, t], i) => {
+    // Order layouts list their actions explicitly (Edit only), so nothing is appended for them either.
+    [...actions, ...(/^(Visit|Order)-/.test(name) || actions.some(([n]) => n === 'Edit') ? [] : [['Edit', 'StandardButton']])].forEach(([a, t], i) => {
       x += `        <platformActionListItems>\n            <actionName>${a}</actionName>\n            <actionType>${t || 'QuickAction'}</actionType>\n            <sortOrder>${i}</sortOrder>\n        </platformActionListItems>\n`;
     });
     x += '    </platformActionList>\n';
   }
-  for (const r of (relatedLists || [])) x += `    <relatedLists>
-        <relatedList>${r}</relatedList>
+  // A related list is a name, or { name, fields (columns), excludeButtons }.
+  for (const r of (relatedLists || [])) {
+    const o = typeof r === 'string' ? { name: r } : r;
+    x += `    <relatedLists>
+${(o.excludeButtons || []).map(b => `        <excludeButtons>${b}</excludeButtons>\n`).join('')}${(o.fields || []).map(f => `        <fields>${f}</fields>\n`).join('')}        <relatedList>${o.name}</relatedList>
     </relatedLists>
 `;
+  }
   x += '    <showEmailCheckbox>false</showEmailCheckbox>\n    <showHighlightsPanel>false</showHighlightsPanel>\n    <showInteractionLogPanel>false</showInteractionLogPanel>\n    <showRunAssignmentRulesCheckbox>false</showRunAssignmentRulesCheckbox>\n    <showSubmitAndAttachButton>false</showSubmitAndAttachButton>\n</Layout>\n';
   w(`layouts/${name}.layout-meta.xml`, x);
 }
@@ -192,10 +197,12 @@ const E = 'Edit', R = 'Readonly', Q = 'Required';
 const ESS_SECTIONS = [
   ['ESS', [['AccountId', E], ['PlaceId', Q], ['PlannedVisitStartTime', Q], ['demo_p_ESS_Status__c', R], ['demo_p_Order__c', R], ['OwnerId', R],
     ['demo_p_Submitted_On__c', R]]],
-  ['Form Details', [['demo_p_Form_Type__c', E], ['demo_p_Notes__c', E], ['demo_p_Patient_Details__c', E]]],
+  // Patient Details stays off the page (FLS kept; entered on the New ESS form only)
+  ['Form Details', [['demo_p_Form_Type__c', E], ['demo_p_Notes__c', E]]],
   ['Sent to SAP', [['demo_p_SAP_Log__c', R]]],
 ];
-layout('Visit-demo_p ESS Layout', ESS_SECTIONS, [['Visit.demo_p_Open_ESS']]);
+// Reps don't see the 'Sent to SAP' section (office layout keeps it).
+layout('Visit-demo_p ESS Layout', ESS_SECTIONS.filter(s => s[0] !== 'Sent to SAP'), [['Visit.demo_p_Open_ESS']]);
 layout('Visit-demo_p ESS Office Layout', ESS_SECTIONS, [['Visit.demo_p_Back_Office_Action'], ['Visit.demo_p_Open_ESS']]);
 const PR_SECTIONS = [['Replenishment', [['ProductRequestNumber', R], ['Status', R], ['DestinationLocationId', R], ['demo_p_Visit__c', R], ['NeedByDate', E], ['OwnerId', R]]]];
 layout('ProductRequest-demo_p Replenishment Layout', PR_SECTIONS, [], ['ProductRequestLineItem']);
@@ -214,6 +221,12 @@ layout('demo_p_Scan_Line__c-demo_p Audit Line Layout', [['Audit Line', [['Name',
   ['demo_p_Serial_Number__c', E], ['demo_p_Expiration_Date__c', E], ['demo_p_Quantity__c', E], ['demo_p_Scanned__c', R], ['demo_p_Expected__c', R], ['demo_p_Accounted__c', R],
   ['demo_p_Recon__c', E], ['demo_p_Diff__c', R]]]]);
 layout('demo_p_ESS_Co_Owner__c-demo_p Co-Owner Layout', [['ESS Co-Owner', [['Name', R], ['demo_p_Visit__c', E], ['demo_p_User__c', E], ['OwnerId', R]]]]);
+// ESS Order: header fields only (no created/modified timestamps); lines are the OrderItems list. Code owns the Visit link
+// (AccountId / Status / EffectiveDate must be Required: the platform rejects Readonly for them).
+// Edit only, and no Add / Edit Products: reps add lines in the ESS screen (c:demo_p_essHub).
+const ORDER_ITEM_COLUMNS = ['Product2', 'demo_p_Lot_Number__c', 'demo_p_Serial_Number__c', 'Quantity', 'demo_p_Reason__c', 'demo_p_Approval_Status__c', 'demo_p_Stock_Owner__c'];
+layout('Order-demo_p ESS Order Layout', [['ESS Order', [['OrderNumber', R], ['AccountId', Q], ['demo_p_Visit__c', R], ['Status', Q], ['OwnerId', R], ['TotalAmount', R],
+  ['EffectiveDate', Q]]]], [['Edit', 'StandardButton']], [{ name: 'RelatedOrderItemList', fields: ORDER_ITEM_COLUMNS, excludeButtons: ['AddProduct', 'EditAllProduct'] }]);
 
 // ---------- record pages ----------
 // Visibility spec (components and highlights actions): falsy = always; a token; or [booleanFilter, ...tokens]. Tokens:
@@ -231,7 +244,8 @@ function visRule(v, ind) {
     return `\n${p}    <criteria>\n${p}        <leftValue>${esc(l)}</leftValue>\n${p}        <operator>EQUAL</operator>\n${p}        <rightValue>${esc(r)}</rightValue>\n${p}    </criteria>`;
   }).join('')}\n${p}</visibilityRule>`;
 }
-// extra.main / extra.sidebar: components placed before the region's standard component; each is a name or { name, props: [[k, v]], vis }.
+// extra.main / extra.sidebar: components placed before the region's standard component; each is a name or { name, props: [[k, v]], vis, id }
+// (id: identifier, needed when a component appears twice on the page).
 // extra.base: { region: component } replaces that region's standard component (e.g. to give it a visibility rule).
 function recordPage(api, label, sobject, extra) {
   extra = extra || {};
@@ -244,7 +258,7 @@ ${(o.props || []).map(([k, v]) => `                <componentInstanceProperties>
                     <value>${esc(v)}</value>
                 </componentInstanceProperties>
 `).join('')}                <componentName>${o.name}</componentName>
-                <identifier>${o.name.replace(':', '_')}</identifier>${visRule(o.vis, 16)}
+                <identifier>${o.id || o.name.replace(':', '_')}</identifier>${visRule(o.vis, 16)}
             </componentInstance>
         </itemInstances>
 `;
@@ -265,7 +279,7 @@ ${extra.highlights ? dynamicHighlights(extra.highlights) : region('header', 'for
 `);
 }
 // Dynamic Highlights Panel header (Visit has no compact layouts in this org, so this is how we pick the header fields).
-// h.fields: secondary fields in display order (primary is Name). h.actions: [actionName, visibility spec (see visRule)].
+// h.primary: primary field (default Name). h.fields: secondary fields in display order. h.actions: [actionName, visibility spec (see visRule)].
 // Actions listed here replace the layout's action list on desktop. On phones Visit (a standard object) takes its action bar
 // from the layout's platformActionList unless the org setting "Dynamic Actions on Mobile for standard objects"
 // (ActionsSettings.enableDynamicActionsMobileStdObj, off in this org) is on, so the action rules below only govern desktop today.
@@ -313,9 +327,47 @@ ${h.actions.map(([a, v]) => `                        <valueListItems>
         <name>header</name>
         <type>Region</type>
     </flexiPageRegions>
-${facet('Facet-demo_p_primary', ['Name'])}${facet('Facet-demo_p_secondary', h.fields)}`;
+${facet('Facet-demo_p_primary', [h.primary || 'Name'])}${facet('Facet-demo_p_secondary', h.fields)}`;
 }
-recordPage('demo_p_Hospital_Page', 'FIM Hospital', 'Account');
+// Hospital page (desktop and phone; phones stack the sidebar below main). Header: dynamic highlights (Edit only, as the layout).
+// Main: summary tiles (c:demo_p_hospitalSummary) + tabs Consignment Stock (c:demo_p_hospitalInventory in record mode) / Visits / Details.
+// Sidebar: Account Team, Contacts, Activity, Files. Every instance gets its own identifier (recordPage() can't do facets or repeats).
+function hospitalPage() {
+  const comp = (name, id, props) => `        <itemInstances>
+            <componentInstance>
+${(props || []).map(([k, v]) => `                <componentInstanceProperties>
+                    <name>${k}</name>
+                    <value>${esc(v)}</value>
+                </componentInstanceProperties>
+`).join('')}                <componentName>${name}</componentName>
+                <identifier>${id}</identifier>
+            </componentInstance>
+        </itemInstances>
+`;
+  const reg = (name, type, items) => `    <flexiPageRegions>
+${items.join('')}        <name>${name}</name>
+        <type>${type}</type>
+    </flexiPageRegions>
+`;
+  const rl = (id, api, rows) => comp('force:relatedListSingleContainer', id, [['parentFieldApiName', 'Account.Id'], ['relatedListApiName', api],
+    ['relatedListComponentOverride', 'NONE'], ['rowsToDisplay', String(rows)], ['showActionBar', 'true']]);
+  const tabs = [
+    ['demo_p_stockTab', 'Consignment Stock', 'Facet-demo_p_stock', comp('c:demo_p_hospitalInventory', 'c_demo_p_hospitalInventory')],
+    ['demo_p_visitsTab', 'Visits', 'Facet-demo_p_visits', rl('demo_p_visitsList', 'Visits', 10)],
+    ['demo_p_detailTab', 'Standard.Tab.detail', 'Facet-demo_p_detail', comp('force:detailPanel', 'force_detailPanel')],
+  ];
+  w('flexipages/demo_p_Hospital_Page.flexipage-meta.xml', `${H}<FlexiPage ${NS}>
+${dynamicHighlights({ fields: ['demo_p_Hospital_Code__c', 'OwnerId', 'Phone', 'ParentId'], actions: [['Edit']] })}${tabs.map(([, , facet, body]) => reg(facet, 'Facet', [body])).join('')}${reg('Facet-demo_p_tabs', 'Facet', tabs.map(([id, title, facet], i) => comp('flexipage:tab', id, [['active', String(i === 0)], ['body', facet], ['title', title]])))}${reg('main', 'Region', [comp('c:demo_p_hospitalSummary', 'c_demo_p_hospitalSummary'), comp('flexipage:tabset', 'flexipage_tabset', [['tabs', 'Facet-demo_p_tabs']])])}${reg('sidebar', 'Region', [rl('demo_p_teamList', 'AccountTeamMembers', 10), rl('demo_p_contactsList', 'Contacts', 5),
+    comp('runtime_sales_activities:activityPanel', 'runtime_sales_activities_activityPanel', [['showLegacyActivityComposer', 'false']]), rl('demo_p_filesList', 'AttachedContentDocuments', 5)])}    <masterLabel>FIM Hospital</masterLabel>
+    <sobjectType>Account</sobjectType>
+    <template>
+        <name>flexipage:recordHomeTemplateDesktop</name>
+    </template>
+    <type>RecordPage</type>
+</FlexiPage>
+`);
+}
+hospitalPage();
 recordPage('demo_p_Location_Page', 'FIM Location', 'Location');
 // Visit sidebar: desktop gets Activity + Files; phones keep the standard related lists.
 const VISIT_DESKTOP_SIDEBAR = [
@@ -324,10 +376,16 @@ const VISIT_DESKTOP_SIDEBAR = [
     ['relatedListComponentOverride', 'NONE'], ['rowsToDisplay', '10'], ['showActionBar', 'true']] },
 ];
 const VISIT_BASE = { sidebar: { name: 'force:relatedListContainer', vis: 'mobile' } };
-// The ESS hub (c:demo_p_essHub) is NOT on the record page: reps open it from the Open ESS quick action, which is shown on
-// mobile only and only while the ESS is open (demo_p_EssService.OPEN = New, Incomplete); desktop users work from the SAP /
-// approval / co-owner panels; office users also get Back Office. The SAP panel is hidden from reps: it shows to users without
-// demo_p_Field_Rep, or with Back Office / Approver (the admin holds every demo_p permission).
+// The ESS screen (c:demo_p_essHub) opens only from the Open ESS quick action, on phones only (online and offline); it is not
+// embedded in the page. Phones read actions from the layout's platformActionList (mobile dynamic actions are off), and the
+// mobile app runs LWCs OFFLINE only as quick actions (Mobile Offline Developer Guide), not as record-page components.
+// The highlights rule below is phone-only + open status (demo_p_EssService.OPEN = New, Incomplete), so desktop never shows
+// Open ESS; it only matters on phones if mobile dynamic actions are ever turned on. Owner-only is enforced in the LWC
+// (a record-page rule can't compare {!Record.OwnerId} with {!$User.Id}: deploy rejects EQUAL on reference / id fields).
+// Desktop users work from the SAP / approval / co-owner panels; office users also get Back Office.
+// The SAP panel is hidden from reps: it shows to users without demo_p_Field_Rep, or with Back Office / Approver
+// (the admin holds every demo_p permission).
+const ESS_HUB_VIS = ['1 AND (2 OR 3)', 'mobile', 'demo_p_ESS_Status__c=New', 'demo_p_ESS_Status__c=Incomplete'];
 recordPage('demo_p_Visit_ESS_Page', 'FIM ESS', 'Visit', {
   main: ['c:demo_p_essApprovalDecision'],
   sidebar: [{ name: 'c:demo_p_essSapPanel', vis: ['1 OR 2 OR 3', '!cperm:demo_p_Field_Rep', 'cperm:demo_p_Back_Office', 'cperm:demo_p_Approver'] },
@@ -336,18 +394,30 @@ recordPage('demo_p_Visit_ESS_Page', 'FIM ESS', 'Visit', {
   highlights: {
     fields: ['AccountId', 'demo_p_Order__c', 'VisitTypeId', 'demo_p_ESS_Status__c'],
     actions: [['Visit.demo_p_Back_Office_Action', 'cperm:demo_p_Back_Office'],
-      ['Visit.demo_p_Open_ESS', ['1 AND (2 OR 3)', 'mobile', 'demo_p_ESS_Status__c=New', 'demo_p_ESS_Status__c=Incomplete']]],
+      ['Visit.demo_p_Open_ESS', ESS_HUB_VIS]],
   },
 });
-// Open Audit: only while the audit is open (demo_p_AuditLock.OPEN = New, In Progress); no form-factor rule (desktop and phone).
+// The audit screen (c:demo_p_auditHub) opens only from the Open Audit quick action, on phones only (online and offline), as
+// Open ESS above: the layout's action list on phones; the highlights rule is phone-only + open status (demo_p_AuditLock.OPEN =
+// New, In Progress), so desktop never shows it. Owner-only is enforced in the LWC. The tally card stays on the page.
+const AUDIT_OPEN_VIS = ['1 AND (2 OR 3)', 'mobile', 'demo_p_Audit_Status__c=New', 'demo_p_Audit_Status__c=In Progress'];
 recordPage('demo_p_Visit_Audit_Page', 'FIM Audit', 'Visit', {
-  main: ['c:demo_p_auditTally', 'c:demo_p_auditHub'],
+  main: ['c:demo_p_auditTally'],
   sidebar: VISIT_DESKTOP_SIDEBAR,
   base: VISIT_BASE,
   highlights: {
     fields: ['PlaceId', 'demo_p_Order__c', 'VisitTypeId', 'demo_p_Audit_Status__c'],
-    actions: [['Visit.demo_p_Open_Audit', ['1 OR 2', 'demo_p_Audit_Status__c=New', 'demo_p_Audit_Status__c=In Progress']]],
+    actions: [['Visit.demo_p_Open_Audit', AUDIT_OPEN_VIS]],
   },
+});
+// ESS Order: header (Order Number; Order.Name has no FLS here), the ESS lines as an enhanced list (columns = the layout's
+// RelatedOrderItemList fields; no action bar, so no Add / Edit Products), then details. Sidebar: Files on desktop only.
+recordPage('demo_p_Order_ESS_Page', 'FIM ESS Order', 'Order', {
+  main: [{ name: 'force:relatedListSingleContainer', id: 'demo_p_orderItemsList', props: [['parentFieldApiName', 'Order.Id'], ['relatedListApiName', 'OrderItems'],
+    ['relatedListComponentOverride', 'ADVGRID'], ['rowsToDisplay', '10'], ['showActionBar', 'false']] }],
+  base: { sidebar: { name: 'force:relatedListSingleContainer', id: 'demo_p_orderFilesList', vis: 'desktop', props: [['parentFieldApiName', 'Order.Id'],
+    ['relatedListApiName', 'AttachedContentDocuments'], ['relatedListComponentOverride', 'NONE'], ['rowsToDisplay', '5'], ['showActionBar', 'true']] } },
+  highlights: { primary: 'OrderNumber', fields: ['AccountId', 'demo_p_Visit__c', 'Status', 'TotalAmount'], actions: [['Edit']] },
 });
 
 // ---------- quick actions (LWC) ----------
@@ -367,7 +437,7 @@ for (const [api, label, lwc] of [['Visit.demo_p_Open_ESS', 'Open ESS', 'demo_p_e
 w('tabs/demo_p_Non_Serialized_Product__c.tab-meta.xml', `${H}<CustomTab ${NS}>\n    <customObject>true</customObject>\n    <motif>Custom98: Box</motif>\n</CustomTab>\n`);
 for (const [api, label, lwc, motif] of [['demo_p_Trunk_Inventory', 'My Inventory', 'demo_p_trunkInventory', 'Custom31: Truck'],
   ['demo_p_Hospital_Inventory', 'Hospital Inventory', 'demo_p_hospitalInventory', 'Custom7: Hospital'],
-  ['demo_p_New_ESS', 'New Form', 'demo_p_essCreate', 'Custom18: Form']]) {
+  ['demo_p_New_ESS', 'New ESS', 'demo_p_essCreate', 'Custom18: Form']]) {
   w(`tabs/${api}.tab-meta.xml`, `${H}<CustomTab ${NS}>\n    <label>${label}</label>\n    <lwcComponent>${lwc}</lwcComponent>\n    <motif>${motif}</motif>\n</CustomTab>\n`);
 }
 
@@ -376,9 +446,11 @@ for (const [api, label, lwc, motif] of [['demo_p_Trunk_Inventory', 'My Inventory
 const PROFILES = ['demo_p Field User', 'demo_p Office User', 'Admin'];
 let overrides = '';
 for (const p of PROFILES) {
-  for (const [page, obj, rtName, ff] of [['demo_p_Hospital_Page', 'Account', 'Account.demo_p_Hospital', 'Large'], ['demo_p_Location_Page', 'Location', null, 'Large'],
+  for (const [page, obj, rtName, ff] of [['demo_p_Hospital_Page', 'Account', 'Account.demo_p_Hospital', 'Large'], ['demo_p_Hospital_Page', 'Account', 'Account.demo_p_Hospital', 'Small'],
+      ['demo_p_Location_Page', 'Location', null, 'Large'],
       ['demo_p_Visit_ESS_Page', 'Visit', 'Visit.demo_p_ESS', 'Large'], ['demo_p_Visit_ESS_Page', 'Visit', 'Visit.demo_p_ESS', 'Small'],
-      ['demo_p_Visit_Audit_Page', 'Visit', 'Visit.demo_p_Audit', 'Large'], ['demo_p_Visit_Audit_Page', 'Visit', 'Visit.demo_p_Audit', 'Small']]) {
+      ['demo_p_Visit_Audit_Page', 'Visit', 'Visit.demo_p_Audit', 'Large'], ['demo_p_Visit_Audit_Page', 'Visit', 'Visit.demo_p_Audit', 'Small'],
+      ['demo_p_Order_ESS_Page', 'Order', 'Order.demo_p_ESS', 'Large'], ['demo_p_Order_ESS_Page', 'Order', 'Order.demo_p_ESS', 'Small']]) {
     overrides += `    <profileActionOverrides>
         <actionName>View</actionName>
         <content>${page}</content>
@@ -419,7 +491,7 @@ function profile(name, office) {
     </applicationVisibilities>
     <custom>true</custom>
     <description>${DESC}${office ? ' (back office)' : ' (TM, ATM, CS, AD)'}</description>
-${la('Account-demo_p Hospital Layout', 'Account.demo_p_Hospital')}${la(office ? 'Location-demo_p Location Office Layout' : 'Location-demo_p Location Layout')}${la(office ? 'Visit-demo_p ESS Office Layout' : 'Visit-demo_p ESS Layout', 'Visit.demo_p_ESS')}${la(office ? 'ProductRequest-demo_p Replenishment Office Layout' : 'ProductRequest-demo_p Replenishment Layout', 'ProductRequest.demo_p_Replenishment')}${la('Visit-demo_p Audit Layout', 'Visit.demo_p_Audit')}${la('demo_p_Non_Serialized_Product__c-demo_p Stock Layout')}${la('demo_p_Scan_Line__c-demo_p Audit Line Layout')}${la('demo_p_ESS_Co_Owner__c-demo_p Co-Owner Layout')}${rtv('Account.demo_p_Hospital', true)}${rtv('Order.demo_p_ESS', true)}${rtv('Product2.demo_p_Device', true)}${rtv('ProductRequest.demo_p_Replenishment', true)}${rtv('ProductRequestLineItem.demo_p_Replenishment', true)}${rtv('Visit.demo_p_Audit', !!office)}${rtv('Visit.demo_p_ESS', !office)}${['standard-Contact', 'standard-Location', 'standard-Visit'].map(t => '    <tabVisibilities>\n        <tab>' + t + '</tab>\n        <visibility>DefaultOn</visibility>\n    </tabVisibilities>\n').join('')}    <userLicense>Salesforce</userLicense>
+${la('Account-demo_p Hospital Layout', 'Account.demo_p_Hospital')}${la('Order-demo_p ESS Order Layout', 'Order.demo_p_ESS')}${la(office ? 'Location-demo_p Location Office Layout' : 'Location-demo_p Location Layout')}${la(office ? 'Visit-demo_p ESS Office Layout' : 'Visit-demo_p ESS Layout', 'Visit.demo_p_ESS')}${la(office ? 'ProductRequest-demo_p Replenishment Office Layout' : 'ProductRequest-demo_p Replenishment Layout', 'ProductRequest.demo_p_Replenishment')}${la('Visit-demo_p Audit Layout', 'Visit.demo_p_Audit')}${la('demo_p_Non_Serialized_Product__c-demo_p Stock Layout')}${la('demo_p_Scan_Line__c-demo_p Audit Line Layout')}${la('demo_p_ESS_Co_Owner__c-demo_p Co-Owner Layout')}${rtv('Account.demo_p_Hospital', true)}${rtv('Order.demo_p_ESS', true)}${rtv('Product2.demo_p_Device', true)}${rtv('ProductRequest.demo_p_Replenishment', true)}${rtv('ProductRequestLineItem.demo_p_Replenishment', true)}${rtv('Visit.demo_p_Audit', !!office)}${rtv('Visit.demo_p_ESS', !office)}${['standard-Contact', 'standard-Location', 'standard-Visit'].map(t => '    <tabVisibilities>\n        <tab>' + t + '</tab>\n        <visibility>DefaultOn</visibility>\n    </tabVisibilities>\n').join('')}    <userLicense>Salesforce</userLicense>
     <userPermissions>
         <enabled>true</enabled>
         <name>LightningExperienceUser</name>
@@ -442,7 +514,7 @@ profile('demo_p Office User', true);
         <default>false</default>
         <visible>true</visible>
     </applicationVisibilities>
-${la('Account-demo_p Hospital Layout', 'Account.demo_p_Hospital')}${la('ProductRequest-demo_p Replenishment Office Layout', 'ProductRequest.demo_p_Replenishment')}${la('Visit-demo_p Audit Layout', 'Visit.demo_p_Audit')}${la('Visit-demo_p ESS Office Layout', 'Visit.demo_p_ESS')}${['demo_p_Hospital_Inventory', 'demo_p_New_ESS', 'demo_p_Trunk_Inventory'].map(tv).join('')}    <tabVisibilities>
+${la('Account-demo_p Hospital Layout', 'Account.demo_p_Hospital')}${la('Order-demo_p ESS Order Layout', 'Order.demo_p_ESS')}${la('ProductRequest-demo_p Replenishment Office Layout', 'ProductRequest.demo_p_Replenishment')}${la('Visit-demo_p Audit Layout', 'Visit.demo_p_Audit')}${la('Visit-demo_p ESS Office Layout', 'Visit.demo_p_ESS')}${['demo_p_Hospital_Inventory', 'demo_p_New_ESS', 'demo_p_Trunk_Inventory'].map(tv).join('')}    <tabVisibilities>
         <tab>demo_p_Non_Serialized_Product__c</tab>
         <visibility>Hidden</visibility>
     </tabVisibilities>

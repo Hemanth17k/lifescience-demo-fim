@@ -2,10 +2,17 @@
  * demo_p Audit Hub (Stage 6): one component for online and offline, like the ESS Hub.
  * Reads: cacheable getAuditScope (catalog + expected stock) + LDS related list of scan rows.
  * Writes: lightning/uiRecordApi only (offline drafts). The tally is built on the server at submit.
+ * Opened only from the Open Audit quick action (layout action list on phones; record-page LWCs don't run offline).
+ * Owner-only: OwnerId and status come from LDS getRecord (primed with the briefcase, so it also works offline) and
+ * are compared with @salesforce/user/Id. Anyone else gets a message and Close.
  */
 import { LightningElement, api, wire } from 'lwc';
 import { ShowToastEvent } from 'lightning/platformShowToastEvent';
-import { createRecord, updateRecord, deleteRecord } from 'lightning/uiRecordApi';
+import { createRecord, updateRecord, deleteRecord, getRecord, getFieldValue } from 'lightning/uiRecordApi';
+import { CloseActionScreenEvent } from 'lightning/actions';
+import USER_ID from '@salesforce/user/Id';
+import VISIT_OWNER from '@salesforce/schema/Visit.OwnerId';
+import VISIT_STATUS from '@salesforce/schema/Visit.demo_p_Audit_Status__c';
 import { getRelatedListRecords } from 'lightning/uiRelatedListApi';
 import { refreshApex } from '@salesforce/apex';
 import { RefreshEvent, registerRefreshHandler, unregisterRefreshHandler } from 'lightning/refresh';
@@ -17,12 +24,16 @@ const fmtDate = (d) => (d ? new Intl.DateTimeFormat(undefined, { dateStyle: 'med
 const OBJ = 'demo_p_Scan_Line__c';
 const SCAN_FIELDS = ['Id', 'demo_p_Product__c', 'demo_p_Lot_Number__c', 'demo_p_Serial_Number__c', 'demo_p_Expiration_Date__c',
     'demo_p_Quantity__c', 'demo_p_Capture_Method__c', 'demo_p_Client_Key__c', 'demo_p_Row_Type__c'].map((f) => OBJ + '.' + f);
+const OPEN = ['New', 'In Progress']; // demo_p_AuditLock.OPEN
+const sameId = (a, b) => !!a && !!b && String(a).slice(0, 15) === String(b).slice(0, 15);
 
 export default class Demo_p_auditHub extends LightningElement {
     @api recordId;
     scopeWire;
     scansWire;
     scope;
+    visit;              // LDS Visit (OwnerId, status; offline drafts included)
+    visitError;
     rawScans = [];
     freshScans = null;
     refreshing = false;
@@ -39,6 +50,12 @@ export default class Demo_p_auditHub extends LightningElement {
             this.didInitialRefresh = true;
             Promise.resolve().then(() => this.refresh());
         }
+    }
+
+    @wire(getRecord, { recordId: '$recordId', fields: [VISIT_OWNER, VISIT_STATUS] })
+    handleVisit({ data, error }) {
+        if (data) { this.visit = data; this.visitError = undefined; }
+        else if (error) this.visitError = error;
     }
 
     @wire(getRelatedListRecords, { parentRecordId: '$recordId', relatedListId: 'demo_p_Audit_Lines__r', fields: SCAN_FIELDS, pageSize: 500 })
@@ -59,13 +76,22 @@ export default class Demo_p_auditHub extends LightningElement {
 
     get dueLabel() { return this.scope ? fmtDate(this.scope.dueDate) : ''; }
     get servedAt() { return this.scope ? this.scope.servedAt : null; }
-    get editable() { return !!(this.scope && this.scope.isOpen && this.scope.isAssignee); }
-    get readOnlyReason() {
-        if (!this.scope) return '';
-        if (!this.scope.isOpen) return 'This audit is ' + this.scope.status + '. Counting is closed; the tally shows the result.';
-        if (!this.scope.isAssignee) return 'Only ' + this.scope.ownerName + ' can count this audit.';
+    /** true / false once LDS has the visit; undefined while loading. Fails closed: no record, no access. */
+    get isOwner() { return this.visit ? sameId(getFieldValue(this.visit, VISIT_OWNER), USER_ID) : undefined; }
+    get blockedMessage() {
+        if (this.isOwner === false) return 'Only the visit owner can open this audit.';
+        if (!this.visit && this.visitError) return 'This audit is not available on this device. Only the visit owner can open this audit.';
         return '';
     }
+    get showHub() { return this.isOwner === true && !!this.scope; }
+    get status() { return (this.visit && getFieldValue(this.visit, VISIT_STATUS)) || (this.scope ? this.scope.status : ''); }
+    get isOpen() { return OPEN.includes(this.status); }
+    get editable() { return !!(this.isOwner === true && this.scope && this.isOpen); }
+    get readOnlyReason() {
+        if (!this.scope || this.isOpen) return '';
+        return 'This audit is ' + this.status + '. Counting is closed; the tally shows the result.';
+    }
+    handleClose() { this.dispatchEvent(new CloseActionScreenEvent()); }
     get scanTabLabel() { const n = this.scans.reduce((s, r) => s + r.quantity, 0); return 'Scan (' + n + ')'; }
 
     /** Scan rows flattened for the children, newest first. */
@@ -105,7 +131,7 @@ export default class Demo_p_auditHub extends LightningElement {
         this.busy = true;
         try {
             await createRecord({ apiName: OBJ, fields: { ...e.detail, demo_p_Visit__c: this.recordId, demo_p_Row_Type__c: 'Scan' } });
-            if (this.scope.status === 'New' && !isOnline()) {
+            if (this.status === 'New' && !isOnline()) {
                 await updateRecord({ fields: { Id: this.recordId, demo_p_Audit_Status__c: 'In Progress', demo_p_Started_Offline__c: true } });
             }
         } catch (err) {

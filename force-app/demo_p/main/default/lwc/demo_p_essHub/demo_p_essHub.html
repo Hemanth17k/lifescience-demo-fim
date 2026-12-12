@@ -4,8 +4,12 @@
             <c-demo_p_ui-data-age served-at={servedAt} refreshing={refreshing} offline={offline} onrefresh={refresh}></c-demo_p_ui-data-age>
         </div>
         <div class="slds-p-horizontal_small">
-            <template lwc:if={ctx}>
-                <p class="slds-text-title_bold">{ctx.hospital} · {ctx.status}</p>
+            <template lwc:if={blockedMessage}>
+                <div class="slds-box slds-box_x-small slds-theme_shade slds-m-vertical_small">{blockedMessage}</div>
+                <div class="slds-m-bottom_small"><lightning-button label="Close" onclick={handleClose}></lightning-button></div>
+            </template>
+            <template lwc:elseif={showHub}>
+                <p class="slds-text-title_bold">{ctx.hospital} · {status}</p>
                 <template lwc:if={readOnlyReason}>
                     <div class="slds-box slds-box_x-small slds-theme_shade slds-m-vertical_x-small">{readOnlyReason}</div>
                 </template>

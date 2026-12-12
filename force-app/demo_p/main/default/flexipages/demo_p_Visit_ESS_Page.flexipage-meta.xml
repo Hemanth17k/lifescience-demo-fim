@@ -115,30 +115,6 @@
     <flexiPageRegions>
         <itemInstances>
             <componentInstance>
-                <componentName>c:demo_p_essHub</componentName>
-                <identifier>c_demo_p_essHub</identifier>
-                <visibilityRule>
-                    <booleanFilter>1 AND (2 OR 3)</booleanFilter>
-                    <criteria>
-                        <leftValue>{!$Client.FormFactor}</leftValue>
-                        <operator>EQUAL</operator>
-                        <rightValue>Small</rightValue>
-                    </criteria>
-                    <criteria>
-                        <leftValue>{!Record.demo_p_ESS_Status__c}</leftValue>
-                        <operator>EQUAL</operator>
-                        <rightValue>New</rightValue>
-                    </criteria>
-                    <criteria>
-                        <leftValue>{!Record.demo_p_ESS_Status__c}</leftValue>
-                        <operator>EQUAL</operator>
-                        <rightValue>Incomplete</rightValue>
-                    </criteria>
-                </visibilityRule>
-            </componentInstance>
-        </itemInstances>
-        <itemInstances>
-            <componentInstance>
                 <componentName>c:demo_p_essApprovalDecision</componentName>
                 <identifier>c_demo_p_essApprovalDecision</identifier>
             </componentInstance>

@@ -49,15 +49,11 @@
                 <behavior>Edit</behavior>
                 <field>demo_p_Form_Type__c</field>
             </layoutItems>
-            <layoutItems>
-                <behavior>Edit</behavior>
-                <field>demo_p_Notes__c</field>
-            </layoutItems>
         </layoutColumns>
         <layoutColumns>
             <layoutItems>
                 <behavior>Edit</behavior>
-                <field>demo_p_Patient_Details__c</field>
+                <field>demo_p_Notes__c</field>
             </layoutItems>
         </layoutColumns>
         <style>TwoColumnsTopToBottom</style>
