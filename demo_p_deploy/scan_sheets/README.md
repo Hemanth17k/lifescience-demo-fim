@@ -44,14 +44,14 @@ That is what `lwc/demo_p_scanLib` `parseGs1` reads:
 
 Before writing the PDF, the script loads the real `demo_p_scanLib.js` and runs every payload through `resolveScan` and `matchStock`, in the plain, `]C1`-prefixed, bracketed and leading-GS forms. Each line must resolve to its own product and its own stock row. If any line fails, the script stops and writes nothing.
 
-## Expected results when scanning (ESS > Add products, as the rep)
+## Expected results when scanning (ESS > Add Products, as the rep; updated 2026-12-12, see `Docs/demo_p_Build/04_ESS.md` §4.8)
 
 | Scan | Result |
 | --- | --- |
-| Trunk line, not expired | Line added and linked to the trunk stock row (`demo_p_Stock__c`, Replenish = true). Expiry comes from the barcode. |
+| Trunk line, not expired | Line shown at once (saved in the background) and linked to the trunk stock row (`demo_p_Stock__c`, Replenish = true). Expiry comes from the barcode. |
 | Same serial twice | "Already on this ESS" error. A lot scanned twice gives a "Same lot again" warning and adds another unit. |
 | Trunk line, expired | Added like any other line. Today the ESS has **no** expiry warning. The Audit tally marks it "(expired)". |
-| Hospital consignment line | "Not in this trunk" warning. Added, not replenished. In an Audit of that consignment location it matches the expected stock. |
+| Hospital consignment line | Added with the label "Not in TS Inventory", not replenished. In an Audit of that consignment location it matches the expected stock. |
 | Unknown GTIN / malformed | Not found: an "Unknown product (unmatched barcode)" line holding the barcode text. In an Audit it is counted as an unknown row. |
-| Catalogue number only | Product is selected. The app asks for the lot or serial, then Add. |
-| Used-up trunk row (qty 0) | "Not in this trunk" warning. Added, not replenished. |
+| Catalogue number only | The Add box opens and asks for that product's lot or serial number; Enter adds the line. |
+| Used-up trunk row (qty 0) | Added with the label "Not in TS Inventory", not replenished. |
