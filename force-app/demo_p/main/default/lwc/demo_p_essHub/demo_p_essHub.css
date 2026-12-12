@@ -25,7 +25,8 @@
     -webkit-appearance: none;
     appearance: none;
 }
-.ess-tab:hover {
+/* not on the selected tab: touch devices keep :hover after a tap, which would grey the selected label */
+.ess-tab:not(.ess-tab_active):hover {
     color: #3e3e3c;
 }
 .ess-tab:focus,

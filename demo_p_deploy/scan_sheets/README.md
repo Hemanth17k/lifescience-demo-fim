@@ -56,7 +56,12 @@ This is what `lwc/demo_p_scanLib` reads:
 - **`gtin14`** compares any GTIN-8/12/13/14 as 14 digits, left-padded with zeros, which keeps the check digit valid. The old "14 → 12" rule dropped two digits even when they weren't zeros.
 - **`resolveScan`** needs a correct check digit, and also takes a bare GTIN (EAN-13 / UPC-A / ITF-14 carry only the digits).
 
-**What the phone returns.** On 2026-12-12 Tara's phone returned GS1-128 scans with a literal `]C1` prefix and no GS character; the raw text was kept on the unknown lines of ESS 00001658. Some of those reads were corrupted: for example `…1727012410LMC2402` came back as `…1427011710LMD2402`. zxing decodes the same PDF cleanly, so the symbol encoding was not the cause. If a clean label still lands as *Unknown product*, rescan it from paper at 100 % scale, not from a screen.
+**What the phone returns.** On 2026-12-12 Tara's phone returned GS1-128 scans with a literal `]C1` prefix and no GS character; the raw text was kept on the unknown lines of ESS 00001658. Some of those reads were corrupted: for example `…1727012410LMC2402` came back as `…1427011710LMD2402`.
+
+- **The wrong check digits were not the cause, and the new GTINs don't make phone reads more reliable.** The likely cause is density. Each GS1-128 here is 266–299 modules in a 300 pt slot, so X ≈ 1 pt (0.35 mm), the same for the old and new data.
+- **zxing on the rendered PDF:** 18/18 at 216 dpi (render scale 3); 13/18 at 144 dpi (scale 2, about 2 px per module). The old sheet gave 18/18 at 144 dpi; at that edge, which symbols pass depends on the bar pattern.
+- **Scan from paper** printed at 100 %, one barcode at a time, filling the scanner frame width (landscape helps).
+- **Proposed, not done:** a GS1 DataMatrix per line. The same payload as a 10.6 mm GS1 DataMatrix decoded 3/3 at 108 and 144 dpi, where GS1-128 decoded 0/3 and 1/3, and its error correction stops substitution misreads.
 
 **Checks before the PDF is written.** The script:
 

@@ -249,14 +249,24 @@ Analyzer (`@salesforce/eslint-plugin-lwc-graph-analyzer`): 0 wire-config / primi
   - the bracket form (any AI, unknown ones skipped).
 
   It skips the fixed-length AIs (00, 01, 02, 11–17, 20) and the variable ones (10, 21, 22, 30, 37, 90–99), and stops at an AI it can't skip, keeping what it read. AI (17) dates are validated, with the GS1 century rule and day 00 = last day of the month.
-- **What the phone returns.** The unknown lines Tara scanned on 00001658 kept the raw text. GS1-128 came back with a literal **`]C1` prefix and no GS** (the sheet has one variable-length AI, last, so none is needed). Three of those reads were corrupted symbol by symbol, e.g. `…1727012410LMC2402` → `…1427011710LMD2402`. zxing decodes the same PDF cleanly, so the encoding was not the cause: scan from paper at 100 %. If it recurs, the lever is a larger symbol or GS1 DataMatrix (error-corrected).
-- **Camera symbologies.** `scanTypes()` requests CODE_128, DATA_MATRIX, QR, EAN_13, EAN_8, UPC_A, UPC_E, CODE_39, CODE_93, ITF, PDF_417, plus AZTEC and GS1_DATABAR / _EXPANDED / _LIMITED **if the app defines them**. Names missing from `scanner.barcodeTypes` are dropped; with none left, `barcodeTypes` is omitted, which per the docs means every supported type. Source: Mobile and Offline Developer Guide, "BarcodeScanner Constants" and "Compatibility and Requirements". scannerSize XLARGE and enableScanLine are kept.
+- **What the phone returns.** The unknown lines Tara scanned on 00001658 kept the raw text. GS1-128 came back with a literal **`]C1` prefix and no GS** (the sheet has one variable-length AI, last, so none is needed). Three of those reads were corrupted symbol by symbol, e.g. `…1727012410LMC2402` → `…1427011710LMD2402`.
+  - **The wrong check digits were not the cause, and valid GTINs don't make phone reads more reliable.** The likely cause is symbol density.
+  - Each GS1-128 is 266–299 modules in a 300 pt slot, so X ≈ 1 pt (0.35 mm); the old and new payloads have identical module counts.
+  - zxing on the PDF rendered at scale 3 (216 dpi) decodes 18/18. At scale 2 (144 dpi, about 2 px per module) it decodes 13/18 for the new sheet; the old sheet gave 18/18 there. Which symbols pass at that edge depends on the bar pattern, not on density, which is unchanged.
+  - The same payload as a **GS1 DataMatrix** (20×20, 10.6 mm at 0.53 mm modules) decoded 3/3 at scale 1.5 and 2, where GS1-128 decoded 0/3 and 1/3. DataMatrix also has Reed-Solomon error correction, so symbol-by-symbol substitutions like the ones above can't pass.
+  - **Proposed, not done:** a GS1 DataMatrix next to each GS1-128 on the scan sheet. `DATA_MATRIX` is already requested, and `parseGs1` reads `]d2` and GS.
+- **Camera symbologies (`scanTypes()`).**
+  - Documented constants requested: CODE_128, DATA_MATRIX, QR, EAN_13, EAN_8, UPC_A, UPC_E, CODE_39, CODE_93, ITF, PDF_417. Sources: [BarcodeScanner Constants](https://developer.salesforce.com/docs/platform/lwc/guide/reference-lightning-barcodescanner-constants.html), [Compatibility and Requirements](https://developer.salesforce.com/docs/platform/mobile-offline/guide/use-barcodescanner-compatibility.html), [Data Types](https://developer.salesforce.com/docs/platform/lwc/guide/reference-lightning-barcodescanner-data-types.html) (seen through search snippets; the site blocks fetches).
+  - Requested only if the app defines them: AZTEC, GS1_DATABAR, GS1_DATABAR_EXPANDED, GS1_DATABAR_LIMITED. No LWC constant for them was confirmed; the Field Service app lists Aztec, and GS1 DataBar on iOS.
+  - Names missing from `scanner.barcodeTypes` are dropped. With none left, `barcodeTypes` is omitted, which per the docs means every supported type.
+  - scannerSize XLARGE and enableScanLine are kept.
+  - Watch: ITF and Code 39 have weak or no check characters. Short numeric *Unknown product* lines after a multi-scan would point at those two; drop them from `WANTED_TYPES` if that happens.
 
 **Deploys (Demo, 2026-12-12):**
 
 | Step | Id / result |
 |---|---|
-| LWC | `0Afak00000wX1ITCA0`, then `0Afak00000wX3ovCAC` (40-char fix), NoTestRun |
+| LWC | `0Afak00000wX1ITCA0`, then `0Afak00000wX3ovCAC` (40-char fix) and `0Afak00000wX5IrCAK` (selected tab keeps its colour on hover / after a tap), NoTestRun |
 | Apex dry run | `0Afak00000wX1lVCAS` |
 | Kill switch | OFF 16:32:43 UTC |
 | Apex (SeedService + test) | `0Afak00000wX1tZCAS`, NoTestRun |
@@ -269,7 +279,7 @@ Analyzer (`@salesforce/eslint-plugin-lwc-graph-analyzer`): 0 wire-config / primi
 
 | Check | Result |
 |---|---|
-| Tab bar | No `lightning-tabset`. Selected + focused tab: text rgb(24,24,24) bold, 3 px grey underline rgb(116,116,116), box-shadow none, outline none, transparent background. No blue in any tab's computed colours. |
+| Tab bar | No `lightning-tabset`. Selected + focused tab: text rgb(24,24,24) bold, 3 px grey underline rgb(116,116,116), box-shadow none, outline none, transparent background. No blue in any tab's computed colours. The first run showed the hovered selected tab lighter (rgb(62,62,60)); after the hover fix, all three read rgb(24,24,24). |
 | Manual add by lot LASP2401; typed GS1 `(01)09520123000028(17)270124(10)LMC2402` | On screen in about 100 ms, both "From Tara Mendez", saved, still there after reopening. The typed GS1 matched the new GTIN. |
 | Unknown GS1 `(01)09520123999995…`, `]C1` form and a 48-character bracket form | Unknown product lines, "Not in TS Inventory". Not listed on Replenishment ("Replenish 2 of 2 units", two real products). The >40-character one failed before the fix and saved after it. |
 | Toggle | Initial on (4 of 4). − on one product → off (3 of 4). Tap → on, counters 1,1,1,1. Tap → off, 0,0,0,0. Tap → on. Net change nothing: Tara's own lines were not rewritten (LastModifiedDate unchanged). |
