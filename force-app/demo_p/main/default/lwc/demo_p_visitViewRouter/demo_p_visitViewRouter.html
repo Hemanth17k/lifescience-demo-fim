@@ -1,0 +1,13 @@
+<template>
+    <template lwc:if={isOurs}>
+        <c-demo_p_visit-viewer record-id={recordId} object-api-name={objectName}></c-demo_p_visit-viewer>
+    </template>
+    <template lwc:elseif={isTheirs}>
+        <c-view-visit record-id={recordId} object-api-name={objectName}></c-view-visit>
+    </template>
+    <template lwc:else>
+        <div class="slds-is-relative router-pending">
+            <lightning-spinner alternative-text="Loading" size="small"></lightning-spinner>
+        </div>
+    </template>
+</template>

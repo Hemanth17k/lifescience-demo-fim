@@ -16,3 +16,8 @@ demo_p_visitViewer / demo_p_accountViewer / demo_p_orderViewer.
 Folders:
 - mdapi_qa/  : the four quick actions above (Visit.view + our three demo_p_View)
 - mdapi_ctx/ : viewVisit LWC, our Visit ESS/ESS Office/Audit, Hospital and ESS Order layouts and flexipages
+
+Change after this snapshot (2026-12-12): Visit.view now -> `demo_p_visitViewRouter` (source:
+force-app/demo_p/main/default/quickActions/Visit.view.quickAction-meta.xml). This is another demo's action
+repointed by demo_p; the router shows viewVisit unchanged for all non-demo_p visits. Rollback: ROLLBACK.md
+(single-action folder rollback_visit_view/).

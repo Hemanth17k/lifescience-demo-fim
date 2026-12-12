@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    NOT a demo_p action: Visit.view belongs to another demo (owner Srihari; originally -> LWC viewVisit).
+    `view` is the object-wide offline record viewer in the Salesforce mobile app, so demo_p repointed it
+    (2026-12-12) to demo_p_visitViewRouter, which renders viewVisit unchanged for every non-demo_p visit and
+    demo_p_visitViewer only for demo_p_ESS / demo_p_Audit visits. The ONLY change vs the original is
+    <lightningWebComponent>. Rollback: see demo_p_deploy/baseline_offline_view/ROLLBACK.md
+-->
+<QuickAction xmlns="http://soap.sforce.com/2006/04/metadata">
+    <actionSubtype>ScreenAction</actionSubtype>
+    <label>View</label>
+    <lightningWebComponent>demo_p_visitViewRouter</lightningWebComponent>
+    <optionsCreateFeedItem>false</optionsCreateFeedItem>
+    <type>LightningWebComponent</type>
+</QuickAction>
