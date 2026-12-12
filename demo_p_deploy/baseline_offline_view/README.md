@@ -1,0 +1,17 @@
+# Baseline: offline "view" state before demo_p changes (retrieved 2026-12-12 from org Demo)
+
+Read-only snapshot, not for deploy. Taken before planning record-type-aware offline viewers.
+
+Org state of the reserved `view` quick action (object-wide offline record view):
+- Visit.view   -> LWC `viewVisit` (other demo, owner Srihari, last modified 2026-12-07). Fixed list of
+                  surgery / cycle-count fields; no record-type logic, so ESS/Audit visits show their fields.
+- Account.view -> does not exist
+- Order.view   -> does not exist
+- Also `view` on Tray__c, Visit_Participant__c, Cycle_Count_Locations__c (other demo), untouched.
+
+demo_p's own viewers (deployed in 9a4071b, not on any layout): Visit/Account/Order.demo_p_View ->
+demo_p_visitViewer / demo_p_accountViewer / demo_p_orderViewer.
+
+Folders:
+- mdapi_qa/  : the four quick actions above (Visit.view + our three demo_p_View)
+- mdapi_ctx/ : viewVisit LWC, our Visit ESS/ESS Office/Audit, Hospital and ESS Order layouts and flexipages
