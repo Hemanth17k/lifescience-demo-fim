@@ -1,7 +1,9 @@
 // demo_p: Read-only manual AccountShare rows for the demo accounts in shared_accounts.csv to public group demo_p_Field_Offline
-// (Tara, Alex, Casey, Dana, Jordan, admin). Account OWD is Private and Contact OWD is Private, so contacts get Read too;
-// Opportunity / Case None (our profiles have no object access to them). Account records themselves are not changed.
-// Re-runnable: accounts that already have a manual share to the group are skipped. Undo with unshare_accounts.apex.
+// (Tara, Alex, Casey, Dana, Jordan, admin). Account, Contact, Opportunity and Case OWDs are Private, so the share grants Read on
+// the account plus its Contacts, Opportunities (and their Quotes) and Cases; Entitlements / AccountContactRelations follow the account.
+// Object/field access comes from perm set demo_p_Account_Read ("demo_p FIM CRM Read"). Account records themselves are not changed.
+// Re-runnable: missing shares are inserted, existing manual shares to the group with other levels are updated. Undo with unshare_accounts.apex.
+// Assets / Orders / Service Contracts of these accounts are shared separately by share_related.apex.
 Set<Id> accIds = new Set<Id>{
     '001ak00004NuU63AAF',
     '001ak00004NuU5fAAF',
@@ -56,13 +58,21 @@ Set<Id> accIds = new Set<Id>{
     '001ak00004NuU4DAAV'
 };
 Id grp = [SELECT Id FROM Group WHERE DeveloperName = 'demo_p_Field_Offline' AND Type = 'Regular'].Id;
-Set<Id> done = new Set<Id>();
-for (AccountShare s : [SELECT AccountId FROM AccountShare WHERE UserOrGroupId = :grp AND RowCause = 'Manual' AND AccountId IN :accIds]) done.add(s.AccountId);
+Map<Id, AccountShare> existing = new Map<Id, AccountShare>();
+for (AccountShare s : [SELECT Id, AccountId, AccountAccessLevel, OpportunityAccessLevel, CaseAccessLevel, ContactAccessLevel
+                       FROM AccountShare WHERE UserOrGroupId = :grp AND RowCause = 'Manual' AND AccountId IN :accIds]) existing.put(s.AccountId, s);
 List<AccountShare> ins = new List<AccountShare>();
+List<AccountShare> upd = new List<AccountShare>();
 for (Id a : accIds) {
-    if (done.contains(a)) continue;
-    ins.add(new AccountShare(AccountId = a, UserOrGroupId = grp, AccountAccessLevel = 'Read',
-        OpportunityAccessLevel = 'None', CaseAccessLevel = 'None', ContactAccessLevel = 'Read'));
+    AccountShare s = existing.get(a);
+    if (s == null) {
+        ins.add(new AccountShare(AccountId = a, UserOrGroupId = grp, AccountAccessLevel = 'Read',
+            OpportunityAccessLevel = 'Read', CaseAccessLevel = 'Read', ContactAccessLevel = 'Read'));
+    } else if (s.AccountAccessLevel != 'Read' || s.OpportunityAccessLevel != 'Read' || s.CaseAccessLevel != 'Read' || s.ContactAccessLevel != 'Read') {
+        upd.add(new AccountShare(Id = s.Id, AccountAccessLevel = 'Read',
+            OpportunityAccessLevel = 'Read', CaseAccessLevel = 'Read', ContactAccessLevel = 'Read'));
+    }
 }
 insert ins;
-System.debug('demo_p shares inserted: ' + ins.size() + ', already present: ' + done.size());
+update upd;
+System.debug('demo_p shares inserted: ' + ins.size() + ', updated: ' + upd.size() + ', already correct: ' + (existing.size() - upd.size()));

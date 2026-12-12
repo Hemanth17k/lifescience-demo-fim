@@ -1,4 +1,4 @@
-// demo_p: assign demo_p_Account_Read (read-only Account/Contact FLS) to the 5 demo_p users.
+// demo_p: assign demo_p_Account_Read ("demo_p FIM CRM Read": read-only Account/Contact/Opportunity/Quote/Order/Contract/Case/Asset/Entitlement/ServiceContract) to the 5 demo_p users.
 // Idempotent: skips users that already have the assignment.
 // Run: sf apex run -o Demo -f demo_p_deploy/assign_account_read.apex
 Set<String> usernames = new Set<String>();
