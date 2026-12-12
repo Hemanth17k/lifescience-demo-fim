@@ -91,7 +91,12 @@ export default class Demo_p_essHub extends LightningElement {
         if (!this.ctx || this.isOpen) return '';
         return 'This ESS is ' + this.status + '. It is read-only.';
     }
-    handleClose() { this.dispatchEvent(new CloseActionScreenEvent()); }
+    /** Set by c-demo_p_open-form-button (record page): Close then tells it to hide the hub instead of closing a quick action. */
+    @api embedded = false;
+    handleClose() {
+        if (this.embedded) this.dispatchEvent(new CustomEvent('hubclose'));
+        else this.dispatchEvent(new CloseActionScreenEvent());
+    }
 
     /** Lines flattened for the children, with names and badges worked out from primed data. */
     get lines() {

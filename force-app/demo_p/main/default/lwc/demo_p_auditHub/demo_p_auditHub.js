@@ -91,7 +91,12 @@ export default class Demo_p_auditHub extends LightningElement {
         if (!this.scope || this.isOpen) return '';
         return 'This audit is ' + this.status + '. Counting is closed; the tally shows the result.';
     }
-    handleClose() { this.dispatchEvent(new CloseActionScreenEvent()); }
+    /** Set by c-demo_p_open-form-button (record page): Close then tells it to hide the hub instead of closing a quick action. */
+    @api embedded = false;
+    handleClose() {
+        if (this.embedded) this.dispatchEvent(new CustomEvent('hubclose'));
+        else this.dispatchEvent(new CloseActionScreenEvent());
+    }
     get scanTabLabel() { const n = this.scans.reduce((s, r) => s + r.quantity, 0); return 'Scan (' + n + ')'; }
 
     /** Scan rows flattened for the children, newest first. */

@@ -6,27 +6,6 @@
                 <componentInstanceProperties>
                     <name>actionNames</name>
                     <valueList>
-                        <valueListItems>
-                            <value>Visit.demo_p_Open_Audit</value>
-                            <visibilityRule>
-                                <booleanFilter>1 AND (2 OR 3)</booleanFilter>
-                                <criteria>
-                                    <leftValue>{!$Client.FormFactor}</leftValue>
-                                    <operator>EQUAL</operator>
-                                    <rightValue>Small</rightValue>
-                                </criteria>
-                                <criteria>
-                                    <leftValue>{!Record.demo_p_Audit_Status__c}</leftValue>
-                                    <operator>EQUAL</operator>
-                                    <rightValue>New</rightValue>
-                                </criteria>
-                                <criteria>
-                                    <leftValue>{!Record.demo_p_Audit_Status__c}</leftValue>
-                                    <operator>EQUAL</operator>
-                                    <rightValue>In Progress</rightValue>
-                                </criteria>
-                            </visibilityRule>
-                        </valueListItems>
                     </valueList>
                 </componentInstanceProperties>
                 <componentInstanceProperties>
@@ -103,6 +82,34 @@
         <type>Facet</type>
     </flexiPageRegions>
     <flexiPageRegions>
+        <itemInstances>
+            <componentInstance>
+                <componentInstanceProperties>
+                    <name>formType</name>
+                    <value>Audit</value>
+                </componentInstanceProperties>
+                <componentName>c:demo_p_openFormButton</componentName>
+                <identifier>demo_p_openAuditButton</identifier>
+                <visibilityRule>
+                    <booleanFilter>1 AND (2 OR 3)</booleanFilter>
+                    <criteria>
+                        <leftValue>{!$Client.FormFactor}</leftValue>
+                        <operator>EQUAL</operator>
+                        <rightValue>Small</rightValue>
+                    </criteria>
+                    <criteria>
+                        <leftValue>{!Record.demo_p_Audit_Status__c}</leftValue>
+                        <operator>EQUAL</operator>
+                        <rightValue>New</rightValue>
+                    </criteria>
+                    <criteria>
+                        <leftValue>{!Record.demo_p_Audit_Status__c}</leftValue>
+                        <operator>EQUAL</operator>
+                        <rightValue>In Progress</rightValue>
+                    </criteria>
+                </visibilityRule>
+            </componentInstance>
+        </itemInstances>
         <itemInstances>
             <componentInstance>
                 <componentName>c:demo_p_auditTally</componentName>

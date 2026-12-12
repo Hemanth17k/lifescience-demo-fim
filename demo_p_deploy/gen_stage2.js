@@ -195,7 +195,7 @@ const E = 'Edit', R = 'Readonly', Q = 'Required';
 // Visit layouts deliberately omit standard Status (we use demo_p_ESS_Status__c / demo_p_Audit_Status__c) and the code-only fields
 // demo_p_Approval_Lines_Pending__c, demo_p_Approver__c, demo_p_Started_Offline__c, demo_p_Submitted_Offline__c (FLS stays; Apex/LWC use them).
 const ESS_SECTIONS = [
-  ['ESS', [['AccountId', E], ['PlaceId', Q], ['PlannedVisitStartTime', Q], ['demo_p_ESS_Status__c', R], ['demo_p_Order__c', R], ['OwnerId', R],
+  ['ESS', [['AccountId', E], ['demo_p_Visit_Date__c', Q], ['PlaceId', Q], ['PlannedVisitStartTime', Q], ['demo_p_ESS_Status__c', R], ['demo_p_Order__c', R], ['OwnerId', R],
     ['demo_p_Submitted_On__c', R]]],
   // Patient Details stays off the page (FLS kept; entered on the New ESS form only)
   ['Form Details', [['demo_p_Form_Type__c', E], ['demo_p_Notes__c', E]]],
@@ -377,38 +377,37 @@ const VISIT_DESKTOP_SIDEBAR = [
     ['relatedListComponentOverride', 'NONE'], ['rowsToDisplay', '10'], ['showActionBar', 'true']] },
 ];
 const VISIT_BASE = { sidebar: { name: 'force:relatedListContainer', vis: 'mobile' } };
-// The ESS screen (c:demo_p_essHub) opens only from the Open ESS quick action, on phones only (online and offline); it is not
-// embedded in the page. Phones read actions from the layout's platformActionList (mobile dynamic actions are off), and the
-// mobile app runs LWCs OFFLINE only as quick actions (Mobile Offline Developer Guide), not as record-page components.
-// The highlights rule below is phone-only + open status (demo_p_EssService.OPEN = New, Incomplete), so desktop never shows
-// Open ESS; it only matters on phones if mobile dynamic actions are ever turned on. Owner-only is enforced in the LWC
+// The ESS screen (c:demo_p_essHub) opens on phones from (a) the Open ESS quick action on the layout (phones read actions from the
+// layout's platformActionList since mobile dynamic actions are off; the mobile app runs LWCs OFFLINE only as quick actions, Mobile
+// Offline Developer Guide) and (b) online, the 'Open ESS' button at the top of the page (c:demo_p_openFormButton, which shows the hub
+// inline), with the rule below: phone-only + open status (demo_p_EssService.OPEN = New, Incomplete). Open ESS is not in the
+// highlights panel (its dynamic actions never show on phones). Owner-only is enforced in the LWCs (the button hides for others)
 // (a record-page rule can't compare {!Record.OwnerId} with {!$User.Id}: deploy rejects EQUAL on reference / id fields).
-// Desktop users work from the SAP / approval / co-owner panels; office users also get Back Office.
+// Desktop users work from the SAP / approval panels; office users also get Back Office. Co-owners panel: phones only.
 // The SAP panel is hidden from reps: it shows to users without demo_p_Field_Rep, or with Back Office / Approver
 // (the admin holds every demo_p permission).
 const ESS_HUB_VIS = ['1 AND (2 OR 3)', 'mobile', 'demo_p_ESS_Status__c=New', 'demo_p_ESS_Status__c=Incomplete'];
 recordPage('demo_p_Visit_ESS_Page', 'FIM ESS', 'Visit', {
-  main: ['c:demo_p_essApprovalDecision'],
+  main: [{ name: 'c:demo_p_openFormButton', id: 'demo_p_openEssButton', props: [['formType', 'ESS']], vis: ESS_HUB_VIS }, 'c:demo_p_essApprovalDecision'],
   sidebar: [{ name: 'c:demo_p_essSapPanel', vis: ['1 OR 2 OR 3', '!cperm:demo_p_Field_Rep', 'cperm:demo_p_Back_Office', 'cperm:demo_p_Approver'] },
-    'c:demo_p_essCoOwners', ...VISIT_DESKTOP_SIDEBAR],
+    { name: 'c:demo_p_essCoOwners', vis: 'mobile' }, ...VISIT_DESKTOP_SIDEBAR],
   base: VISIT_BASE,
   highlights: {
-    fields: ['AccountId', 'demo_p_Order__c', 'VisitTypeId', 'demo_p_ESS_Status__c'],
-    actions: [['Visit.demo_p_Back_Office_Action', 'cperm:demo_p_Back_Office'],
-      ['Visit.demo_p_Open_ESS', ESS_HUB_VIS]],
+    fields: ['AccountId', 'demo_p_Visit_Date__c', 'demo_p_Order__c', 'VisitTypeId', 'demo_p_ESS_Status__c'],
+    actions: [['Visit.demo_p_Back_Office_Action', 'cperm:demo_p_Back_Office']],
   },
 });
-// The audit screen (c:demo_p_auditHub) opens only from the Open Audit quick action, on phones only (online and offline), as
-// Open ESS above: the layout's action list on phones; the highlights rule is phone-only + open status (demo_p_AuditLock.OPEN =
-// New, In Progress), so desktop never shows it. Owner-only is enforced in the LWC. The tally card stays on the page.
+// The audit screen (c:demo_p_auditHub) opens on phones as Open ESS above: the layout's Open Audit quick action (online and offline)
+// and, online, the 'Open Audit' button at the top of the page; rule phone-only + open status (demo_p_AuditLock.OPEN = New,
+// In Progress). No actions in the highlights panel. Owner-only is enforced in the LWCs. The tally card stays on the page.
 const AUDIT_OPEN_VIS = ['1 AND (2 OR 3)', 'mobile', 'demo_p_Audit_Status__c=New', 'demo_p_Audit_Status__c=In Progress'];
 recordPage('demo_p_Visit_Audit_Page', 'FIM Audit', 'Visit', {
-  main: ['c:demo_p_auditTally'],
+  main: [{ name: 'c:demo_p_openFormButton', id: 'demo_p_openAuditButton', props: [['formType', 'Audit']], vis: AUDIT_OPEN_VIS }, 'c:demo_p_auditTally'],
   sidebar: VISIT_DESKTOP_SIDEBAR,
   base: VISIT_BASE,
   highlights: {
     fields: ['PlaceId', 'demo_p_Order__c', 'VisitTypeId', 'demo_p_Audit_Status__c'],
-    actions: [['Visit.demo_p_Open_Audit', AUDIT_OPEN_VIS]],
+    actions: [],
   },
 });
 // ESS Order: header (Order Number; Order.Name has no FLS here), the ESS lines as an enhanced list (columns = the layout's
@@ -496,7 +495,7 @@ function profile(name, office) {
     </applicationVisibilities>
     <custom>true</custom>
     <description>${DESC}${office ? ' (back office)' : ' (TM, ATM, CS, AD)'}</description>
-${la('Account-demo_p Hospital Layout', 'Account.demo_p_Hospital')}${la('Order-demo_p ESS Order Layout', 'Order.demo_p_ESS')}${la(office ? 'Location-demo_p Location Office Layout' : 'Location-demo_p Location Layout')}${la(office ? 'Visit-demo_p ESS Office Layout' : 'Visit-demo_p ESS Layout', 'Visit.demo_p_ESS')}${la(office ? 'ProductRequest-demo_p Replenishment Office Layout' : 'ProductRequest-demo_p Replenishment Layout', 'ProductRequest.demo_p_Replenishment')}${la('Visit-demo_p Audit Layout', 'Visit.demo_p_Audit')}${la('demo_p_Non_Serialized_Product__c-demo_p Stock Layout')}${la('demo_p_Scan_Line__c-demo_p Audit Line Layout')}${la('demo_p_ESS_Co_Owner__c-demo_p Co-Owner Layout')}${rtv('Account.demo_p_Hospital', true)}${rtv('Order.demo_p_ESS', true)}${rtv('Product2.demo_p_Device', true)}${rtv('ProductRequest.demo_p_Replenishment', true)}${rtv('ProductRequestLineItem.demo_p_Replenishment', true)}${rtv('Visit.demo_p_Audit', !!office)}${rtv('Visit.demo_p_ESS', !office)}${['standard-Contact', 'standard-Location', 'standard-Visit'].map(t => '    <tabVisibilities>\n        <tab>' + t + '</tab>\n        <visibility>DefaultOn</visibility>\n    </tabVisibilities>\n').join('')}    <userLicense>Salesforce</userLicense>
+${la('Account-demo_p Hospital Layout', 'Account.demo_p_Hospital')}${la('Account-Account Layout')}${la('Account-SDO - Account', 'Account.SDO_Account_Simple')}${la('Contact-SDO - Contact')}${la('Contact-SDO - Contact', 'Contact.SDO_Contact')}${la('Order-demo_p ESS Order Layout', 'Order.demo_p_ESS')}${la(office ? 'Location-demo_p Location Office Layout' : 'Location-demo_p Location Layout')}${la(office ? 'Visit-demo_p ESS Office Layout' : 'Visit-demo_p ESS Layout', 'Visit.demo_p_ESS')}${la(office ? 'ProductRequest-demo_p Replenishment Office Layout' : 'ProductRequest-demo_p Replenishment Layout', 'ProductRequest.demo_p_Replenishment')}${la('Visit-demo_p Audit Layout', 'Visit.demo_p_Audit')}${la('demo_p_Non_Serialized_Product__c-demo_p Stock Layout')}${la('demo_p_Scan_Line__c-demo_p Audit Line Layout')}${la('demo_p_ESS_Co_Owner__c-demo_p Co-Owner Layout')}${rtv('Account.demo_p_Hospital', true)}${rtv('Order.demo_p_ESS', true)}${rtv('Product2.demo_p_Device', true)}${rtv('ProductRequest.demo_p_Replenishment', true)}${rtv('ProductRequestLineItem.demo_p_Replenishment', true)}${rtv('Visit.demo_p_Audit', !!office)}${rtv('Visit.demo_p_ESS', !office)}${['standard-Contact', 'standard-Location', 'standard-Visit'].map(t => '    <tabVisibilities>\n        <tab>' + t + '</tab>\n        <visibility>DefaultOn</visibility>\n    </tabVisibilities>\n').join('')}    <userLicense>Salesforce</userLicense>
     <userPermissions>
         <enabled>true</enabled>
         <name>LightningExperienceUser</name>
