@@ -156,7 +156,9 @@ Checked in the browser as TM (2026-12-11): create ESS with CS as co-owner, GS1 s
   - Our `demo_p_OrderItemTrigger` is about 60 ms of that (53 ms before insert, 11 ms after insert).
   - The rest is the managed packages' OrderItem triggers (Billing consumption-schedule query and others), then the Order rollup update: managed Order triggers, an Order workflow (~125–175 ms) and Order flows.
   - A leaner trigger path on our side would save little, so **no Apex change**.
-  - The first insert after a metadata deploy took about 15 s (cold start, seen twice).
+  - The first insert after each metadata deploy took 12–16 s (3 of 3 cases).
+    - Traced once (12.2 s on the server): our trigger took 77 ms. Then came a 9.7 s gap with no log lines, after our after-insert trigger and before the Order flows. That is managed-package code, which the debug log hides.
+    - This fits the managed packages' code cache being reloaded after a deploy. Reps only see it right after deployments, and with the optimistic screen it shows only as a longer *Saving…*.
 - **Old client sequence after Enter**, measured headless:
   1. `createRecord` (1.7 s) behind the busy spinner;
   2. then `getLines` (0.35 s);
@@ -174,7 +176,11 @@ Checked in the browser as TM (2026-12-11): create ESS with CS as co-owner, GS1 s
     - online: `createRecord` / `updateRecord` / `deleteRecord`;
     - offline: the same calls create drafts.
   - One write at a time, because each OrderItem insert also updates the parent Order.
-  - Lines shown = `getLines` copy ∪ LDS wire records it doesn't have (drafts) ∪ overlay. No source hides another.
+  - Lines shown:
+    - Online: the `getLines` copy, plus wire records that carry LDS draft metadata (`drafts`: created offline, not yet uploaded), plus the overlay.
+    - A plain wire-only record is a stale cache entry, because the related list isn't refetched online. Example: a line deleted elsewhere. It is not shown.
+    - Offline: the wire (primed, with drafts) plus the overlay.
+    - After reconnecting, `getLines` runs again after 8 s, once the draft queue has uploaded.
   - One online `getLines` reconciles after the queue drains. `refreshApex(ctx)` is no longer run per add: the context has no line data.
   - Replenish and reason taps are coalesced per line (400 ms) and only changed values are written.
   - Failed add → the line shows *Not saved: …* with **Retry** / **Remove**. Retry first checks the server for the same client key, so a timed-out insert that did land is not inserted twice.
@@ -195,6 +201,9 @@ Checked in the browser as TM (2026-12-11): create ESS with CS as co-owner, GS1 s
 | Counter −, *Replenish none*, *Replenish all* | Instant. Taps that net to no change write nothing (the existing line's LastModifiedDate didn't move) |
 | First `createRecord` aborted (simulated network loss) | *Not saved* + Retry; Retry saved in 2.2 s with one line on the server |
 | Delete | Line hidden in 40–70 ms; deleted on the server |
+| Counter − on the added line | 1 → 0 at once; server `demo_p_Replenish__c` = false; still 0 after reopening |
+| Chained lines wire | `postRelatedListRecords` fires while the hub opens (with `getEssContext`, `getObjectInfo`, `getRecordWithFields`) |
+| Line deleted on the server while the hub had it cached | First version: still shown after the hub's refresh (stale wire record). Fixed by the draft-only rule above: gone after refresh |
 
 Analyzer (`@salesforce/eslint-plugin-lwc-graph-analyzer`): 0 wire-config / priming findings before and after. The remaining findings in the ESS components are getter / composition warnings for children without wires.
 

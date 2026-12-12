@@ -42,6 +42,7 @@ const stockKey = (owner, productId, lot, serial) => owner + '|' + productId + '|
 const isDeletedDraft = (r) => !!(r && r.drafts && r.drafts.deleted);
 const FLUSH_MS = 400;      // replenish / reason taps are coalesced per line, then written
 const RECONCILE_MS = 800;  // one getLines after the queue drains (online)
+const RECONNECT_RELOAD_MS = 8000; // second getLines after reconnecting, once the draft queue has uploaded
 
 export default class Demo_p_essHub extends LightningElement {
     @api recordId;
@@ -69,6 +70,7 @@ export default class Demo_p_essHub extends LightningElement {
     visitStartQueued = false;
     flushTimer;
     reconcileTimer;
+    reconnectTimer;
     alive = false;
 
     @wire(getEssContext, { visitId: '$recordId' })
@@ -105,7 +107,13 @@ export default class Demo_p_essHub extends LightningElement {
 
     connectedCallback() {
         this.alive = true;
-        this.unsubscribe = onReconnect(() => this.refresh());
+        this.unsubscribe = onReconnect(() => {
+            this.refresh();
+            // offline drafts upload right after reconnecting; read the server copy again once they are in
+            clearTimeout(this.reconnectTimer);
+            // eslint-disable-next-line @lwc/lwc/no-async-operation
+            this.reconnectTimer = setTimeout(() => { if (this.alive) this.reloadLines(); }, RECONNECT_RELOAD_MS);
+        });
         // page refresh (AD decision card, back-office action) also reloads the hub
         this.refreshHandlerId = registerRefreshHandler(this.template.host, this.handlePageRefresh.bind(this));
     }
@@ -116,6 +124,7 @@ export default class Demo_p_essHub extends LightningElement {
         // closing the screen must not lose taps still waiting for the debounce; the queue finishes on its own
         clearTimeout(this.flushTimer);
         clearTimeout(this.reconcileTimer);
+        clearTimeout(this.reconnectTimer);
         this.flushEdits();
     }
     handlePageRefresh() { return this.refresh().then(() => true); }
@@ -166,7 +175,12 @@ export default class Demo_p_essHub extends LightningElement {
         return 'Saving ' + n + (n === 1 ? ' change' : ' changes') + (isOnline() ? '…' : ' on this device…');
     }
 
-    /** Server / LDS records merged: online copy for what it knows, plus wire records it doesn't (drafts not yet uploaded). */
+    /**
+     * Server / LDS records merged. Online the getLines copy is the truth for saved lines; from the wire it adds only
+     * records that carry LDS draft metadata (created offline, not uploaded yet). A plain wire-only record is a stale
+     * cache entry (the related list isn't refetched online), e.g. a line deleted elsewhere, so it is not shown.
+     * This session's own adds are covered by the overlay until getLines returns them.
+     */
     baseRecords() {
         const raw = (this.rawLines || []).filter((r) => !isDeletedDraft(r));
         if (!(this.freshLines && isOnline())) return raw;
@@ -174,7 +188,7 @@ export default class Demo_p_essHub extends LightningElement {
         const freshKeys = new Set(this.freshLines.map(keyOf));
         // a wire record with a pending draft (edited offline, not yet synced) is newer than the server copy
         const out = this.freshLines.map((r) => { const w = rawByKey.get(keyOf(r)); return w && w.drafts ? w : r; });
-        for (const r of raw) if (!freshKeys.has(keyOf(r))) out.push(r);
+        for (const r of raw) if (r.drafts && !freshKeys.has(keyOf(r))) out.push(r);
         return out;
     }
 
