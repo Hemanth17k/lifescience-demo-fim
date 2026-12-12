@@ -1,3 +1,11 @@
+/**
+ * demo_p ESS "Replenishment" tab: one counter per product = how many of its units to replenish.
+ * Data model unchanged: the counter sets demo_p_Replenish__c on N of that product's lines (one unit per line).
+ * - Only lines in TS Inventory count: at submit the server switches replenish off for a line its stock recheck
+ *   doesn't find in the stock owner's trunk (demo_p_EssSubmitService), so the range is 0..(lines in TS Inventory).
+ * - + switches on the rep's own-trunk lines first, then co-owners'; - switches off in the reverse order.
+ * The hub applies the change on screen at once and writes it in the background (coalesced per line).
+ */
 import { LightningElement, api } from 'lwc';
 
 export default class Demo_p_essLines extends LightningElement {
@@ -5,16 +13,70 @@ export default class Demo_p_essLines extends LightningElement {
     @api lines = [];
     @api editable = false;
 
-    get reasonOptions() { return (this.ctx ? this.ctx.reasons : []).map((r) => ({ label: r, value: r })); }
-    get rows() {
-        return (this.lines || []).map((l) => ({ ...l, replenishDisabled: !this.editable || !l.inTrunk, notInTrunk: !l.inTrunk,
-            priceLabel: l.noCharge ? 'No charge' : (l.unitPrice != null ? '$' + Number(l.unitPrice).toFixed(2) : '') }));
-    }
-    get isEmpty() { return !this.lines || this.lines.length === 0; }
     get disabled() { return !this.editable; }
+    get isEmpty() { return !this.lines || this.lines.length === 0; }
 
-    handleReason(e) { this.fire('updateline', { id: e.target.dataset.id, fields: { demo_p_Reason__c: e.detail.value } }); }
-    handleReplenish(e) { this.fire('updateline', { id: e.target.dataset.id, fields: { demo_p_Replenish__c: e.target.checked } }); }
-    handleDelete(e) { this.fire('deleteline', { id: e.target.dataset.id }); }
-    fire(name, detail) { this.dispatchEvent(new CustomEvent(name, { detail })); }
+    /** Lines of one product that can be replenished, in the order + uses (own trunk first, then line order). */
+    eligible(productId) {
+        const own = [], other = [];
+        for (const l of this.lines || []) {
+            if (l.productId !== productId || !l.inTrunk) continue;
+            (l.ownTrunk ? own : other).push(l);
+        }
+        return [...own, ...other];
+    }
+
+    get groups() {
+        const order = [];
+        const byProduct = new Map();
+        for (const l of this.lines || []) {
+            if (!byProduct.has(l.productId)) { byProduct.set(l.productId, []); order.push(l.productId); }
+            byProduct.get(l.productId).push(l);
+        }
+        return order.map((pid) => {
+            const all = byProduct.get(pid);
+            const elig = this.eligible(pid);
+            const on = elig.filter((l) => l.replenish).length;
+            const notInTs = all.length - elig.length;
+            const approval = elig.filter((l) => l.replenish && l.needsApproval).length;
+            const parts = [all.length + (all.length === 1 ? ' unit' : ' units') + ' used', 'replenish ' + on + ' of ' + elig.length];
+            return {
+                productId: pid,
+                name: all[0].name,
+                on,
+                max: elig.length,
+                summary: parts.join(' · '),
+                notInTsLabel: notInTs ? notInTs + (notInTs === 1 ? ' unit is' : ' units are') + ' not in TS Inventory and won\'t be replenished' : '',
+                approvalLabel: approval ? approval + ' need' + (approval === 1 ? 's' : '') + ' AD approval' : '',
+                minusDisabled: !this.editable || on === 0,
+                plusDisabled: !this.editable || on >= elig.length
+            };
+        });
+    }
+
+    handleMinus(e) {
+        const pid = e.currentTarget.dataset.id;
+        const elig = this.eligible(pid);
+        for (let i = elig.length - 1; i >= 0; i--) {
+            if (elig[i].replenish) { this.fire([{ key: elig[i].key, replenish: false }]); return; }
+        }
+    }
+    handlePlus(e) {
+        const pid = e.currentTarget.dataset.id;
+        const next = this.eligible(pid).find((l) => !l.replenish);
+        if (next) this.fire([{ key: next.key, replenish: true }]);
+    }
+    handleAll() {
+        const changes = [];
+        for (const l of this.lines || []) {
+            if (l.inTrunk && !l.replenish) changes.push({ key: l.key, replenish: true });
+            else if (!l.inTrunk && l.replenish) changes.push({ key: l.key, replenish: false });
+        }
+        if (changes.length) this.fire(changes);
+    }
+    handleNone() {
+        const changes = (this.lines || []).filter((l) => l.replenish).map((l) => ({ key: l.key, replenish: false }));
+        if (changes.length) this.fire(changes);
+    }
+    fire(changes) { this.dispatchEvent(new CustomEvent('replenishset', { detail: { changes } })); }
 }

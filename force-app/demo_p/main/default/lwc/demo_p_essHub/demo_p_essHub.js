@@ -5,6 +5,12 @@
  * Opened only from the Open ESS quick action (layout action list on phones; record-page LWCs don't run offline).
  * Owner-only: OwnerId and status come from LDS getRecord (primed with the briefcase, so it also works offline) and
  * are compared with @salesforce/user/Id. Anyone else (co-owners, back office, approvers) gets a message and Close.
+ *
+ * Writes are optimistic (2026-12-12): an add / reason / replenish / delete changes the screen at once through a session
+ * overlay keyed by demo_p_Client_Key__c, and a serial background queue does the LDS write (one OrderItem write at a
+ * time: each insert also updates the parent Order, so parallel writes would only wait on its row lock).
+ * The lines shown are the union of the LDS wire (primed, offline drafts), the online getLines copy and the overlay;
+ * no source hides another. One online getLines reconciles after the queue drains.
  */
 import { LightningElement, api, wire } from 'lwc';
 import { ShowToastEvent } from 'lightning/platformShowToastEvent';
@@ -18,7 +24,6 @@ import { getRelatedListRecords } from 'lightning/uiRelatedListApi';
 import { getObjectInfo } from 'lightning/uiObjectInfoApi';
 import getEssContext from '@salesforce/apex/demo_p_EssController.getEssContext';
 import getLines from '@salesforce/apex/demo_p_EssController.getLines';
-import { refreshApex } from '@salesforce/apex';
 import { registerRefreshHandler, unregisterRefreshHandler } from 'lightning/refresh';
 import { refreshSilently, onReconnect, isOnline } from 'c/demo_p_refreshLib';
 
@@ -29,19 +34,42 @@ const LINE_FIELDS = ['OrderItem.Id', 'OrderItem.Product2Id', 'OrderItem.Priceboo
     'OrderItem.demo_p_Approval_Status__c', 'OrderItem.demo_p_Client_Key__c'];
 const OPEN = ['New', 'Incomplete']; // demo_p_EssService.OPEN
 const sameId = (a, b) => !!a && !!b && String(a).slice(0, 15) === String(b).slice(0, 15);
+const up = (x) => (x || '').toUpperCase();
+/** Row key: the client key every line we create carries; the record id for anything else. */
+const keyOf = (r) => { const f = (r && r.fields) || {}; return (f.demo_p_Client_Key__c && f.demo_p_Client_Key__c.value) || r.id; };
+/** Same key as demo_p_EssSubmitService.key (serial wins over lot), per stock owner. */
+const stockKey = (owner, productId, lot, serial) => owner + '|' + productId + '|' + (serial ? 'S|' + up(serial) : 'L|' + up(lot));
+const isDeletedDraft = (r) => !!(r && r.drafts && r.drafts.deleted);
+const FLUSH_MS = 400;      // replenish / reason taps are coalesced per line, then written
+const RECONCILE_MS = 800;  // one getLines after the queue drains (online)
 
 export default class Demo_p_essHub extends LightningElement {
     @api recordId;
     ctxWire;
     linesWire;
     ctx;
-    rawLines = [];      // from the LDS related-list wire (first load, offline drafts)
-    freshLines = null;  // from getLines after a change while online; wins over the wire until we go offline
+    rawLines = [];      // LDS related-list wire (primed; offline drafts)
+    freshLines = null;  // getLines while online (server copy); merged with the wire, never replacing it
     refreshing = false;
     offline = !isOnline();
     busy = false;
     didInitialRefresh = false;
     unsubscribe;
+    notice = null;      // { text, cls } last add warning / block, shown on Add Products
+    rev = 0;            // bumped whenever the overlay below changes (Maps aren't reactive)
+
+    // Session overlay + write queue (not reactive; read through rev)
+    pendingAdds = new Map(); // clientKey -> { key, productId, fields, state: queued|saving|saved|error, id, error, note }
+    edits = new Map();       // key -> { want, orig, lastSent, changed: Set, inflight, doneSeq }
+    removed = new Set();     // keys deleted in this session (hidden at once; kept hidden for the session)
+    tasks = [];
+    running = false;
+    seq = 0;
+    idleWaiters = [];
+    visitStartQueued = false;
+    flushTimer;
+    reconcileTimer;
+    alive = false;
 
     @wire(getEssContext, { visitId: '$recordId' })
     handleCtx(result) {
@@ -76,13 +104,19 @@ export default class Demo_p_essHub extends LightningElement {
     }
 
     connectedCallback() {
+        this.alive = true;
         this.unsubscribe = onReconnect(() => this.refresh());
         // page refresh (AD decision card, back-office action) also reloads the hub
         this.refreshHandlerId = registerRefreshHandler(this.template.host, this.handlePageRefresh.bind(this));
     }
     disconnectedCallback() {
+        this.alive = false;
         if (this.unsubscribe) this.unsubscribe();
         if (this.refreshHandlerId) unregisterRefreshHandler(this.refreshHandlerId);
+        // closing the screen must not lose taps still waiting for the debounce; the queue finishes on its own
+        clearTimeout(this.flushTimer);
+        clearTimeout(this.reconcileTimer);
+        this.flushEdits();
     }
     handlePageRefresh() { return this.refresh().then(() => true); }
 
@@ -112,33 +146,95 @@ export default class Demo_p_essHub extends LightningElement {
         else this.dispatchEvent(new CloseActionScreenEvent());
     }
 
-    /** Lines flattened for the children, with names and badges worked out from primed data. */
-    get lines() {
+    /** Lines for the children (creation order). rev makes the template re-read after overlay changes. */
+    get lines() { return this.rev >= 0 ? this.buildLines(false) : []; }
+    get savingCount() {
+        if (this.rev < 0) return 0;
+        let n = this.tasks.length + (this.running ? 1 : 0);
+        for (const e of this.edits.values()) if (e.changed.size) n++;
+        return n;
+    }
+    get failedCount() {
+        if (this.rev < 0) return 0;
+        let n = 0;
+        for (const p of this.pendingAdds.values()) if (p.state === 'error') n++;
+        return n;
+    }
+    get savingLabel() {
+        const n = this.savingCount;
+        if (!n) return '';
+        return 'Saving ' + n + (n === 1 ? ' change' : ' changes') + (isOnline() ? '…' : ' on this device…');
+    }
+
+    /** Server / LDS records merged: online copy for what it knows, plus wire records it doesn't (drafts not yet uploaded). */
+    baseRecords() {
+        const raw = (this.rawLines || []).filter((r) => !isDeletedDraft(r));
+        if (!(this.freshLines && isOnline())) return raw;
+        const rawByKey = new Map(raw.map((r) => [keyOf(r), r]));
+        const freshKeys = new Set(this.freshLines.map(keyOf));
+        // a wire record with a pending draft (edited offline, not yet synced) is newer than the server copy
+        const out = this.freshLines.map((r) => { const w = rawByKey.get(keyOf(r)); return w && w.drafts ? w : r; });
+        for (const r of raw) if (!freshKeys.has(keyOf(r))) out.push(r);
+        return out;
+    }
+
+    /** Flattened lines with names, trunk and badges worked out from primed data, and the overlay applied. */
+    buildLines(includeRemoved) {
         if (!this.ctx) return [];
-        const catalog = new Map(this.ctx.catalog.map((c) => [c.productId, c]));
-        const trunkByOwner = new Map(this.ctx.trunks.map((t) => [t.ownerId, t]));
-        const src = this.freshLines && isOnline() ? this.freshLines : this.rawLines;
-        return src.map((r) => {
-            const f = r.fields;
-            const v = (k) => (f[k] ? f[k].value : null);
-            const product = catalog.get(v('Product2Id')) || {};
-            const owner = v('demo_p_Stock_Owner__c') || this.ctx.ownerId;
+        const ctx = this.ctx;
+        const catalog = new Map(ctx.catalog.map((c) => [c.productId, c]));
+        // an offline createRecord draft has PricebookEntryId but no Product2Id (the server fills it in)
+        const productByPbe = new Map(ctx.catalog.map((c) => [c.pricebookEntryId, c.productId]));
+        const trunkByOwner = new Map(ctx.trunks.map((t) => [t.ownerId, t]));
+        const src = this.baseRecords().map((r) => ({ key: keyOf(r), id: r.id, value: (k) => (r.fields[k] ? r.fields[k].value : null), state: 'saved' }));
+        const seen = new Set(src.map((s) => s.key));
+        for (const p of this.pendingAdds.values()) {
+            if (seen.has(p.key)) continue;
+            src.push({ key: p.key, id: p.id, state: p.state, error: p.error, note: p.note,
+                value: (k) => (k === 'Product2Id' ? p.productId : (p.fields[k] === undefined ? null : p.fields[k])) });
+        }
+        // what the submit's stock recheck will find: rows of the stock owner's trunk, one unit per line, in line order
+        const capacity = new Map();
+        for (const t of ctx.trunks) for (const s of t.rows) {
+            const k = stockKey(t.ownerId, s.productId, s.lotNumber, s.serialNumber);
+            capacity.set(k, (capacity.get(k) || 0) + (Number(s.quantity) || 0));
+        }
+        const used = new Map();
+        const open = this.isOpen;
+        const out = [];
+        for (const s of src) {
+            if (!includeRemoved && this.removed.has(s.key)) continue;
+            const e = this.edits.get(s.key);
+            const v = (k) => (e && e.want[k] !== undefined ? e.want[k] : s.value(k));
+            const productId = v('Product2Id') || productByPbe.get(v('PricebookEntryId')) || null;
+            const product = catalog.get(productId) || {};
+            const owner = v('demo_p_Stock_Owner__c') || ctx.ownerId;
             const trunk = trunkByOwner.get(owner);
             const lot = v('demo_p_Lot_Number__c'), serial = v('demo_p_Serial_Number__c');
-            const up = (x) => (x || '').toUpperCase();
-            const inTrunk = v('demo_p_Not_In_Stock__c') ? false : !!(trunk && trunk.rows.some((s) => s.productId === v('Product2Id') &&
-                (serial ? up(s.serialNumber) === up(serial) : up(s.lotNumber) === up(lot))));
+            let inTrunk;
+            if (!open) inTrunk = !v('demo_p_Not_In_Stock__c'); // submitted: the server's answer
+            else {
+                const k = stockKey(owner, productId, lot, serial);
+                inTrunk = !v('demo_p_Not_In_Stock__c') && (used.get(k) || 0) < (capacity.get(k) || 0);
+                if (inTrunk) used.set(k, (used.get(k) || 0) + 1);
+            }
             const reason = v('demo_p_Reason__c');
             const replenish = !!v('demo_p_Replenish__c');
-            return {
-                id: r.id, productId: v('Product2Id'), name: product.name || 'Product', catalogNumber: product.catalogNumber,
+            const noCharge = ctx.noChargeReasons.includes(reason);
+            const price = noCharge ? 0 : (Number(v('UnitPrice')) || Number(product.price) || 0);
+            const approvalStatus = v('demo_p_Approval_Status__c');
+            out.push({
+                key: s.key, id: s.id, productId, name: product.name || 'Product', catalogNumber: product.catalogNumber,
                 lot, serial, ident: serial ? 'SN ' + serial : 'Lot ' + (lot || '-'), expiry: v('demo_p_Expiration_Date__c'),
-                reason, replenish, unitPrice: v('UnitPrice'), stockOwner: owner, stockLabel: trunk ? trunk.label : 'Trunk',
-                inTrunk, approvalStatus: v('demo_p_Approval_Status__c'),
-                needsApproval: replenish && inTrunk && this.ctx.approvalReasons.includes(reason),
-                noCharge: this.ctx.noChargeReasons.includes(reason)
-            };
-        });
+                reason, replenish, unitPrice: price, stockOwner: owner, stockLabel: trunk ? trunk.label : 'Trunk',
+                ownTrunk: owner === ctx.ownerId, inTrunk,
+                approvalStatus: approvalStatus && approvalStatus !== 'Not Required' ? approvalStatus : null,
+                needsApproval: replenish && inTrunk && ctx.approvalReasons.includes(reason), noCharge,
+                state: s.state, saving: s.state === 'queued' || s.state === 'saving', failed: s.state === 'error',
+                error: s.error, note: s.note
+            });
+        }
+        return out;
     }
 
     async refresh() {
@@ -146,55 +242,295 @@ export default class Demo_p_essHub extends LightningElement {
         if (this.offline) return;
         this.refreshing = true;
         await refreshSilently({ key: 'essHub-' + this.recordId, wiredResults: [this.ctxWire, this.linesWire], recordIds: [this.recordId] });
-        await this.refreshLinesQuietly();
+        await this.reloadLines();
         this.refreshing = false;
         this.offline = !isOnline();
     }
 
-    async handleAddLine(e) {
-        if (!this.editable) return;
-        const fields = { ...e.detail, OrderId: this.ctx.orderId, Quantity: 1 };
-        this.busy = true;
+    /** Online-only server copy of the lines (getLines is not cacheable). On failure the previous copy + the wire stay. */
+    async reloadLines() {
+        if (!isOnline() || !this.orderId) return false;
         try {
-            await createRecord({ apiName: 'OrderItem', fields });
-            if (this.status === 'New' && (this.freshLines || this.rawLines).length === 0) {
-                await updateRecord({ fields: { Id: this.recordId, demo_p_ESS_Status__c: 'Incomplete', demo_p_Started_Offline__c: !isOnline() } });
-            }
-            this.toast('Added', '', 'success');
-        } catch (err) {
-            this.toast('Could not add the line', this.message(err), 'error');
-        } finally {
-            this.busy = false;
-            this.refreshLinesQuietly();
+            const recs = await getLines({ orderId: this.orderId });
+            const names = LINE_FIELDS.map((f) => f.split('.')[1]);
+            this.freshLines = recs.map((r) => ({ id: r.Id, fields: Object.fromEntries(names.map((k) => [k, { value: r[k] === undefined ? null : r[k] }])) }));
+            return true;
+        } catch (e) {
+            // eslint-disable-next-line no-console
+            console.debug('demo_p lines refresh skipped', e);
+            return false;
         }
     }
 
-    async handleUpdateLine(e) {
+    // ---------- child events (all return at once; the queue writes in the background) ----------
+
+    handleAddLine(e) {
         if (!this.editable) return;
+        const { fields, productId, unknown } = e.detail;
+        const serial = fields.demo_p_Serial_Number__c, lot = fields.demo_p_Lot_Number__c;
+        const current = this.buildLines(false); // includes adds from the same multi-scan batch (synchronous state)
+        const product = this.ctx.catalog.find((c) => c.productId === productId);
+        const label = (product ? product.name : 'Product') + ' · ' + (serial ? 'SN ' + serial : 'Lot ' + lot);
+        if (serial && current.some((l) => up(l.serial) === up(serial))) {
+            this.notice = { text: 'Already on this ESS: ' + label + '. Not added.', cls: 'slds-text-color_error' };
+            this.toast('Already on this ESS', 'Serial ' + serial + ' is already a line.', 'error');
+            return;
+        }
+        let note = null;
+        if (!serial && lot && !unknown && current.some((l) => l.productId === productId && up(l.lot) === up(lot))) {
+            note = 'Same lot again';
+            this.notice = { text: 'Same lot again: ' + label + ' is already on this ESS. Added another unit.', cls: 'slds-text-color_warning' };
+        } else {
+            this.notice = { text: 'Added ' + label + '.', cls: 'slds-text-color_success' };
+        }
+        const key = fields.demo_p_Client_Key__c;
+        this.pendingAdds.set(key, { key, productId, fields: { ...fields, OrderId: this.orderId, Quantity: 1 }, state: 'queued', note });
+        this.enqueue({ type: 'create', key });
+    }
+
+    handleUpdateLine(e) {
+        if (!this.editable) return;
+        this.setEdits([{ key: e.detail.key, fields: e.detail.fields }]);
+    }
+
+    handleReplenishSet(e) {
+        if (!this.editable) return;
+        this.setEdits((e.detail.changes || []).map((c) => ({ key: c.key, fields: { demo_p_Replenish__c: !!c.replenish } })));
+    }
+
+    handleDeleteLine(e) {
+        if (!this.editable) return;
+        const key = e.detail.key;
+        const p = this.pendingAdds.get(key);
+        if (p && (p.state === 'queued' || p.state === 'error')) {
+            // never reached the server: drop it (a queued create skips a missing entry)
+            this.pendingAdds.delete(key);
+            this.edits.delete(key);
+            this.touch();
+            return;
+        }
+        this.removed.add(key);
+        this.touch();
+        this.enqueue({ type: 'delete', key });
+    }
+
+    handleRetryLine(e) {
+        if (!this.editable) return;
+        const p = this.pendingAdds.get(e.detail.key);
+        if (!p || p.state !== 'error') return;
+        p.state = 'queued';
+        p.error = null;
+        p.retry = true;
+        this.enqueue({ type: 'create', key: p.key });
+    }
+
+    // ---------- edits: coalesced per line, written after a short pause ----------
+
+    setEdits(changes) {
+        const byKey = new Map(this.buildLines(true).map((l) => [l.key, l]));
+        const current = { demo_p_Reason__c: 'reason', demo_p_Replenish__c: 'replenish' };
+        for (const c of changes) {
+            const line = byKey.get(c.key);
+            if (!line) continue;
+            let e = this.edits.get(c.key);
+            if (!e) { e = { want: {}, orig: {}, lastSent: {}, changed: new Set(), inflight: 0, doneSeq: 0 }; this.edits.set(c.key, e); }
+            for (const [f, val] of Object.entries(c.fields)) {
+                if (!(f in e.orig)) e.orig[f] = current[f] ? line[current[f]] : null;
+                e.want[f] = val;
+                e.changed.add(f);
+            }
+        }
+        this.touch();
+        clearTimeout(this.flushTimer);
+        // eslint-disable-next-line @lwc/lwc/no-async-operation
+        this.flushTimer = setTimeout(() => this.flushEdits(), FLUSH_MS);
+    }
+
+    /** Turns changed fields into update tasks; values equal to what the server already has are not written. */
+    flushEdits() {
+        for (const [key, e] of this.edits) {
+            if (!e.changed.size) continue;
+            const p = this.pendingAdds.get(key);
+            if (p && (p.state === 'queued' || p.state === 'error')) { e.changed.clear(); continue; } // the create carries them
+            const diff = {};
+            for (const f of e.changed) {
+                const prev = f in e.lastSent ? e.lastSent[f] : e.orig[f];
+                if (e.want[f] !== prev) diff[f] = e.want[f];
+            }
+            e.changed.clear();
+            if (!Object.keys(diff).length) continue;
+            Object.assign(e.lastSent, diff);
+            e.inflight++;
+            this.enqueue({ type: 'update', key, fields: diff });
+        }
+        this.touch();
+    }
+
+    // ---------- the queue ----------
+
+    touch() { this.rev++; }
+
+    enqueue(task) {
+        this.tasks.push(task);
+        this.touch();
+        this.pump();
+    }
+
+    async pump() {
+        if (this.running) return;
+        this.running = true;
+        clearTimeout(this.reconcileTimer);
         try {
-            await updateRecord({ fields: { Id: e.detail.id, ...e.detail.fields } });
+            while (this.tasks.length) {
+                const t = this.tasks.shift();
+                this.touch();
+                try {
+                    // eslint-disable-next-line no-await-in-loop
+                    await this.runTask(t);
+                } catch (err) {
+                    // eslint-disable-next-line no-console
+                    console.debug('demo_p ESS write failed', err);
+                }
+                this.touch();
+            }
+        } finally {
+            this.running = false;
+            this.touch();
+            const waiters = this.idleWaiters;
+            this.idleWaiters = [];
+            waiters.forEach((w) => w());
+            if (isOnline() && this.alive) {
+                // eslint-disable-next-line @lwc/lwc/no-async-operation
+                this.reconcileTimer = setTimeout(() => this.reconcile(), RECONCILE_MS);
+            }
+        }
+    }
+
+    idle() {
+        if (!this.running && !this.tasks.length) return Promise.resolve();
+        return new Promise((resolve) => this.idleWaiters.push(resolve));
+    }
+
+    runTask(t) {
+        if (t.type === 'create') return this.runCreate(t.key);
+        if (t.type === 'update') return this.runUpdate(t.key, t.fields);
+        if (t.type === 'delete') return this.runDelete(t.key);
+        if (t.type === 'visit') return this.runVisitStart();
+        return Promise.resolve();
+    }
+
+    async runCreate(key) {
+        const p = this.pendingAdds.get(key);
+        if (!p || p.state === 'saved' || p.state === 'saving') return;
+        if (p.retry && isOnline()) {
+            // the failed call may have reached the server (timeout): look before inserting the same client key twice
+            p.retry = false;
+            if ((await this.reloadLines()) && this.freshLines.some((r) => keyOf(r) === key)) {
+                p.state = 'saved';
+                p.id = (this.freshLines.find((r) => keyOf(r) === key) || {}).id;
+                return;
+            }
+        }
+        const e = this.edits.get(key);
+        const fields = { ...p.fields, ...(e ? e.want : {}) };
+        // taps made while this create is in flight are diffed against what it sends (they queue an update behind it)
+        if (e) Object.assign(e.lastSent, e.want);
+        p.state = 'saving';
+        this.touch();
+        try {
+            const rec = await createRecord({ apiName: 'OrderItem', fields });
+            p.id = rec.id;
+            p.fields = fields;
+            p.state = 'saved';
+            this.seq++;
+            if (e) e.doneSeq = this.seq;
+            this.queueVisitStart();
         } catch (err) {
+            p.state = 'error';
+            p.error = this.message(err);
+            if (e) e.lastSent = {}; // nothing was written; a retry sends the wanted values again
+        }
+    }
+
+    async runUpdate(key, fields) {
+        const e = this.edits.get(key);
+        const id = this.idFor(key);
+        try {
+            if (!id) return; // line gone (deleted, or its create failed: a retry carries the edit)
+            await updateRecord({ fields: { Id: id, ...fields } });
+            this.seq++;
+            if (e) e.doneSeq = this.seq;
+        } catch (err) {
+            this.edits.delete(key); // back to the stored value; the reconcile shows what the server has
             this.toast('Could not change the line', this.message(err), 'error');
         } finally {
-            this.refreshLinesQuietly();
+            if (e) e.inflight--;
         }
     }
 
-    async handleDeleteLine(e) {
-        if (!this.editable) return;
+    async runDelete(key) {
+        const id = this.idFor(key);
+        if (!id) { this.pendingAdds.delete(key); return; }
         try {
-            await deleteRecord(e.detail.id);
+            await deleteRecord(id);
+            this.seq++;
+            this.pendingAdds.delete(key);
+            this.edits.delete(key);
         } catch (err) {
+            this.removed.delete(key);
             this.toast('Could not delete the line', this.message(err), 'error');
-        } finally {
-            this.refreshLinesQuietly();
         }
+    }
+
+    idFor(key) {
+        const p = this.pendingAdds.get(key);
+        if (p && p.id) return p.id;
+        const l = this.buildLines(true).find((x) => x.key === key);
+        return l && l.state === 'saved' ? l.id : null;
+    }
+
+    /** First line moves the ESS to Incomplete (the server trigger does it too); offline it also records Started Offline. */
+    queueVisitStart() {
+        if (this.visitStartQueued || this.status !== 'New') return;
+        this.visitStartQueued = true;
+        this.tasks.push({ type: 'visit' }); // runs after the creates already queued; pump is running
+    }
+
+    async runVisitStart() {
+        try {
+            await updateRecord({ fields: { Id: this.recordId, demo_p_ESS_Status__c: 'Incomplete', demo_p_Started_Offline__c: !isOnline() } });
+        } catch (err) {
+            // eslint-disable-next-line no-console
+            console.debug('demo_p ESS start flag skipped', err);
+        }
+    }
+
+    /** After the queue drains (online): one server read; drop overlay entries the server copy now shows. */
+    async reconcile() {
+        if (this.running || this.tasks.length) return;
+        if (!(await this.reloadLines())) return;
+        const fresh = new Map(this.freshLines.map((r) => [keyOf(r), r]));
+        for (const [key, p] of this.pendingAdds) if (p.state === 'saved' && fresh.has(key)) this.pendingAdds.delete(key);
+        for (const [key, e] of this.edits) {
+            const r = fresh.get(key);
+            if (!r || e.inflight || e.changed.size || this.running) continue;
+            const settled = Object.keys(e.want).every((f) => (r.fields[f] ? r.fields[f].value : null) === e.want[f]);
+            if (settled) this.edits.delete(key);
+        }
+        this.touch();
     }
 
     async handleSubmit() {
         if (!this.editable) return;
         this.busy = true;
         try {
+            clearTimeout(this.flushTimer);
+            this.flushEdits();
+            await this.idle();
+            if (this.failedCount) {
+                this.toast('Some lines did not save', 'Retry or remove them on Add Products, then submit.', 'error');
+                return;
+            }
             await updateRecord({ fields: { Id: this.recordId, demo_p_ESS_Status__c: 'Submitted', demo_p_Submitted_Offline__c: !isOnline() } });
             this.toast(isOnline() ? 'ESS submitted' : 'ESS saved; it will submit when you are back online', '', 'success');
         } catch (err) {
@@ -205,33 +541,17 @@ export default class Demo_p_essHub extends LightningElement {
         }
     }
 
-    /**
-     * After an add / change / delete: reload lines with a non-cached Apex read (refreshApex on the LDS related-list wire
-     * did not refetch in testing) and refresh the context so the status line updates. Offline: the LDS draft shows instead.
-     */
-    async refreshLinesQuietly() {
-        if (!isOnline()) { this.freshLines = null; return; }
-        if (!this.orderId) return;
-        try {
-            const recs = await getLines({ orderId: this.orderId });
-            this.freshLines = recs.map((r) => ({
-                id: r.Id,
-                fields: Object.fromEntries(LINE_FIELDS.map((f) => f.split('.')[1]).map((k) => [k, { value: r[k] === undefined ? null : r[k] }]))
-            }));
-            if (this.ctxWire) await refreshApex(this.ctxWire);
-        } catch (e) {
-            // signal dropped without navigator.onLine flipping: fall back to the LDS copy (shows offline drafts)
-            this.freshLines = null;
-            // eslint-disable-next-line no-console
-            console.debug('demo_p lines refresh skipped', e);
-        }
-    }
-
     message(err) {
         const b = err && err.body;
         if (b && b.output && b.output.errors && b.output.errors.length) return b.output.errors[0].message;
+        if (b && b.output && b.output.fieldErrors) {
+            const fe = Object.values(b.output.fieldErrors)[0];
+            if (fe && fe.length) return fe[0].message;
+        }
+        if (Array.isArray(b) && b.length && b[0].message) return b[0].message;
         if (b && b.message) return b.message;
-        return (err && err.message) || 'Unknown error';
+        if (err && err.message) return err.message;
+        return isOnline() ? 'Could not reach Salesforce. Check the connection, then Retry.' : 'No connection. Retry when you are back online.';
     }
     toast(title, message, variant) { this.dispatchEvent(new ShowToastEvent({ title, message, variant })); }
 }

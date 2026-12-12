@@ -1,22 +1,32 @@
 <template>
     <template lwc:if={isEmpty}><p class="slds-p-around_small slds-text-color_weak">No lines yet. Add products first.</p></template>
-    <template for:each={rows} for:item="l">
-        <div key={l.id} class="slds-box slds-box_x-small slds-m-bottom_x-small">
-            <div class="slds-grid slds-grid_align-spread">
-                <div>
-                    <p class="slds-text-title_bold">{l.name}</p>
-                    <p class="slds-text-body_small">{l.ident} · from {l.stockLabel} · {l.priceLabel}</p>
-                </div>
-                <lightning-button-icon icon-name="utility:delete" alternative-text="Delete line" data-id={l.id} onclick={handleDelete} disabled={disabled}></lightning-button-icon>
+    <template lwc:else>
+        <div class="slds-grid slds-gutters_xx-small slds-m-vertical_x-small">
+            <div class="slds-col">
+                <lightning-button class="replenish-all" label="Replenish all" stretch onclick={handleAll} disabled={disabled}></lightning-button>
             </div>
-            <div class="slds-m-top_xx-small">
-                <template lwc:if={l.needsApproval}><span class="slds-badge slds-theme_warning">Needs AD approval</span></template>
-                <template lwc:if={l.notInTrunk}><span class="slds-badge slds-theme_error">Not in trunk</span></template>
-                <template lwc:if={l.approvalStatus}><span class="slds-badge">{l.approvalStatus}</span></template>
+            <div class="slds-col">
+                <lightning-button class="replenish-none" label="Replenish none" stretch onclick={handleNone} disabled={disabled}></lightning-button>
             </div>
-            <lightning-combobox label="Reason for charge" value={l.reason} options={reasonOptions} data-id={l.id} onchange={handleReason} disabled={disabled}></lightning-combobox>
-            <lightning-input type="toggle" label="Replenish" checked={l.replenish} data-id={l.id} onchange={handleReplenish}
-                disabled={l.replenishDisabled} message-toggle-active="Yes" message-toggle-inactive="No"></lightning-input>
         </div>
+        <template for:each={groups} for:item="g">
+            <div key={g.productId} class="group-row slds-box slds-box_x-small slds-m-bottom_x-small">
+                <div class="slds-grid slds-grid_align-spread slds-grid_vertical-align-center">
+                    <div class="slds-col">
+                        <p class="slds-text-title_bold">{g.name}</p>
+                        <p class="slds-text-body_small slds-text-color_weak">{g.summary}</p>
+                    </div>
+                    <div class="slds-grid slds-grid_vertical-align-center slds-shrink-none">
+                        <lightning-button-icon class="counter-minus" icon-name="utility:dash" alternative-text="One less to replenish" data-id={g.productId}
+                            onclick={handleMinus} disabled={g.minusDisabled}></lightning-button-icon>
+                        <span class="counter-value slds-text-heading_small slds-p-horizontal_small">{g.on}</span>
+                        <lightning-button-icon class="counter-plus" icon-name="utility:add" alternative-text="One more to replenish" data-id={g.productId}
+                            onclick={handlePlus} disabled={g.plusDisabled}></lightning-button-icon>
+                    </div>
+                </div>
+                <template lwc:if={g.notInTsLabel}><p class="slds-text-body_small slds-text-color_error">{g.notInTsLabel}</p></template>
+                <template lwc:if={g.approvalLabel}><span class="slds-badge slds-theme_warning">{g.approvalLabel}</span></template>
+            </div>
+        </template>
     </template>
 </template>

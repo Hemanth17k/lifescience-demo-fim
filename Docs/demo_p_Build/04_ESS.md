@@ -33,22 +33,25 @@ Per-line approval runs alongside (Stage 5): Visit.demo_p_Approval_Lines_Pending_
    - The same call inserts one `demo_p_ESS_Co_Owner__c` per co-owner.
    - **Server (`demo_p_EssCoOwnerTrigger` → `demo_p_EssSharingService`)** gives each co-owner **Read** on the Visit and its Order (Manual share; the lines follow the Order). The shares are removed when the row is deleted. Co-owners can be added or removed from the ESS page while it is `New`/`Incomplete`. A co-owner can't be removed while a line uses their stock **(assumed)**.
    - **Server (`demo_p_VisitTrigger` after insert)** creates an Order: RT `demo_p_ESS`, `Draft`, today, **Standard Price Book**, USD, `demo_p_Visit__c`. It links it back on `Visit.demo_p_Order__c`.
-2. **Hub** (`demo_p_essHub`; Visit quick action *Open ESS* + on the ESS record page): steps **Products**, **Lines & Replenish**, **Review & Submit**. When the status isn't `New`/`Incomplete` it's read-only. It refreshes silently on open (Stage 7 §7.3).
-3. **Add products** (`demo_p_essAddProducts`):
-   - **Capture**: camera (`getBarcodeScanner`, phone); Bluetooth wedge or keyboard (focused input + Enter); manual (catalogue picker, or catalogue number + lot/serial).
+2. **Hub** (`demo_p_essHub`; Visit quick action *Open ESS* + on the ESS record page): tabs **Add Products**, **Replenishment**, **Submit** (renamed 2026-12-12; see §4.8). When the status isn't `New`/`Incomplete` it's read-only. It refreshes silently on open (Stage 7 §7.3).
+3. **Add Products** (`demo_p_essAddProducts`), as built 2026-12-12 (§4.8):
+   - **Capture**: one main **Scan** button (camera, `getBarcodeScanner`, multi-scan, phone) and a small **Add** button to its left for a **Lot / Serial number** input. The input also takes a full barcode (Bluetooth wedge or keyboard + Enter).
+   - **Add by lot / serial**: looked up in the primed trunks (mine first, then co-owners'), product unknown. Found → line for that stock row's product, stock owner = the trunk it was found in. Not found → pick the product from the primed catalogue → line labelled **Not in TS Inventory**. A catalogue number typed there asks for the lot / serial of that product.
+   - The added lines are listed on this tab (newest first): reason for charge, delete, quantity 1 each.
    - **"Stock from"** selector at the top of the screen (D23): *My trunk* (default) or a co-owner's trunk. Each new line records `demo_p_Stock_Owner__c`. Only the **creator** adds lines; co-owners see the Hub read-only.
    - **GS1 parse** (`demo_p_gs1`): 01 GTIN (14 → 12), 10 lot, 17 expiry, 21 serial. Product by GTIN or catalogue number from the primed catalogue. Stock match in the primed rows of **the selected trunk**.
    - **Unknown barcode**: line on the `UNKNOWN` product with the raw text in the lot field (D12).
-   - **Duplicates**: same serial twice is blocked; same lot twice shows a warning.
+   - **Duplicates** (checked by the Hub at once, including within one multi-scan batch): same serial → *Already on this ESS*, not added; same product + lot → *Same lot again* warning, added.
    - Each unit is one `OrderItem` via `createRecord`:
      - `OrderId`, `PricebookEntryId`, `Quantity = 1`, `UnitPrice` = list price
      - lot / serial / expiry, `demo_p_Stock__c` if matched
      - reason `Invoice at Best Price - Charge`, `demo_p_Client_Key__c` (UUID)
    - On the first line the Hub sets `Incomplete` and `demo_p_Started_Offline__c = !navigator.onLine`.
-4. **Lines & Replenish** (`demo_p_essLines`): lines from LDS `getRelatedListRecords` on the Order, so offline drafts show.
-   - Per line: reason, *Replenish* toggle, delete.
-   - Badges: *Needs AD approval* (replenish + one of the 3 reasons); *Not in trunk* (no matching stock row in the primed trunk; replenish is switched off for it).
-5. **Review & Submit** (`demo_p_essReview`): units, charge total, lines needing approval, lines not in trunk. **Submit** = `updateRecord` Visit: status `Submitted`, `demo_p_Submitted_Offline__c = !navigator.onLine`.
+4. **Replenishment** (`demo_p_essLines`, repurposed 2026-12-12): one row per product with a − / + counter = units to replenish, plus **Replenish all** / **Replenish none**.
+   - The counter only sets `demo_p_Replenish__c` true on N of that product's lines and false on the rest (one unit per line; data model unchanged). + takes the rep's own-trunk lines first, then co-owners'; − goes the other way.
+   - Range 0..(lines **in TS Inventory**): the submit's stock recheck switches replenish off for lines it doesn't find (step 6.2), so those lines are never counted and the row says so.
+   - Badges: *Needs AD approval* (replenish + one of the 3 reasons); *Not in TS Inventory* (no stock left for it in the stock owner's primed trunk, counting one unit per earlier line like the submit does).
+5. **Submit** (`demo_p_essReview`): units, charge total, lines needing approval, lines not in TS Inventory. **Submit** waits for the Hub's background saves, is blocked while a line failed to save, then `updateRecord` Visit: status `Submitted`, `demo_p_Submitted_Offline__c = !navigator.onLine`.
 6. **Server: `demo_p_EssSubmitService.submit(visitIds)`.** Called by `demo_p_VisitTrigger` when the status becomes `Submitted` from `New`/`Incomplete`. It runs in one transaction:
    1. Stamp `demo_p_Submitted_On__c`.
    2. **Stock recheck**: per line, find a row in **the trunk of `demo_p_Stock_Owner__c`** with the same product + lot/serial and quantity > 0. Found: link `demo_p_Stock__c`. Not found: `demo_p_Not_In_Stock__c = true`, `demo_p_Replenish__c = false` (D12).
@@ -122,7 +125,7 @@ What changed from the plan above, and why:
 | Approval email | Plain-text `Messaging.sendEmail` from `demo_p_EssSubmitService` (no `demo_p_ESS_Approval_Needed` template). A send failure adds a SAP-log line instead of failing the submit. | Fewer metadata parts; the email body is built from the lines anyway. |
 | OrderItem trigger | Only looks at lines with `demo_p_Client_Key__c` whose Order has `demo_p_Visit__c`. | Other demos' Order lines cost no SOQL. |
 | Billing day | Our Orders set `blng__BillingDayOfMonth__c = '1'`. | Billing rule "Enter the Billing Day of Month"; the other demos' flow sets it but skips our Orders. |
-| Hub line refresh | After add / change / delete the hub reads lines with `demo_p_EssController.getLines` (not cached). The LDS related-list wire stays for first load and offline drafts. | `refreshApex` on `getRelatedListRecords` did not refetch, so new lines only showed after a reload. |
+| Hub line refresh | ~~After add / change / delete the hub reads lines with `getLines`.~~ Replaced 2026-12-12 by the optimistic overlay (§4.8): `getLines` runs on open / refresh / reconnect and once after the write queue drains, and is merged with the LDS wire instead of replacing it. | `refreshApex` on `getRelatedListRecords` did not refetch, so new lines only showed after a reload. |
 | Catalogue number typed | Picks the product under *Add by hand* and asks for the lot / serial; no line is added yet. | A line without lot / serial can't be matched to stock. |
 
 What the org needed for reps (all in `demo_p_Base`, built by `demo_p_deploy/gen_stage2.js`):
@@ -143,3 +146,56 @@ Checked in the browser as TM (2026-12-11): create ESS with CS as co-owner, GS1 s
 - `getObjectInfo('OrderItem')` is wired so offline `createRecord` drafts have the object metadata.
 - `getLines` stays online-only (`isOnline()`). On failure the hub shows the LDS copy.
 - The briefcase no longer carries Order / OrderItem / stock / catalogue records. They are primed through `getEssContext` and the LDS wires. See `07_Offline.md` §7.9.
+
+## 4.8 Optimistic ESS screen (2026-12-12)
+
+**Complaint:** adding a line online was slow, and the added line was not shown.
+
+**Diagnosis (Demo org, as Tara, visit 00001658):**
+- **Server insert.** Anonymous Apex with rollback: about 1.4 s for the first insert of a transaction with debug logging, and 220–275 ms warm. A traced UI insert as Tara took 1.3–1.8 s (`createRecord` round trip 1.6–2.2 s).
+  - Our `demo_p_OrderItemTrigger` is about 60 ms of that (53 ms before insert, 11 ms after insert).
+  - The rest is the managed packages' OrderItem triggers (Billing consumption-schedule query and others), then the Order rollup update: managed Order triggers, an Order workflow (~125–175 ms) and Order flows.
+  - A leaner trigger path on our side would save little, so **no Apex change**.
+  - The first insert after a metadata deploy took about 15 s (cold start, seen twice).
+- **Old client sequence after Enter**, measured headless:
+  1. `createRecord` (1.7 s) behind the busy spinner;
+  2. then `getLines` (0.35 s);
+  3. then `refreshApex(getEssContext)` (0.45 s), all one after the other.
+
+  On desktop the line appeared after about 2.5 s, and only on the *Lines & Replenish* tab: the Products tab had no list, so an add showed only a toast.
+- **Why the line can stay hidden** (code review; not reproducible on desktop, so check it on the phone):
+  - `freshLines` (the server copy from `getLines`) *replaced* the LDS wire while online.
+  - In the offline-enabled mobile app, `createRecord` can resolve with a local draft before the upload. The immediate `getLines` then returns the server set without the new line, and the wire copy that had the draft was ignored.
+  - Also, if `getLines` succeeded but the following `refreshApex(ctx)` failed, the catch dropped `freshLines`. That fell back to the LDS related list, which `createRecord` never updates online.
+
+**Fix (LWC only):**
+- **Hub (`demo_p_essHub`).** Wire configs are unchanged.
+  - A session overlay keyed by `demo_p_Client_Key__c` holds pending adds, field edits and deletes. The screen changes at once; a **serial background queue** writes through LDS:
+    - online: `createRecord` / `updateRecord` / `deleteRecord`;
+    - offline: the same calls create drafts.
+  - One write at a time, because each OrderItem insert also updates the parent Order.
+  - Lines shown = `getLines` copy ∪ LDS wire records it doesn't have (drafts) ∪ overlay. No source hides another.
+  - One online `getLines` reconciles after the queue drains. `refreshApex(ctx)` is no longer run per add: the context has no line data.
+  - Replenish and reason taps are coalesced per line (400 ms) and only changed values are written.
+  - Failed add → the line shows *Not saved: …* with **Retry** / **Remove**. Retry first checks the server for the same client key, so a timed-out insert that did land is not inserted twice.
+  - Submit waits for the queue and is blocked while a line failed.
+- **`demo_p_essAddProducts`:** Scan + Add buttons, the lot / serial flow, the lines list with reason and delete, the *Not in TS Inventory* label (also for scans that match no trunk). A scan that matches a co-owner's trunk is attributed to that trunk.
+- **`demo_p_essLines`:** the Replenishment counters (step 4).
+- **`demo_p_essReview`:** same figures. It also shows the saving / failed state.
+- **`demo_p_scanLib`:** new exports `findStockInTrunks` and `findStockByCode`. Existing functions are unchanged; the Audit only uses `resolveScan`, `newKey`, `cameraAvailable`, `scanWithCamera`.
+
+**Measured after the change** (headless Chrome as Tara via Login-As, *Open ESS* quick action, desktop):
+
+| Check | Result |
+|---|---|
+| Manual add by lot (LASP2401, LGS2403) | Line on screen 40–60 ms after Enter; saved in the background in 1.6–2.2 s (the first insert after a deploy took about 15 s); still there after reopening |
+| 4 barcodes typed in 138 ms (3 products, last one a repeated serial) | 3 lines on screen within 146 ms. The repeat was blocked (*Already on this ESS*). All 3 saved one after another by 5.4 s, then one `getLines` |
+| Lot not in any trunk (ZZTEST999) → product picked | Line with *Not in TS Inventory*; Replenishment shows 0 of 0 with the note |
+| Reason → *Evaluation - No Charge* | *No charge* at once; `updateRecord` queued behind the in-flight create; persisted |
+| Counter −, *Replenish none*, *Replenish all* | Instant. Taps that net to no change write nothing (the existing line's LastModifiedDate didn't move) |
+| First `createRecord` aborted (simulated network loss) | *Not saved* + Retry; Retry saved in 2.2 s with one line on the server |
+| Delete | Line hidden in 40–70 ms; deleted on the server |
+
+Analyzer (`@salesforce/eslint-plugin-lwc-graph-analyzer`): 0 wire-config / priming findings before and after. The remaining findings in the ESS components are getter / composition warnings for children without wires.
+
+**Phone-only checks (not reproducible headless):** camera multi-scan, offline drafts (airplane mode), and the draft-vs-`getLines` case above. The checklist is in the hand-over notes.

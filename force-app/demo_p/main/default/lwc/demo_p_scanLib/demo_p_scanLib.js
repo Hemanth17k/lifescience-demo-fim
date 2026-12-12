@@ -81,6 +81,44 @@ export function matchStock(rows, productId, lot, serial) {
         (serial ? up(r.serialNumber) === up(serial) : up(r.lotNumber) === up(lot))) || null;
 }
 
+/** Trunks with the preferred owner's trunk first (then the context order: creator, co-owners). */
+function trunksFirst(trunks, preferOwnerId) {
+    const list = trunks || [];
+    return [...list.filter((t) => t.ownerId === preferOwnerId), ...list.filter((t) => t.ownerId !== preferOwnerId)];
+}
+
+/**
+ * ESS: stock row for a known product + lot / serial in any primed trunk (preferred owner first).
+ * Returns { row, trunk } or null. Audit doesn't use this.
+ */
+export function findStockInTrunks(trunks, productId, lot, serial, preferOwnerId) {
+    for (const t of trunksFirst(trunks, preferOwnerId)) {
+        const row = matchStock(t.rows, productId, lot, serial);
+        if (row) return { row, trunk: t };
+    }
+    return null;
+}
+
+/**
+ * ESS manual add: a typed lot or serial number, product unknown. Serial numbers win over lots; preferred owner's trunk first.
+ * Returns { row, trunk, isSerial } or null.
+ */
+export function findStockByCode(trunks, code, preferOwnerId) {
+    const up = (x) => (x || '').trim().toUpperCase();
+    const c = up(code);
+    if (!c) return null;
+    const ordered = trunksFirst(trunks, preferOwnerId);
+    for (const t of ordered) {
+        const row = (t.rows || []).find((r) => r.quantity > 0 && r.serialNumber && up(r.serialNumber) === c);
+        if (row) return { row, trunk: t, isSerial: true };
+    }
+    for (const t of ordered) {
+        const row = (t.rows || []).find((r) => r.quantity > 0 && !r.serialNumber && up(r.lotNumber) === c);
+        if (row) return { row, trunk: t, isSerial: false };
+    }
+    return null;
+}
+
 export function newKey() {
     if (window.crypto && window.crypto.randomUUID) return window.crypto.randomUUID();
     return 'k-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);

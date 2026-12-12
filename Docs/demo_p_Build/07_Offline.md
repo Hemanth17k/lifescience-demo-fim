@@ -154,6 +154,7 @@ Order / OrderItem / Scan Lines / Location stock / Product2 / PricebookEntry / Co
 
 **Imperative Apex (online only, guarded):**
 - `getLines` / `getScans` run only when `isOnline()`. On failure the hubs drop the online copy and show the LDS copy, drafts included.
+  - ESS since 2026-12-12 (`04_ESS.md` §4.8): the online `getLines` copy is merged with the LDS wire (drafts not yet uploaded stay visible) and with the Hub's optimistic overlay; it no longer replaces the wire.
 - `demo_p_auditTally` (`getTally` / `saveAndRun`) is on the Audit record page, not in the Open Audit action. The tally is built by the server when the synced status becomes Submitted. Offline, the card stays hidden, and Run says it needs a connection.
 - Scan-time lookups (`demo_p_scanLib.resolveScan` / `matchStock`) are client-side against the primed context; no Apex.
 

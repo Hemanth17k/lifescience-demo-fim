@@ -4,8 +4,10 @@
         <dt class="slds-item_label slds-text-color_weak">Charge total</dt><dd class="slds-item_detail">{chargeTotal}</dd>
         <dt class="slds-item_label slds-text-color_weak">Replenish now</dt><dd class="slds-item_detail">{replenishCount}</dd>
         <dt class="slds-item_label slds-text-color_weak">Need AD approval</dt><dd class="slds-item_detail">{approvalCount}</dd>
-        <dt class="slds-item_label slds-text-color_weak">Not in trunk</dt><dd class="slds-item_detail">{notInTrunkCount}</dd>
+        <dt class="slds-item_label slds-text-color_weak">Not in TS Inventory</dt><dd class="slds-item_detail">{notInTrunkCount}</dd>
         <dt class="slds-item_label slds-text-color_weak">Replenishment in transit</dt><dd class="slds-item_detail">{inTransit}</dd>
     </dl>
+    <template lwc:if={failedNote}><p class="slds-text-body_small slds-text-color_error slds-m-bottom_x-small">{failedNote}</p></template>
+    <template lwc:if={savingNote}><p class="slds-text-body_small slds-text-color_weak slds-m-bottom_x-small">{savingNote}</p></template>
     <lightning-button label="Submit ESS" variant="brand" onclick={handleSubmit} disabled={cannotSubmit}></lightning-button>
 </template>
