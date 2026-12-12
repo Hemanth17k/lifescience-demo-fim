@@ -102,3 +102,14 @@ New / In Progress past demo_p_Due_Date__c ──scenario job──► No Scan Su
 | List views | My Audits – Open (reps), Audits – Open / Discrepancy / No Scan Submitted / Completed. Location column is `PlaceId` (`Place` is silently dropped). | |
 
 Checked in the browser (2026-12-11): Jordan creates a Northgate audit → Tara gets it, scans COIL SNCOIL0003, ASP LASP2408 ×1 and an unexpected GS8F lot → review shows −1 / +1 → submit → Discrepancy (2 items), no Recon inputs for Tara → Jordan types +1 / −1, Run → Completed. Perfect Maple Ridge count → Completed, tally visible without reload. Trunk Accounted case, expired flag, overdue sweep, dedupe and locks are covered by `demo_p_Stage6Test`.
+
+### Offline update (2026-12-12)
+
+- `SCAN_FIELDS` in the Audit Hub is a literal list.
+- `getObjectInfo('demo_p_Scan_Line__c')` is wired so offline `createRecord` drafts have the object metadata.
+- `getScans` stays online-only. On failure the hub shows the LDS copy.
+- `demo_p_auditTally` stays online-only by design:
+  - It is on the record page, not in the Open Audit action.
+  - The tally is built by the server once the Submitted status syncs.
+  - Offline, Run shows "Run needs a connection" instead of failing.
+- The briefcase no longer carries Scan Line / stock / catalogue records. They are primed through `getAuditScope` and the LDS wires. See `07_Offline.md` §7.9.

@@ -13,16 +13,20 @@ import { CloseActionScreenEvent } from 'lightning/actions';
 import USER_ID from '@salesforce/user/Id';
 import VISIT_OWNER from '@salesforce/schema/Visit.OwnerId';
 import VISIT_STATUS from '@salesforce/schema/Visit.demo_p_ESS_Status__c';
+import VISIT_ORDER from '@salesforce/schema/Visit.demo_p_Order__c';
 import { getRelatedListRecords } from 'lightning/uiRelatedListApi';
+import { getObjectInfo } from 'lightning/uiObjectInfoApi';
 import getEssContext from '@salesforce/apex/demo_p_EssController.getEssContext';
 import getLines from '@salesforce/apex/demo_p_EssController.getLines';
 import { refreshApex } from '@salesforce/apex';
 import { registerRefreshHandler, unregisterRefreshHandler } from 'lightning/refresh';
 import { refreshSilently, onReconnect, isOnline } from 'c/demo_p_refreshLib';
 
-const LINE_FIELDS = ['Id', 'Product2Id', 'PricebookEntryId', 'UnitPrice', 'Quantity', 'demo_p_Lot_Number__c', 'demo_p_Serial_Number__c',
-    'demo_p_Expiration_Date__c', 'demo_p_Reason__c', 'demo_p_Replenish__c', 'demo_p_Stock__c', 'demo_p_Stock_Owner__c', 'demo_p_Not_In_Stock__c',
-    'demo_p_Approval_Status__c', 'demo_p_Client_Key__c'].map((f) => 'OrderItem.' + f);
+// Literal list (no .map) so Komaci can read the wire config statically and prime the related list.
+const LINE_FIELDS = ['OrderItem.Id', 'OrderItem.Product2Id', 'OrderItem.PricebookEntryId', 'OrderItem.UnitPrice', 'OrderItem.Quantity',
+    'OrderItem.demo_p_Lot_Number__c', 'OrderItem.demo_p_Serial_Number__c', 'OrderItem.demo_p_Expiration_Date__c', 'OrderItem.demo_p_Reason__c',
+    'OrderItem.demo_p_Replenish__c', 'OrderItem.demo_p_Stock__c', 'OrderItem.demo_p_Stock_Owner__c', 'OrderItem.demo_p_Not_In_Stock__c',
+    'OrderItem.demo_p_Approval_Status__c', 'OrderItem.demo_p_Client_Key__c'];
 const OPEN = ['New', 'Incomplete']; // demo_p_EssService.OPEN
 const sameId = (a, b) => !!a && !!b && String(a).slice(0, 15) === String(b).slice(0, 15);
 
@@ -31,8 +35,6 @@ export default class Demo_p_essHub extends LightningElement {
     ctxWire;
     linesWire;
     ctx;
-    visit;              // LDS Visit (OwnerId, status; offline drafts included)
-    visitError;
     rawLines = [];      // from the LDS related-list wire (first load, offline drafts)
     freshLines = null;  // from getLines after a change while online; wins over the wire until we go offline
     refreshing = false;
@@ -51,13 +53,23 @@ export default class Demo_p_essHub extends LightningElement {
         }
     }
 
-    @wire(getRecord, { recordId: '$recordId', fields: [VISIT_OWNER, VISIT_STATUS] })
-    handleVisit({ data, error }) {
-        if (data) { this.visit = data; this.visitError = undefined; }
-        else if (error) this.visitError = error;
-    }
+    /**
+     * Property wire (not a handler) so the lines wire below can chain on its output: Komaci can then prime the
+     * OrderItems related list from the briefcase. Before, parentRecordId came from the Apex context via a getter,
+     * which the analyzer rejects (no-wire-config-property-uses-getter-function-returning-non-literal), so the lines
+     * were never primed.
+     */
+    @wire(getRecord, { recordId: '$recordId', fields: [VISIT_OWNER, VISIT_STATUS, VISIT_ORDER] })
+    visitWire;
 
-    @wire(getRelatedListRecords, { parentRecordId: '$orderId', relatedListId: 'OrderItems', fields: LINE_FIELDS, pageSize: 200 })
+    /**
+     * Not read by the UI: makes briefcase priming cache the OrderItem object metadata, which LDS needs to create
+     * offline drafts (createRecord) for an object that has no briefcase rule of its own. Static config, so Komaci primes it.
+     */
+    @wire(getObjectInfo, { objectApiName: 'OrderItem' })
+    draftObjectInfo;
+
+    @wire(getRelatedListRecords, { parentRecordId: '$visitWire.data.fields.demo_p_Order__c.value', relatedListId: 'OrderItems', fields: LINE_FIELDS, pageSize: 200 })
     handleLines(result) {
         this.linesWire = result;
         if (result.data) this.rawLines = result.data.records || [];
@@ -74,7 +86,9 @@ export default class Demo_p_essHub extends LightningElement {
     }
     handlePageRefresh() { return this.refresh().then(() => true); }
 
-    get orderId() { return this.ctx ? this.ctx.orderId : undefined; }
+    get visit() { return this.visitWire && this.visitWire.data; }
+    get visitError() { return this.visitWire && this.visitWire.error; }
+    get orderId() { return (this.visit && getFieldValue(this.visit, VISIT_ORDER)) || (this.ctx ? this.ctx.orderId : undefined); }
     get servedAt() { return this.ctx ? this.ctx.servedAt : null; }
     /** true / false once LDS has the visit; undefined while loading. Fails closed: no record, no access. */
     get isOwner() { return this.visit ? sameId(getFieldValue(this.visit, VISIT_OWNER), USER_ID) : undefined; }
@@ -206,6 +220,8 @@ export default class Demo_p_essHub extends LightningElement {
             }));
             if (this.ctxWire) await refreshApex(this.ctxWire);
         } catch (e) {
+            // signal dropped without navigator.onLine flipping: fall back to the LDS copy (shows offline drafts)
+            this.freshLines = null;
             // eslint-disable-next-line no-console
             console.debug('demo_p lines refresh skipped', e);
         }

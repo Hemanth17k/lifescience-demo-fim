@@ -133,3 +133,13 @@ What the org needed for reps (all in `demo_p_Base`, built by `demo_p_deploy/gen_
 - **Billing / CPQ read access** (`demo_p_deploy/managed_read_fields.json`). Billing's OrderItem triggers check the running rep's object and field access (`blng.SecurityUtils`) on update and delete, and its delete builds a query from readable fields only (`SELECT FROM` error when none). Reps get read-only access to Order, OrderItem and Product2 fields, the Billing rule objects, and the Billing / CPQ child objects of OrderItem. CPQ Quote, Quote Line, Pricing Guidance and Subscription are left out: they need a CPQ licence.
 
 Checked in the browser as TM (2026-12-11): create ESS with CS as co-owner, GS1 scan, catalogue-number prompt, delete line, submit (stock −1, PR raised, SAP panel, read-only after submit); CS sees it read-only.
+
+### Offline update (2026-12-12)
+
+- The ESS Hub's Visit `getRecord` is now a property wire (`visitWire`, also reads `demo_p_Order__c`).
+- The OrderItems related-list wire chains on it: `parentRecordId: '$visitWire.data.fields.demo_p_Order__c.value'`.
+  - Before, it chained on a getter over the Apex context, so briefcase priming never cached the lines.
+- `LINE_FIELDS` is a literal list.
+- `getObjectInfo('OrderItem')` is wired so offline `createRecord` drafts have the object metadata.
+- `getLines` stays online-only (`isOnline()`). On failure the hub shows the LDS copy.
+- The briefcase no longer carries Order / OrderItem / stock / catalogue records. They are primed through `getEssContext` and the LDS wires. See `07_Offline.md` §7.9.

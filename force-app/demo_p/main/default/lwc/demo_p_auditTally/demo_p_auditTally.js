@@ -1,6 +1,9 @@
 /**
  * demo_p Audit tally card (Stage 6). Office (demo_p_Recon) types Recon per item and presses Run;
  * Diff updates as Recon is typed. Reps and ADs see the result read-only. Shown once the audit is submitted.
+ * Online only, by design: this card sits on the Audit record page (not in the offline Open Audit quick action), the tally
+ * is built by the server when the synced status becomes Submitted, and Run is an office step. Offline, load() fails
+ * quietly (card hidden) and Run says it needs a connection instead of failing.
  */
 import { LightningElement, api } from 'lwc';
 import { ShowToastEvent } from 'lightning/platformShowToastEvent';
@@ -9,6 +12,7 @@ import { RefreshEvent, registerRefreshHandler, unregisterRefreshHandler } from '
 const fmtDate = (d) => (d ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(d)) : '');
 import getTally from '@salesforce/apex/demo_p_AuditTallyController.getTally';
 import saveAndRun from '@salesforce/apex/demo_p_AuditTallyController.saveAndRun';
+import { isOnline } from 'c/demo_p_refreshLib';
 
 export default class Demo_p_auditTally extends LightningElement {
     _recordId;
@@ -56,6 +60,10 @@ export default class Demo_p_auditTally extends LightningElement {
     }
 
     async handleRun() {
+        if (!isOnline()) {
+            this.toast('Run needs a connection', 'The tally is built on the server once the audit has synced. Try again when you are online.', 'info');
+            return;
+        }
         this.busy = true;
         try {
             const changes = Object.entries(this.edits).map(([id, recon]) => ({ id, recon }));

@@ -14,6 +14,7 @@ import USER_ID from '@salesforce/user/Id';
 import VISIT_OWNER from '@salesforce/schema/Visit.OwnerId';
 import VISIT_STATUS from '@salesforce/schema/Visit.demo_p_Audit_Status__c';
 import { getRelatedListRecords } from 'lightning/uiRelatedListApi';
+import { getObjectInfo } from 'lightning/uiObjectInfoApi';
 import { refreshApex } from '@salesforce/apex';
 import { RefreshEvent, registerRefreshHandler, unregisterRefreshHandler } from 'lightning/refresh';
 import getAuditScope from '@salesforce/apex/demo_p_AuditController.getAuditScope';
@@ -22,8 +23,10 @@ import { refreshSilently, onReconnect, isOnline } from 'c/demo_p_refreshLib';
 
 const fmtDate = (d) => (d ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(d)) : '');
 const OBJ = 'demo_p_Scan_Line__c';
-const SCAN_FIELDS = ['Id', 'demo_p_Product__c', 'demo_p_Lot_Number__c', 'demo_p_Serial_Number__c', 'demo_p_Expiration_Date__c',
-    'demo_p_Quantity__c', 'demo_p_Capture_Method__c', 'demo_p_Client_Key__c', 'demo_p_Row_Type__c'].map((f) => OBJ + '.' + f);
+// Literal list (no .map) so Komaci can read the wire config statically and prime the related list.
+const SCAN_FIELDS = ['demo_p_Scan_Line__c.Id', 'demo_p_Scan_Line__c.demo_p_Product__c', 'demo_p_Scan_Line__c.demo_p_Lot_Number__c',
+    'demo_p_Scan_Line__c.demo_p_Serial_Number__c', 'demo_p_Scan_Line__c.demo_p_Expiration_Date__c', 'demo_p_Scan_Line__c.demo_p_Quantity__c',
+    'demo_p_Scan_Line__c.demo_p_Capture_Method__c', 'demo_p_Scan_Line__c.demo_p_Client_Key__c', 'demo_p_Scan_Line__c.demo_p_Row_Type__c'];
 const OPEN = ['New', 'In Progress']; // demo_p_AuditLock.OPEN
 const sameId = (a, b) => !!a && !!b && String(a).slice(0, 15) === String(b).slice(0, 15);
 
@@ -57,6 +60,13 @@ export default class Demo_p_auditHub extends LightningElement {
         if (data) { this.visit = data; this.visitError = undefined; }
         else if (error) this.visitError = error;
     }
+
+    /**
+     * Not read by the UI: makes briefcase priming cache the demo_p_Scan_Line__c object metadata, which LDS needs to create
+     * offline drafts (createRecord) for an object that has no briefcase rule of its own. Static config, so Komaci primes it.
+     */
+    @wire(getObjectInfo, { objectApiName: 'demo_p_Scan_Line__c' })
+    draftObjectInfo;
 
     @wire(getRelatedListRecords, { parentRecordId: '$recordId', relatedListId: 'demo_p_Audit_Lines__r', fields: SCAN_FIELDS, pageSize: 500 })
     handleScans(result) {
@@ -197,6 +207,8 @@ export default class Demo_p_auditHub extends LightningElement {
             }));
             if (this.scopeWire) await refreshApex(this.scopeWire);
         } catch (e) {
+            // signal dropped without navigator.onLine flipping: fall back to the LDS copy (shows offline drafts)
+            this.freshScans = null;
             // eslint-disable-next-line no-console
             console.debug('demo_p scans refresh skipped', e);
         }

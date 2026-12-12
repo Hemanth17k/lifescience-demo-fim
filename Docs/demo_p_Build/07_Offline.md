@@ -115,3 +115,50 @@ Assigned to group `demo_p_Field_Offline` (TM, ATM, CS).
 4. ESS: scan/type 2 units (one unknown), set one line to *Demo In Field (Non-sterile use)* + Replenish, Submit → "will submit when you are back online".
 5. Audit: scan 3, Review, Submit.
 6. Airplane mode off → drafts sync. Desktop: ESS *Submitted Offline*, stock −1, AD email, SAP panel; audit tally built, result bell.
+
+## 7.9 Change 2026-12-12: lean briefcase, priming by the quick-action LWCs
+
+**Model (confirmed by the user in practice):**
+- During briefcase priming the app runs the offline quick-action LWC tree for each briefcase Visit.
+- Their `@wire` reads are executed and cached on the device until the cache is cleared:
+  - cacheable Apex (`getEssContext`, `getAuditScope`)
+  - LDS (`getRecord`, `getRelatedListRecords`, `getObjectInfo`)
+- So the hubs' data does not have to be in the briefcase as records.
+- Offline: no Apex DML; reads come from primed LDS and cached cacheable `@wire` Apex; writes are LDS drafts; server logic runs after sync.
+- Docs: <https://developer.salesforce.com/docs/platform/mobile-offline/guide/apex-enable-caching-of-results.html>, <https://developer.salesforce.com/docs/platform/mobile-offline/guide/apex-additional-considerations.html>, <https://developer.salesforce.com/docs/platform/mobile-offline/guide/apex-imperative.html>.
+
+**Briefcase `demo_p_Field_Inventory` (replaces the §7.4 / §7.8 rule table):**
+
+| Rule | Object / filter | Related |
+|---|---|---|
+| 1 | Visit: RT `demo_p_ESS` or `demo_p_Audit`, owner = me, newest 200 | → Account (`AccountId`) |
+| 2 | Account: no filter, Everything, newest 200 (all accounts the user can see; for the admin, all 185) | — |
+
+Order / OrderItem / Scan Lines / Location stock / Product2 / PricebookEntry / Contacts are **not** briefcase records any more. They come through the hubs' wires:
+
+| Hub | Wire (all keyed on `recordId`, Komaci-resolvable) | Gives offline |
+|---|---|---|
+| ESS | `getEssContext({ visitId: '$recordId' })` (cacheable Apex) | catalogue with PricebookEntry + price, trunks with stock rows, reasons, order id |
+| ESS | `getRecord` Visit (OwnerId, ESS status, `demo_p_Order__c`) as **property wire** `visitWire` | owner check, status, order id |
+| ESS | `getRelatedListRecords` OrderItems, `parentRecordId: '$visitWire.data.fields.demo_p_Order__c.value'` | lines (+ drafts) |
+| ESS | `getObjectInfo('OrderItem')` | object metadata for offline `createRecord` drafts |
+| Audit | `getAuditScope({ visitId: '$recordId' })` (cacheable Apex) | catalogue, expected stock |
+| Audit | `getRecord` Visit, `getRelatedListRecords` `demo_p_Audit_Lines__r` on `$recordId` | owner/status, scans (+ drafts) |
+| Audit | `getObjectInfo('demo_p_Scan_Line__c')` | object metadata for offline `createRecord` drafts |
+
+**Fixes made for priming (analyzer `@salesforce/eslint-plugin-lwc-graph-analyzer`):**
+- ESS lines wire used `'$orderId'`, a getter over the Apex context. That was flagged `no-wire-config-property-uses-getter-function-returning-non-literal`, so the lines were never primed. It now chains on the LDS Visit wire.
+- `LINE_FIELDS` / `SCAN_FIELDS` are literal arrays (no `.map()`).
+- Both hubs now have zero wire-config findings.
+- The remaining hub findings are getter/composition rules about values passed to children. Those children have no wires, so nothing there needs priming. They were left as they are.
+
+**Imperative Apex (online only, guarded):**
+- `getLines` / `getScans` run only when `isOnline()`. On failure the hubs drop the online copy and show the LDS copy, drafts included.
+- `demo_p_auditTally` (`getTally` / `saveAndRun`) is on the Audit record page, not in the Open Audit action. The tally is built by the server when the synced status becomes Submitted. Offline, the card stays hidden, and Run says it needs a connection.
+- Scan-time lookups (`demo_p_scanLib.resolveScan` / `matchStock`) are client-side against the primed context; no Apex.
+
+**Entry point offline:** *Open ESS* / *Open Audit* in the phone action list of the Visit ESS / Audit layouts (unchanged). Record-page LWCs don't run offline.
+
+**Risks:**
+- Offline `createRecord` of OrderItem / Scan Line without those objects in the briefcase relies on the primed `getObjectInfo`. Untested on the phone.
+- A Visit that was never primed (created after the last priming) has no cached context. Open it once online, or re-prime.
