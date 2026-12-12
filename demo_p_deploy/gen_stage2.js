@@ -63,7 +63,10 @@ const MANAGED_READ_FIELDS = MANAGED.fields;
 const MANAGED_READ_OBJS = MANAGED.objs;
 const CLASSES = ['demo_p_InventoryController', 'demo_p_EssController', 'demo_p_EssCreateController',
   'demo_p_EssApprovalController', 'demo_p_EssBackOfficeController', 'demo_p_ReplenishmentController',
-  'demo_p_AuditController', 'demo_p_AuditTallyController', 'demo_p_AuditCreateController', 'demo_p_HospitalSummaryController'];
+  'demo_p_AuditController', 'demo_p_AuditTallyController', 'demo_p_AuditCreateController', 'demo_p_HospitalSummaryController',
+  'demo_p_EssPdfController'];
+// Visualforce pages: the ESS PDF (demo_p_EssPdfJob renders it as the rep who submitted, after sync too)
+const PAGES = ['demo_p_EssPdf'];
 const APPROVAL_FIELDS = ['OrderItem.demo_p_Approval_Status__c', 'OrderItem.demo_p_Approval_Comment__c'];
 const RECON_FIELDS = ['demo_p_Scan_Line__c.demo_p_Recon__c'];
 const SERVER_ONLY = new Set(['Visit.demo_p_Approval_Lines_Pending__c', 'Visit.demo_p_Approver__c', 'Visit.demo_p_SAP_Log__c',
@@ -91,6 +94,11 @@ function fieldPerm(name, editable) {
     </fieldPermissions>
 `;
 }
+const pageAccess = p => `    <pageAccesses>
+        <apexPage>${p}</apexPage>
+        <enabled>true</enabled>
+    </pageAccesses>
+`;
 function permSet(api, label, opts) {
   let x = `${H}<PermissionSet ${NS}>\n    <label>${esc(label)}</label>\n    <description>${DESC}</description>\n    <hasActivationRequired>false</hasActivationRequired>\n`;
   for (const c of (opts.classes || [])) x += `    <classAccesses>\n        <apexClass>${c}</apexClass>\n        <enabled>true</enabled>\n    </classAccesses>\n`;
@@ -101,6 +109,7 @@ function permSet(api, label, opts) {
   if (objs.Visit && objs.Visit.va) objs.Location = Object.assign({}, objs.Location, { va: 1 });
   if (objs.ProductItem && !objs.Product2) objs.Product2 = {};
   for (const [obj, p] of Object.entries(objs).sort()) x += objPerm(obj, p);
+  for (const p of (opts.pages || [])) x += pageAccess(p);
   for (const t of (opts.tabs || [])) x += `    <tabSettings>\n        <tab>${t}</tab>\n        <visibility>Visible</visibility>\n    </tabSettings>\n`;
   for (const t of (opts.hiddenTabs || [])) x += `    <tabSettings>
         <tab>${t}</tab>
@@ -114,6 +123,7 @@ function permSet(api, label, opts) {
 const flsFields = fields.filter(f => !f.required);
 permSet('demo_p_Base', 'FIM Demo Base', {
   classes: CLASSES,
+  pages: PAGES,
   fields: [...flsFields.map(f => [fqn(f), false]), ...MANAGED_READ_FIELDS.map(f => [f, false])],
   objs: Object.fromEntries([...READ_OBJS, ...MANAGED_READ_OBJS].map(o => [o, {}])),
   tabs: [],
@@ -199,6 +209,8 @@ const ESS_SECTIONS = [
     ['demo_p_Submitted_On__c', R]]],
   // Patient Details stays off the page (FLS kept; entered on the New ESS form only)
   ['Form Details', [['demo_p_Form_Type__c', E], ['demo_p_Notes__c', E]]],
+  // set by the ESS Submit tab (optional signature); the image (demo_p_Signature__c) stays off the layout, it is in the PDF
+  ['Authorization Signature', [['demo_p_Signed_By__c', R], ['demo_p_Signer_Title__c', R], ['demo_p_Signed_On__c', R]]],
   ['Sent to SAP', [['demo_p_SAP_Log__c', R]]],
 ];
 // Reps don't see the 'Sent to SAP' section (office layout keeps it).
@@ -566,6 +578,7 @@ console.log('stage2 generated; fields with FLS:', flsFields.length, 'rep-editabl
     Visit: { c: 1, e: 1 }, Order: { c: 1, e: 1 }, ProductRequest: { c: 1, e: 1 }, ProductRequestLineItem: { c: 1, e: 1 },
     demo_p_Non_Serialized_Product__c: full, demo_p_Scan_Line__c: full, demo_p_ESS_Co_Owner__c: full };
   for (const [obj, p] of Object.entries(objs).sort()) x += objPerm(obj, p);
+  for (const p of PAGES) x += pageAccess(p);
   for (const rt of rts) x += `    <recordTypeVisibilities>\n        <recordType>${rt}</recordType>\n        <visible>true</visible>\n    </recordTypeVisibilities>\n`;
   for (const t of CUSTOM_TABS) x += `    <tabSettings>\n        <tab>${t}</tab>\n        <visibility>Visible</visibility>\n    </tabSettings>\n`;
   x += '</PermissionSet>\n';

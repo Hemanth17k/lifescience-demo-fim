@@ -43,6 +43,14 @@ public with sharing class demo_p_EssController {
         @AuraEnabled public Boolean isCreator;
         @AuraEnabled public Boolean isOpen;
         @AuraEnabled public Boolean startedOffline;
+        // Submit tab VISIT block (§4.10); devices with an older cached context don't have them until the next refresh / priming
+        @AuraEnabled public Date visitDate;
+        @AuraEnabled public String orderNumber;
+        @AuraEnabled public String formType;
+        @AuraEnabled public String notes;
+        @AuraEnabled public String signedBy;
+        @AuraEnabled public String signerTitle;
+        @AuraEnabled public Datetime signedOn;
         @AuraEnabled public List<CoOwner> coOwners = new List<CoOwner>();
         @AuraEnabled public List<Trunk> trunks = new List<Trunk>();
         @AuraEnabled public List<CatalogItem> catalog = new List<CatalogItem>();
@@ -55,11 +63,16 @@ public with sharing class demo_p_EssController {
 
     @AuraEnabled(cacheable=true)
     public static Context getEssContext(Id visitId) {
-        Visit v = [SELECT Id, Name, demo_p_ESS_Status__c, AccountId, Account.Name, OwnerId, Owner.Name, demo_p_Order__c, demo_p_Started_Offline__c
+        Visit v = [SELECT Id, Name, demo_p_ESS_Status__c, AccountId, Account.Name, OwnerId, Owner.Name, demo_p_Order__c, demo_p_Started_Offline__c,
+                          demo_p_Order__r.OrderNumber, demo_p_Visit_Date__c, demo_p_Form_Type__c, demo_p_Notes__c,
+                          demo_p_Signed_By__c, demo_p_Signer_Title__c, demo_p_Signed_On__c
                    FROM Visit WHERE Id = :visitId];
         Context c = new Context();
         c.visitId = v.Id; c.visitName = v.Name; c.status = v.demo_p_ESS_Status__c; c.hospital = v.Account.Name; c.accountId = v.AccountId;
         c.ownerId = v.OwnerId; c.ownerName = v.Owner.Name; c.orderId = v.demo_p_Order__c; c.startedOffline = v.demo_p_Started_Offline__c;
+        c.visitDate = v.demo_p_Visit_Date__c; c.orderNumber = v.demo_p_Order__r == null ? null : v.demo_p_Order__r.OrderNumber;
+        c.formType = v.demo_p_Form_Type__c; c.notes = v.demo_p_Notes__c;
+        c.signedBy = v.demo_p_Signed_By__c; c.signerTitle = v.demo_p_Signer_Title__c; c.signedOn = v.demo_p_Signed_On__c;
         c.isCreator = v.OwnerId == UserInfo.getUserId();
         c.isOpen = demo_p_EssService.OPEN.contains(v.demo_p_ESS_Status__c);
 
@@ -99,6 +112,29 @@ public with sharing class demo_p_EssController {
         for (Schema.PicklistEntry p : OrderItem.demo_p_Reason__c.getDescribe().getPicklistValues()) if (p.isActive()) c.reasons.add(p.getValue());
         c.inTransit = [SELECT COUNT() FROM ProductRequest WHERE demo_p_Visit__c = :visitId AND Status IN ('Submitted', 'In Progress')];
         return c;
+    }
+
+    public class PdfFile {
+        @AuraEnabled public Id documentId;
+        @AuraEnabled public String title;
+    }
+
+    /**
+     * Online only (imperative, not cacheable; the Submit tab calls it only while online): the ESS PDF of the current submission,
+     * once demo_p_EssPdfJob has saved it to the visit's Files; null until then.
+     */
+    @AuraEnabled
+    public static PdfFile getEssPdf(Id visitId) {
+        Visit v = [SELECT Id, demo_p_Submitted_On__c FROM Visit WHERE Id = :visitId];
+        for (ContentDocumentLink l : [SELECT ContentDocumentId, ContentDocument.Title, ContentDocument.CreatedDate, ContentDocument.FileExtension
+                                      FROM ContentDocumentLink WHERE LinkedEntityId = :visitId]) {
+            if (demo_p_EssPdfJob.isCurrentPdf(l, v.demo_p_Submitted_On__c)) {
+                PdfFile f = new PdfFile();
+                f.documentId = l.ContentDocumentId; f.title = l.ContentDocument.Title;
+                return f;
+            }
+        }
+        return null;
     }
 
     /** Fresh (not cached) lines for the hub after an add / change / delete. The LDS related-list wire stays for first load and offline. */

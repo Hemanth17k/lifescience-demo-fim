@@ -1,0 +1,19 @@
+<template>
+    <div class="pad">
+        <div class="pad-bar">
+            <div class="pad-modes" role="radiogroup" aria-label="Signature mode">
+                <button type="button" role="radio" class={drawCls} aria-checked={drawChecked} data-mode="draw" onclick={handleMode} disabled={disabled}>Draw</button>
+                <button type="button" role="radio" class={typeCls} aria-checked={typeChecked} data-mode="type" onclick={handleMode} disabled={disabled}>Type</button>
+            </div>
+            <lightning-button class="pad-clear" variant="base" label="Clear" onclick={handleClear} disabled={disabled}></lightning-button>
+        </div>
+        <template lwc:if={isType}>
+            <lightning-input class="pad-typed" label="Type the signature" value={typed} max-length="60" onchange={handleTyped}
+                disabled={disabled}></lightning-input>
+        </template>
+        <!-- fixed drawing size (the Submit panel is display:none until opened, so it is never measured); CSS scales it to the width -->
+        <canvas class={canvasCls} width="600" height="220" aria-label="Signature" onpointerdown={handleDown} onpointermove={handleMove}
+            onpointerup={handleUp} onpointercancel={handleUp} ontouchmove={handleTouchMove}></canvas>
+        <p class="pad-hint slds-text-body_small slds-text-color_weak">{hint}</p>
+    </div>
+</template>

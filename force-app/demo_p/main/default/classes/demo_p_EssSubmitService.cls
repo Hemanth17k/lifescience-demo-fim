@@ -124,6 +124,10 @@ public without sharing class demo_p_EssSubmitService {
         if (bo != null) {
             for (Visit v : visits.values()) demo_p_Notify.bell(new Set<Id>{ bo }, 'ESS submitted — ' + v.Account.Name + ' — ' + v.Owner.Name, null, v.Id);
         }
+
+        // 9. ESS PDF (§4.10): the signature PNG is saved as a file on the visit now; the PDF is rendered, saved to Files and
+        //    emailed by a Queueable after this commit, as the submitting user. Never throws.
+        demo_p_EssPdfJob.enqueue(visits.keySet());
     }
 
     static String key(Id loc, Id product, String lot, String serial) {

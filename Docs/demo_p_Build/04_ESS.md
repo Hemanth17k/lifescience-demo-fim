@@ -33,7 +33,7 @@ Per-line approval runs alongside (Stage 5): Visit.demo_p_Approval_Lines_Pending_
    - The same call inserts one `demo_p_ESS_Co_Owner__c` per co-owner.
    - **Server (`demo_p_EssCoOwnerTrigger` → `demo_p_EssSharingService`)** gives each co-owner **Read** on the Visit and its Order (Manual share; the lines follow the Order). The shares are removed when the row is deleted. Co-owners can be added or removed from the ESS page while it is `New`/`Incomplete`. A co-owner can't be removed while a line uses their stock **(assumed)**.
    - **Server (`demo_p_VisitTrigger` after insert)** creates an Order: RT `demo_p_ESS`, `Draft`, today, **Standard Price Book**, USD, `demo_p_Visit__c`. It links it back on `Visit.demo_p_Order__c`.
-2. **Hub** (`demo_p_essHub`; Visit quick action *Open ESS* + on the ESS record page): tabs **Add Products**, **Replenishment**, **Submit** (renamed 2026-12-12; see §4.8; plain tab bar without the blue box, §4.9). When the status isn't `New`/`Incomplete` it's read-only. It refreshes silently on open (Stage 7 §7.3).
+2. **Hub** (`demo_p_essHub`; Visit quick action *Open ESS* + on the ESS record page): tabs **Add Products**, **Replenishment**, **Submit** (renamed 2026-12-12; see §4.8; plain tab bar without the blue box, §4.9). When the status isn't `New`/`Incomplete` it's read-only. It refreshes silently on open (Stage 7 §7.3), on reconnect and on a page refresh. Since §4.10 the header is the card title only: no "updated" time / refresh icon, no hospital + status line.
 3. **Add Products** (`demo_p_essAddProducts`), as built 2026-12-12 (§4.8):
    - **Capture**: one main **Scan** button (camera, `getBarcodeScanner`, multi-scan, phone) and a small **Add** button to its left for a **Lot / Serial number** input. The input also takes a full barcode (Bluetooth wedge or keyboard + Enter).
    - **Add by lot / serial**: looked up in the primed trunks (mine first, then co-owners'), product unknown. Found → line for that stock row's product, stock owner = the trunk it was found in. Not found → pick the product from the primed catalogue → line labelled **Not in TS Inventory**. A catalogue number typed there asks for the lot / serial of that product.
@@ -51,7 +51,7 @@ Per-line approval runs alongside (Stage 5): Visit.demo_p_Approval_Lines_Pending_
    - The counter only sets `demo_p_Replenish__c` true on N of that product's lines and false on the rest (one unit per line; data model unchanged). + takes the rep's own-trunk lines first, then co-owners'; − goes the other way.
    - Range 0..(lines **in TS Inventory**): the submit's stock recheck switches replenish off for lines it doesn't find (step 6.2), so those lines are never counted and the row says so.
    - Badges: *Needs AD approval* (replenish + one of the 3 reasons); *Not in TS Inventory* (no stock left for it in the stock owner's primed trunk, counting one unit per earlier line like the submit does).
-5. **Submit** (`demo_p_essReview`): units, charge total, lines needing approval, lines not in TS Inventory. **Submit** waits for the Hub's background saves, is blocked while a line failed to save, then `updateRecord` Visit: status `Submitted`, `demo_p_Submitted_Offline__c = !navigator.onLine`.
+5. **Submit** (`demo_p_essReview`, rebuilt in §4.10): VISIT block, all products grouped by product with prices, TOTAL CHARGE, an optional **authorization signature** (full name, title, signature drawn or typed; any one filled makes all three required). **Submit** is always enabled: it validates the signature, silently waits for the Hub's background saves, is blocked (toast) while a line failed to save, then makes **one** `updateRecord` on the Visit: status `Submitted`, `demo_p_Submitted_Offline__c = !navigator.onLine` and the signature fields (one offline draft).
 6. **Server: `demo_p_EssSubmitService.submit(visitIds)`.** Called by `demo_p_VisitTrigger` when the status becomes `Submitted` from `New`/`Incomplete`. It runs in one transaction:
    1. Stamp `demo_p_Submitted_On__c`.
    2. **Stock recheck**: per line, find a row in **the trunk of `demo_p_Stock_Owner__c`** with the same product + lot/serial and quantity > 0. Found: link `demo_p_Stock__c`. Not found: `demo_p_Not_In_Stock__c = true`, `demo_p_Replenish__c = false` (D12).
@@ -68,6 +68,7 @@ Per-line approval runs alongside (Stage 5): Visit.demo_p_Approval_Lines_Pending_
       - `10:42  Replenishment log created — PR-0012 (2 lines)`
       - `10:42  Waiting for AD approval — 1 line`
    8. **Bell to Back Office**: "ESS submitted — <hospital> — <rep>" (D18).
+   9. **ESS PDF** (§4.10): enqueue `demo_p_EssPdfJob` (after the commit, as the submitting user): page `demo_p_EssPdf` → PDF in the visit's Files → emailed to the owner and co-owners.
 7. **Lock** (`demo_p_EssLock`, in the Visit and OrderItem triggers): when the ESS status isn't `New`/`Incomplete`, line insert/update/delete and Visit edits fail with *"This ESS is submitted. Ask back office to change it."*
    - Exempt: custom permission `demo_p_Back_Office` / `demo_p_Approver` (approval fields only), and our services (static bypass).
 8. **SAP panel display** (`demo_p_essSapPanel`, ESS record page): read-only card *Sent to SAP (simulated)* listing the lines of `demo_p_SAP_Log__c`. It comes from an LDS read, so it works offline after sync.
@@ -85,7 +86,8 @@ Per-line approval runs alongside (Stage 5): Visit.demo_p_Approval_Lines_Pending_
 | `demo_p_EssCoOwnerTrigger` + `demo_p_EssSharingService` | Co-owner Read shares on Visit + Order (insert/delete) |
 | `demo_p_essCoOwners` | LWC card on the ESS page: list, add, remove (creator, online, while open) |
 | `demo_p_EssCreateController` | Apex (online): `getMyHospitals()`, `createEss(accountId)` |
-| `demo_p_essCreate`, `demo_p_essHub`, `demo_p_essAddProducts`, `demo_p_essLines`, `demo_p_essReview`, `demo_p_essSapPanel` | LWC |
+| `demo_p_essCreate`, `demo_p_essHub`, `demo_p_essAddProducts`, `demo_p_essLines`, `demo_p_essReview`, `demo_p_essSapPanel`, `demo_p_signaturePad` (§4.10) | LWC |
+| `demo_p_EssPdfJob` (Queueable), `demo_p_EssPdfController` + page `demo_p_EssPdf` (§4.10) | ESS PDF after submit: Files + email |
 | `demo_p_scanLib` (+ `demo_p_gs1`), `demo_p_ui*`, `demo_p_refreshLib` | LWC modules / leaves |
 | `demo_p_ESS_Approval_Needed` | Email template (folder `demo_p_Templates`) |
 | Quick actions `Visit.demo_p_Open_ESS`, `Account.demo_p_New_ESS` | On our layouts |
@@ -286,3 +288,34 @@ Analyzer (`@salesforce/eslint-plugin-lwc-graph-analyzer`): 0 wire-config / primi
 | Cleanup | All test lines deleted. 00001658 left Incomplete with Tara's 2 lines (`…AYbAAM` LGS2403, `…AdRAAU` SNTH0001). Line `802ak00000j75M1AAI` had already been deleted by Tara at 15:00 UTC, before this work. |
 
 **Phone-only checks:** camera scan of the reprinted sheet (all trunk lines resolve, none land on Unknown); co-owner label "From &lt;co-owner&gt;" (00001658 has no co-owner); offline drafts.
+
+## 4.10 Header, Submit tab with signature, ESS PDF (2026-12-12)
+
+**Header (`demo_p_essHub`).** Only the card title "Electronic Sticker Sheet" (and Close in the quick action). Removed: the "updated" time / refresh icon (`c-demo_p_ui-data-age`), the hospital + status line and the hub-level "Saving N changes…" label (each line still shows "Saving…" on Add Products). The silent refresh stays: on open, on reconnect (`onReconnect`) and on pull-to-refresh (`registerRefreshHandler`). The three wire configs are unchanged.
+
+**Submit tab (`demo_p_essReview`, rebuilt).**
+- VISIT: hospital, visit date, rep, co-owners, order number, type, notes (from `getEssContext`, which gained visitDate, orderNumber, formType, notes, signedBy, signerTitle, signedOn; open the ESS online once after the deploy so the primed context has them).
+- ALL PRODUCTS, grouped by product: name, catalogue number, qty; each line lot / serial, expiry, "From &lt;trunk owner&gt;" or "Not in TS Inventory", reason, price ("No charge" for no-charge reasons). Then TOTAL CHARGE only and "The PDF will be emailed."
+- AUTHORIZATION SIGNATURE: Full name, Title and a pad (`demo_p_signaturePad`) with Draw / Type / Clear. Optional, but any one of the three makes all three required; errors show on Submit (field errors + "Add a signature").
+- **Submit ESS** is always enabled. On tap: validate the signature, wait silently for the line saves, stop with a toast if a line failed to save (or there are no lines), then **one** LDS `updateRecord` on the Visit: `demo_p_ESS_Status__c = Submitted`, `demo_p_Submitted_Offline__c`, and when signed `demo_p_Signature__c`, `demo_p_Signed_By__c`, `demo_p_Signer_Title__c`, `demo_p_Signed_On__c`. Offline this is one draft; the server logic runs after sync.
+- Messages: online "ESS submitted. The PDF will be saved in Files and emailed."; offline "ESS saved; it will submit when you are back online. The PDF will follow."
+- Read-only (submitted) ESS: the VISIT/products/total plus "Signed by …" and, online only, **View PDF** (imperative `getEssPdf`, polled 4 s × 30 after an online submit; opens the standard file preview). Offline nothing is called.
+
+**Signature pad.** Fixed 600×220 canvas buffer, pointer events, `touch-action: none`. The PNG is trimmed to the ink, scaled down to fit 360×120, flattened on white; capped at 100,000 characters (error "Signature too large" beyond). Measured: drawn 19,350 chars (PNG 14,494 bytes, 360×115); typed "Dr. Test Signer" 12,450 chars (9,320 bytes, 360×55).
+
+**Fields** (Visit, gen_stage1): `demo_p_Signature__c` LongTextArea(131072, PNG data URL), `demo_p_Signed_By__c` Text(120), `demo_p_Signer_Title__c` Text(120), `demo_p_Signed_On__c` DateTime. FLS via gen_stage2: read on Base, edit on TM / ATM / CS and Admin_Setup. Layouts (ESS + ESS Office): new section "Authorization Signature" with the three text fields; the signature field stays off layouts; action lists unchanged. The two demo_p profiles regenerated by gen_stage2 were not copied back.
+
+**ESS PDF.**
+- `demo_p_EssSubmitService.submit` step 9 calls `demo_p_EssPdfJob.enqueue` (never throws; one job per transaction; queueable-limit guard).
+- In the submit transaction the signature PNG becomes a file on the visit, `Signature_ESS-<number>.png`. **The Visualforce PDF engine does not render `data:` URIs**: any size shows a 48×48 broken-image icon. An early `Blob.toPdf` check counted that icon as an image, a false positive; the first e2e PDF exposed it. The page therefore links the file (`/sfc/servlet.shepherd/version/download/<version>`), which must be committed before the render request fetches it. The controller only uses a signature file created at or after Submitted On; with none, it prints the "Signed by" line without an image.
+- Queueable `demo_p_EssPdfJob` (AllowsCallouts) runs as the submitting user. It renders page `demo_p_EssPdf` (renderAs pdf, controller `demo_p_EssPdfController`, with sharing; user names through a small without-sharing helper) before any DML. It saves a ContentVersion `ESS-<number>_<hospital>_<yyyy-MM-dd>` (`.pdf`) with FirstPublishLocationId = the visit, then emails it (owner + `demo_p_ESS_Co_Owner__c` users, active only, `sendEmail(..., false)`). Outcomes go to the SAP panel: "ESS PDF saved to Files — …", "ESS PDF emailed to N people", or "… not sent / not saved / not created (reason)". It never fails.
+- Idempotent: skipped when the visit already has an `ESS-*.pdf` created at or after Submitted On; a resubmit (new Submitted On) gets a new PDF. In tests `render` returns a dummy blob.
+- Access: `demo_p_EssPdfController` + page on Base and Admin_Setup (gen_stage2).
+
+**Deploys / tests (Demo, 2026-12-12).** Dry runs `0Afak00000wXEnZCAW`, `0Afak00000wXGSnCAO`, `0Afak00000wXKhhCAG`. Deploys (NoTestRun, kill switch OFF→ON around each): `0Afak00000wXEqnCAG` (ours 34/35: the controller's rep name was empty for a test-created runAs user, fixed with the user-name helper), `0Afak00000wXGkXCAW` (ours 35/35 `707ak00002JaL4q`, others 51/51 `707ak00002JbArD`), `0Afak00000wXKkvCAG` (signature file; ours 35/35 `707ak00002Jb1au`, others 51/51 `707ak00002JavPC`). Switch ON after each, confirmed. `demo_p_EssPdfTest` alone: 4/4, coverage `demo_p_EssPdfController` 100%, `demo_p_EssPdfJob` 90%.
+
+**Komaci analyzer.** Wire-config findings 2 before / 2 after (the same pre-existing ones in essCoOwners and essCreate). Review and pad have no wires.
+
+**Headless as Tara (00001658, all writes aborted, visit unchanged).** Header: title only, no data-age chip, no hospital/status line. Submit layout as above, Submit enabled. Rules: name only → title + signature errors, 0 writes; title only → name + signature errors, 0 writes; none → 1 write with status only; drawn → 1 write with all four signature fields; typed → 1 write.
+
+**E2E as Tara (throwaway ESS 00001913, Lakeside, Notes "TEST demo_p submit/PDF check", one unknown-product line).** Created through the New ESS form, signed (drawn), submitted online. The toast and done message appeared, and View PDF showed about 10 s later. The first PDF had the broken-image icon: deleted, the ESS reopened as admin, and Tara resubmitted. Final: PDF `069ak00000UjxCLAAZ` (version `068ak00000Ru7GzAAJ`, 12,643 bytes, created by Tara, first published on the visit). Text: header, the line, TOTAL CHARGE $0.00, "Signed by Dr. Test Signer, Cath Lab Manager, 12 Dec 2026, 10:17 AM PST", footer "demo_p demo"; image XObject 360×115. Signature file `069ak00000UjxAjAAJ`. SAP: "ESS PDF emailed to 1 person" (accepted by `sendEmail`). One earlier email carried the broken-icon PDF.

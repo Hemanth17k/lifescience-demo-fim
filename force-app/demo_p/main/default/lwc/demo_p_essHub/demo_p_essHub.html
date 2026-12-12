@@ -1,20 +1,15 @@
 <template>
+    <!-- header: the ESS label only (2026-12-12): no data-age chip / refresh icon, no hospital + status line. The hub still refreshes
+         silently on open, on reconnect and on a page refresh (registerRefreshHandler); Close comes from the action / viewer. -->
     <lightning-card title="Electronic Sticker Sheet" icon-name="standard:visit_templates">
-        <div slot="actions">
-            <c-demo_p_ui-data-age served-at={servedAt} refreshing={refreshing} offline={offline} onrefresh={refresh}></c-demo_p_ui-data-age>
-        </div>
         <div class="slds-p-horizontal_small">
             <template lwc:if={blockedMessage}>
                 <div class="slds-box slds-box_x-small slds-theme_shade slds-m-vertical_small">{blockedMessage}</div>
                 <div class="slds-m-bottom_small"><lightning-button label="Close" onclick={handleClose}></lightning-button></div>
             </template>
             <template lwc:elseif={showHub}>
-                <p class="slds-text-title_bold">{ctx.hospital} · {status}</p>
                 <template lwc:if={readOnlyReason}>
                     <div class="slds-box slds-box_x-small slds-theme_shade slds-m-vertical_x-small">{readOnlyReason}</div>
-                </template>
-                <template lwc:if={savingLabel}>
-                    <p class="hub-saving slds-text-body_small slds-text-color_weak">{savingLabel}</p>
                 </template>
                 <template lwc:if={busy}><lightning-spinner size="small" alternative-text="Working"></lightning-spinner></template>
                 <!-- plain 3-segment tab bar (lightning-tabset's blue selected / focus box can't be styled from here) -->
@@ -34,7 +29,7 @@
                     <c-demo_p_ess-lines ctx={ctx} lines={lines} editable={editable} onreplenishset={handleReplenishSet}></c-demo_p_ess-lines>
                 </div>
                 <div class={submitPanelCls} role="tabpanel" data-panel="submit" aria-label="Submit">
-                    <c-demo_p_ess-review ctx={ctx} lines={lines} editable={editable} saving={savingCount} failed={failedCount}
+                    <c-demo_p_ess-review ctx={ctx} lines={lines} editable={editable} submitted={submitResult}
                         onsubmit={handleSubmit}></c-demo_p_ess-review>
                 </div>
             </template>

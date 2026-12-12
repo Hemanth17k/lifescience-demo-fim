@@ -115,6 +115,14 @@ field('Visit', { api: 'demo_p_Visit_Type_Name__c', label: 'Visit Type', type: 'F
 field('Visit', { api: 'demo_p_Form_Type__c', label: 'Type', type: 'Text', len: 255 });
 field('Visit', { api: 'demo_p_Notes__c', label: 'Notes', type: 'LongTextArea', len: 32768, lines: 4 });
 field('Visit', { api: 'demo_p_Patient_Details__c', label: 'Patient Details', type: 'LongTextArea', len: 32768, lines: 4 });
+// ESS authorization signature (Submit tab, optional; all three set together with the image). Written by the hub's one submit
+// updateRecord (an offline draft), read by the PDF (demo_p_EssPdf). The image is a trimmed, downscaled PNG data URL (a few KB);
+// it stays off the layouts (too big for a detail field).
+field('Visit', { api: 'demo_p_Signature__c', label: 'Signature', type: 'LongTextArea', len: 131072, lines: 3,
+  desc: 'demo_p lightweight FIM demo: ESS authorization signature, PNG data URL (data:image/png;base64,...)' });
+field('Visit', { api: 'demo_p_Signed_By__c', label: 'Signed By', type: 'Text', len: 120 });
+field('Visit', { api: 'demo_p_Signer_Title__c', label: 'Signer Title', type: 'Text', len: 120 });
+field('Visit', { api: 'demo_p_Signed_On__c', label: 'Signed On', type: 'DateTime' });
 // ---------- Order ----------
 rt('Order', 'demo_p_ESS', 'ESS', [['Status', ['Draft', 'Activated'], 'Draft']]);
 field('Order', { api: 'demo_p_Visit__c', label: 'ESS Visit', type: 'Lookup', to: 'Visit', rel: 'demo_p_ESS_Orders', relLabel: 'ESS Orders' });

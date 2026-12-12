@@ -11,6 +11,11 @@
  * time: each insert also updates the parent Order, so parallel writes would only wait on its row lock).
  * The lines shown are the union of the LDS wire (primed, offline drafts), the online getLines copy and the overlay;
  * no source hides another. One online getLines reconciles after the queue drains.
+ *
+ * Header (2026-12-12, 04_ESS.md §4.10): only the card title; the data-age chip / refresh icon and the hospital + status line are
+ * gone. refresh() still runs on open, on reconnect (onReconnect) and on a page refresh (registerRefreshHandler).
+ * Submit: waits for the queue, then ONE updateRecord on the Visit (status, offline flag and the optional signature), so an
+ * offline submit is a single draft. The server makes the PDF after the status change (demo_p_EssPdfJob).
  */
 import { LightningElement, api, wire } from 'lwc';
 import { ShowToastEvent } from 'lightning/platformShowToastEvent';
@@ -60,6 +65,8 @@ export default class Demo_p_essHub extends LightningElement {
     notice = null;      // { text, cls } last add warning / block, shown on Add Products
     rev = 0;            // bumped whenever the overlay below changes (Maps aren't reactive)
     activeTab = 'add';  // custom tab bar (2026-12-12): Add Products / Replenishment / Submit
+    submitting = false; // in-flight guard: Submit is always enabled, a double tap must not make a second write / draft
+    submitResult = null; // { offline } after this session's submit; the Submit tab shows the done message
 
     // Session overlay + write queue (not reactive; read through rev)
     pendingAdds = new Map(); // clientKey -> { key, productId, fields, state: queued|saving|saved|error, id, error, note }
@@ -134,7 +141,6 @@ export default class Demo_p_essHub extends LightningElement {
     get visit() { return this.visitWire && this.visitWire.data; }
     get visitError() { return this.visitWire && this.visitWire.error; }
     get orderId() { return (this.visit && getFieldValue(this.visit, VISIT_ORDER)) || (this.ctx ? this.ctx.orderId : undefined); }
-    get servedAt() { return this.ctx ? this.ctx.servedAt : null; }
     /** true / false once LDS has the visit; undefined while loading. Fails closed: no record, no access. */
     get isOwner() { return this.visit ? sameId(getFieldValue(this.visit, VISIT_OWNER), USER_ID) : undefined; }
     get blockedMessage() {
@@ -180,22 +186,11 @@ export default class Demo_p_essHub extends LightningElement {
 
     /** Lines for the children (creation order). rev makes the template re-read after overlay changes. */
     get lines() { return this.rev >= 0 ? this.buildLines(false) : []; }
-    get savingCount() {
-        if (this.rev < 0) return 0;
-        let n = this.tasks.length + (this.running ? 1 : 0);
-        for (const e of this.edits.values()) if (e.changed.size) n++;
-        return n;
-    }
     get failedCount() {
         if (this.rev < 0) return 0;
         let n = 0;
         for (const p of this.pendingAdds.values()) if (p.state === 'error') n++;
         return n;
-    }
-    get savingLabel() {
-        const n = this.savingCount;
-        if (!n) return '';
-        return 'Saving ' + n + (n === 1 ? ' change' : ' changes') + (isOnline() ? '…' : ' on this device…');
     }
 
     /**
@@ -563,9 +558,15 @@ export default class Demo_p_essHub extends LightningElement {
         this.touch();
     }
 
-    async handleSubmit() {
-        if (!this.editable) return;
+    /**
+     * Submit tab: the signature was validated there (detail.signature: { name, title, dataUrl } or null).
+     * Silently waits for the line queue; a line that failed to save blocks the submit with a toast. Then one updateRecord.
+     */
+    async handleSubmit(e) {
+        if (!this.editable || this.submitting) return;
+        this.submitting = true;
         this.busy = true;
+        const sig = e && e.detail ? e.detail.signature : null;
         try {
             clearTimeout(this.flushTimer);
             this.flushEdits();
@@ -574,12 +575,27 @@ export default class Demo_p_essHub extends LightningElement {
                 this.toast('Some lines did not save', 'Retry or remove them on Add Products, then submit.', 'error');
                 return;
             }
-            await updateRecord({ fields: { Id: this.recordId, demo_p_ESS_Status__c: 'Submitted', demo_p_Submitted_Offline__c: !isOnline() } });
-            this.toast(isOnline() ? 'ESS submitted' : 'ESS saved; it will submit when you are back online', '', 'success');
+            if (!this.buildLines(false).length) {
+                this.toast('Nothing to submit', 'Add at least one product on Add Products, then submit.', 'warning');
+                return;
+            }
+            const offline = !isOnline();
+            const fields = { Id: this.recordId, demo_p_ESS_Status__c: 'Submitted', demo_p_Submitted_Offline__c: offline };
+            if (sig && sig.dataUrl) {
+                fields.demo_p_Signature__c = sig.dataUrl;
+                fields.demo_p_Signed_By__c = sig.name;
+                fields.demo_p_Signer_Title__c = sig.title;
+                fields.demo_p_Signed_On__c = new Date().toISOString();
+            }
+            await updateRecord({ fields });
+            this.submitResult = { offline };
+            this.toast(offline ? 'ESS saved; it will submit when you are back online. The PDF will follow.'
+                : 'ESS submitted. The PDF will be saved in Files and emailed.', '', 'success');
         } catch (err) {
             this.toast('Could not submit', this.message(err), 'error');
         } finally {
             this.busy = false;
+            this.submitting = false;
             this.refresh();
         }
     }
