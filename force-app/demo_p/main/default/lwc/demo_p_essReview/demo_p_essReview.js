@@ -15,6 +15,8 @@ import getEssPdf from '@salesforce/apex/demo_p_EssController.getEssPdf';
 import { isOnline } from 'c/demo_p_refreshLib';
 
 const DASH = '—';
+const UNKNOWN_NAME = 'Unknown Product';
+const BILLING_PRICES = 'Billing will price the line';
 const POLL_MS = 4000;
 const POLL_TRIES = 30; // about 2 minutes
 const DAY_FMT = { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' };
@@ -83,13 +85,17 @@ export default class Demo_p_essReview extends NavigationMixin(LightningElement) 
     get notes() { return (this.ctx && this.ctx.notes) || DASH; }
 
     // ---------- ALL PRODUCTS ----------
+    // Unknown-product lines (unmatched barcodes): shown as "Unknown Product" without a catalogue number; Billing prices
+    // them, so they show "Billing will price the line" and stay out of the total (same rule as the PDF).
     get groups() {
         const by = new Map();
         for (const l of this.lines || []) {
-            const k = l.productId || l.name;
+            const k = l.unknownProduct ? 'UNKNOWN' : l.productId || l.name;
             let g = by.get(k);
             if (!g) {
-                g = { key: String(k), name: l.name || 'Product', catalogNumber: l.catalogNumber || DASH, qty: 0, lines: [] };
+                g = l.unknownProduct
+                    ? { key: 'UNKNOWN', name: UNKNOWN_NAME, catalogNumber: '', unknown: true, qty: 0, lines: [] }
+                    : { key: String(k), name: l.name || 'Product', catalogNumber: l.catalogNumber || DASH, unknown: false, qty: 0, lines: [] };
                 by.set(k, g);
             }
             g.qty += 1;
@@ -100,15 +106,16 @@ export default class Demo_p_essReview extends NavigationMixin(LightningElement) 
                 sourceLabel: l.inTrunk ? l.fromLabel || 'From ' + (l.stockLabel || 'trunk') : 'Not in TS Inventory',
                 sourceCls: l.inTrunk ? 'ln-sub' : 'ln-sub ln-warn',
                 reason: l.reason || DASH,
-                priceLabel: l.noCharge ? 'No charge' : money(l.unitPrice)
+                priceLabel: l.unknownProduct ? BILLING_PRICES : l.noCharge ? 'No charge' : money(l.unitPrice)
             });
         }
-        return [...by.values()].sort((a, b) => a.name.localeCompare(b.name));
+        return [...by.values()].sort((a, b) => (a.unknown === b.unknown ? a.name.localeCompare(b.name) : a.unknown ? 1 : -1));
     }
     get hasGroups() { return (this.lines || []).length > 0; }
     get totalCharge() {
-        return money((this.lines || []).filter((l) => !l.noCharge).reduce((s, l) => s + (Number(l.unitPrice) || 0), 0));
+        return money((this.lines || []).filter((l) => !l.noCharge && !l.unknownProduct).reduce((s, l) => s + (Number(l.unitPrice) || 0), 0));
     }
+    get hasBillingPriced() { return (this.lines || []).some((l) => l.unknownProduct); }
 
     // ---------- after submit / read-only ----------
     get showDone() { return !!this._submitted; }

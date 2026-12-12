@@ -1,8 +1,9 @@
 /**
  * demo_p ESS "Replenishment" tab: one counter per product = how many of its units to replenish.
  * Data model unchanged: the counter sets demo_p_Replenish__c on N of that product's lines (one unit per line).
- * - Only lines in TS Inventory count: at submit the server switches replenish off for a line its stock recheck
- *   doesn't find in the stock owner's trunk (demo_p_EssSubmitService), so the range is 0..(lines in TS Inventory).
+ * - Every line of the product counts, also lines "Not in TS Inventory" (2026-12-12: reps can replenish everything);
+ *   the range is 0..(lines of the product). The submit keeps replenish on such lines and requests them for the
+ *   stock owner's trunk (demo_p_EssSubmitService / demo_p_ReplenishmentService).
  * - + switches on the rep's own-trunk lines first, then co-owners'; - switches off in the reverse order.
  * - Lines on the UNKNOWN product (unmatched barcodes) are not listed: they are never replenished.
  * - One "Replenish" toggle (2026-12-12, replaces Replenish all / none): on = every counter at its max, off = all at 0.
@@ -20,14 +21,14 @@ export default class Demo_p_essLines extends LightningElement {
     get shown() { return (this.lines || []).filter((l) => !l.unknownProduct); }
     get noLines() { return !this.lines || this.lines.length === 0; }
     get isEmpty() { return this.shown.length === 0; }
-    get eligibleAll() { return this.shown.filter((l) => l.inTrunk); }
+    get eligibleAll() { return this.shown; }
     get onCount() { return this.eligibleAll.filter((l) => l.replenish).length; }
     /** On only when every counter is at its max (and there is something to replenish). */
     get allOn() { const n = this.eligibleAll.length; return n > 0 && this.onCount === n; }
     get toggleDisabled() { return !this.editable || this.eligibleAll.length === 0; }
     get summary() {
         const n = this.eligibleAll.length;
-        if (!n) return 'Nothing in TS Inventory to replenish';
+        if (!n) return 'Nothing to replenish';
         return 'Replenish ' + this.onCount + ' of ' + n + (n === 1 ? ' unit' : ' units');
     }
 
@@ -42,7 +43,7 @@ export default class Demo_p_essLines extends LightningElement {
     eligible(productId) {
         const own = [], other = [];
         for (const l of this.shown) {
-            if (l.productId !== productId || !l.inTrunk) continue;
+            if (l.productId !== productId) continue;
             (l.ownTrunk ? own : other).push(l);
         }
         return [...own, ...other];
@@ -59,7 +60,6 @@ export default class Demo_p_essLines extends LightningElement {
             const all = byProduct.get(pid);
             const elig = this.eligible(pid);
             const on = elig.filter((l) => l.replenish).length;
-            const notInTs = all.length - elig.length;
             const approval = elig.filter((l) => l.replenish && l.needsApproval).length;
             const parts = [all.length + (all.length === 1 ? ' unit' : ' units') + ' used', 'replenish ' + on + ' of ' + elig.length];
             return {
@@ -68,7 +68,6 @@ export default class Demo_p_essLines extends LightningElement {
                 on,
                 max: elig.length,
                 summary: parts.join(' · '),
-                notInTsLabel: notInTs ? notInTs + (notInTs === 1 ? ' unit is' : ' units are') + ' not in TS Inventory and won\'t be replenished' : '',
                 approvalLabel: approval ? approval + ' need' + (approval === 1 ? 's' : '') + ' AD approval' : '',
                 minusDisabled: !this.editable || on === 0,
                 plusDisabled: !this.editable || on >= elig.length
@@ -88,12 +87,12 @@ export default class Demo_p_essLines extends LightningElement {
         const next = this.eligible(pid).find((l) => !l.replenish);
         if (next) this.fire([{ key: next.key, replenish: true }]);
     }
-    /** On: every line in TS Inventory replenished (counters at max). Off: none (all counters 0). Hidden lines are cleared too. */
+    /** On: every line replenished (counters at max). Off: none (all counters 0). Unknown-product lines (hidden) stay / become off. */
     handleToggle(e) {
         const on = !!e.detail.checked;
         const changes = [];
         for (const l of this.lines || []) {
-            const want = on && l.inTrunk && !l.unknownProduct;
+            const want = on && !l.unknownProduct;
             if (!!l.replenish !== want) changes.push({ key: l.key, replenish: want });
         }
         if (changes.length && this.editable) this.fire(changes);

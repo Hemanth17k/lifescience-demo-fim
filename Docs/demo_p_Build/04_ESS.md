@@ -49,12 +49,12 @@ Per-line approval runs alongside (Stage 5): Visit.demo_p_Approval_Lines_Pending_
    - On the first line the Hub sets `Incomplete` and `demo_p_Started_Offline__c = !navigator.onLine`.
 4. **Replenishment** (`demo_p_essLines`, repurposed 2026-12-12): one row per product with a − / + counter = units to replenish, plus one **Replenish** toggle (replaced *Replenish all* / *Replenish none*, §4.9). `UNKNOWN` lines are not listed.
    - The counter only sets `demo_p_Replenish__c` true on N of that product's lines and false on the rest (one unit per line; data model unchanged). + takes the rep's own-trunk lines first, then co-owners'; − goes the other way.
-   - Range 0..(lines **in TS Inventory**): the submit's stock recheck switches replenish off for lines it doesn't find (step 6.2), so those lines are never counted and the row says so.
-   - Badges: *Needs AD approval* (replenish + one of the 3 reasons); *Not in TS Inventory* (no stock left for it in the stock owner's primed trunk, counting one unit per earlier line like the submit does).
+   - Range 0..(all lines of the product), **including lines Not in TS Inventory** (§4.11, 2026-12-12: reps can replenish everything). Before §4.11 only lines in TS Inventory counted. New lines default to replenish on, except `UNKNOWN` (never replenished).
+   - Badge: *Needs AD approval* (replenish + one of the 3 reasons, whatever the trunk). Not-in-TS lines show no "won't be replenished" note any more.
 5. **Submit** (`demo_p_essReview`, rebuilt in §4.10): VISIT block, all products grouped by product with prices, TOTAL CHARGE, an optional **authorization signature** (full name, title, signature drawn or typed; any one filled makes all three required). **Submit** is always enabled: it validates the signature, silently waits for the Hub's background saves, is blocked (toast) while a line failed to save, then makes **one** `updateRecord` on the Visit: status `Submitted`, `demo_p_Submitted_Offline__c = !navigator.onLine` and the signature fields (one offline draft).
 6. **Server: `demo_p_EssSubmitService.submit(visitIds)`.** Called by `demo_p_VisitTrigger` when the status becomes `Submitted` from `New`/`Incomplete`. It runs in one transaction:
    1. Stamp `demo_p_Submitted_On__c`.
-   2. **Stock recheck**: per line, find a row in **the trunk of `demo_p_Stock_Owner__c`** with the same product + lot/serial and quantity > 0. Found: link `demo_p_Stock__c`. Not found: `demo_p_Not_In_Stock__c = true`, `demo_p_Replenish__c = false` (D12).
+   2. **Stock recheck**: per line, find a row in **the trunk of `demo_p_Stock_Owner__c`** with the same product + lot/serial and quantity > 0. Found: link `demo_p_Stock__c`. Not found: `demo_p_Not_In_Stock__c = true`; replenish stays as the rep set it (§4.11; it was switched off before, D12), except on the `UNKNOWN` product (always off). Such lines are requested for the trunk of their stock owner, which defaults to the visit owner (the rep).
    3. **Consume** (D10): each linked row quantity − 1, in whichever trunk it sits. The service is `without sharing`, because the creator only has Read on a co-owner's trunk. ProductItem follows.
    4. **Price**: no-charge reasons → `UnitPrice = 0`.
    5. **Approval split** (D13): replenish lines with an approval reason → `demo_p_Approval_Status__c = Pending`; others → `Not Required`.
@@ -333,3 +333,54 @@ Analyzer (`@salesforce/eslint-plugin-lwc-graph-analyzer`): 0 wire-config / primi
 **Headless as Tara (00001658, all writes aborted, visit unchanged).** Header: title only, no data-age chip, no hospital/status line. Submit layout as above, Submit enabled. Rules: name only → title + signature errors, 0 writes; title only → name + signature errors, 0 writes; none → 1 write with status only; drawn → 1 write with all four signature fields; typed → 1 write.
 
 **E2E as Tara (throwaway ESS 00001913, Lakeside, Notes "TEST demo_p submit/PDF check", one unknown-product line).** Created through the New ESS form, signed (drawn), submitted online. The toast and done message appeared, and View PDF showed about 10 s later. The first PDF had the broken-image icon: deleted, the ESS reopened as admin, and Tara resubmitted. Final: PDF `069ak00000UjxCLAAZ` (version `068ak00000Ru7GzAAJ`, 12,643 bytes, created by Tara, first published on the visit). Text: header, the line, TOTAL CHARGE $0.00, "Signed by Dr. Test Signer, Cath Lab Manager, 12 Dec 2026, 10:17 AM PST", footer "demo_p demo"; image XObject 360×115. Signature file `069ak00000UjxAjAAJ`. SAP: "ESS PDF emailed to 1 person" (accepted by `sendEmail`). One earlier email carried the broken-icon PDF.
+
+## 4.11 Customer-facing PDF, unknown products, replenish everything (2026-12-13)
+
+**ESS PDF = "ESS Summary Report"** (page `demo_p_EssPdf`, controller `demo_p_EssPdfController`). It replaces the §4.10 layout and is customer-facing. The layout follows the user's reference; no client name, logo, address or wording is copied.
+- Header: left "Demo" (no logo, no address); right "ESS Summary Report" and "ESS #: &lt;number&gt;".
+- Account: hospital name and billing address (street lines; "City, State"; postal code; country; blank parts left out). Right of it: "Date:" with the visit date (yyyy-MM-dd).
+- Products, one row per line: Product Code (catalogue number), TS Owner (stock owner's name), Product Description, Lot / Serial Number, Reason for Charge, Qty, Unit Price ("No charge" for no-charge reasons). Then a right-aligned "Total".
+- Facility Signature: Name, Title, Signed (date/time), the signature image; "Not signed" when unsigned.
+- "Demo Representative(s)": Primary Owner, Co-owner(s).
+- Footer: "Confidential – pricing shown is for reference and may be subject to change. · Demo".
+- Never printed: order number, notes, form type, patient details, replenish / approval, Not-in-TS flags, raw scan text, status, offline flags.
+- The user's review (2026-12-13) changed: "Goods total" → "Total"; TS Location column removed; "Item Number" → "Product Code"; Sold-To block removed; "Procedure Date" → "Date"; footer "demo_p demo" → "Demo". Sold-To and TS Location were also taken out of the controller.
+- User names come from a small without-sharing lookup; the visit and lines are read with sharing.
+
+**Unknown products (`UNKNOWN` catalogue number, unmatched barcodes)**, on the Submit tab and in the PDF:
+- shown as "Unknown Product", with no catalogue number / product code;
+- price "Billing will price the line";
+- left out of the total, with "Excludes lines to be priced by Billing" under it.
+
+The PDF also leaves the lot cell blank: for these lines it holds the raw scan. The Submit tab (rep-facing) still shows it.
+
+**Replenish everything** (user decision; approvals: `05_Approvals_and_Back_Office.md` §5.2/§5.4):
+- `demo_p_essLines`: counters and the Replenish toggle cover all lines of a product, including Not in TS Inventory. The "won't be replenished" note is gone; with no lines the summary says "Nothing to replenish". `UNKNOWN` lines stay hidden and are always switched off.
+- `demo_p_essAddProducts`: new lines default to replenish **on** unless unknown (it was on only when found in a trunk), so a new not-in-TS line doesn't turn the toggle off. `demo_p_essHub`: *Needs AD approval* = replenish + approval reason, whatever the trunk, never on `UNKNOWN`.
+- `demo_p_EssSubmitService`: a line not found in the stock owner's trunk gets `Not_In_Stock = true` and `Stock = null`, but keeps replenish (only `UNKNOWN` is cleared). The approval split is unchanged. `demo_p_ReplenishmentService.raise` sends such lines to the stock owner's trunk (default: the visit owner). A line whose owner has no trunk now gets a SAP note, "Replenishment not requested — n lines: no trunk for the stock owner", instead of being dropped silently.
+- Tests:
+  - `demo_p_EssTest.notInTsLinesReplenishToo`: a not-in-TS charge line gives a request line to the rep's trunk at submit; a not-in-TS Evaluation line goes Pending, then gets a request after AD approval; UNKNOWN stays off.
+  - `demo_p_EssTest.replenishWithoutTrunkIsReported`.
+
+**Deploys / tests.**
+
+| Step | Id / result |
+|---|---|
+| Signature font (static resources + pad, §4.10) | `0Afak00000wXMefCAG`, NoTestRun, kill switch untouched |
+| Batch (PDF layout, unknown products, replenish everything) | dry run `0Afak00000wXOVBCA4`; deploy `0Afak00000wXOerCAG`; ours 37/37 `707ak00002Jat40`; others 51/51 `707ak00002Jb9rk` |
+| Page CSS (right-aligned Qty / Unit Price headers) | `0Afak00000wXQAPCA4`, NoTestRun, page only |
+| User's PDF review | dry run `0Afak00000wXJDmCAO`; deploy `0Afak00000wXRODCA4`; ours 37/37 `707ak00002JboEp`; others 51/51 `707ak00002JbJ5E` |
+| Kill switch | OFF → ON around each Apex deploy, confirmed ON |
+| Coverage (EssPdfTest + EssTest) | EssPdfController 100%, EssPdfJob 90%, EssSubmitService 95%, ReplenishmentService 99%, EssService 98% |
+
+Komaci: still the same 2 pre-existing wire-config findings, none new. Non-wire warnings: essLines 10→9, essReview 27→30, signaturePad 1→5 (getters / module constants), essHub and essAddProducts unchanged.
+
+**E2E as Tara, second throwaway ESS 00001992** (Lakeside, Notes "TEST demo_p submit/PDF check"):
+- Lines: Microcatheter 021 with lot ZZPDF2 (not in TS) and an unknown GS1.
+- The Replenishment tab counted the not-in-TS line ("replenish 1 of 1"). The toggle was switched off for the test, so no ProductRequest was raised.
+- Submit tab: "Unknown Product", "Billing will price the line", total $450.00, the excludes note.
+- Typed signature (`data-font=ready`), submitted online. View PDF appeared after about 8 s.
+- After the review, the PDF was regenerated by the job: old PDF deleted, job enqueued by the admin. Final PDF `069ak00000UjyGTAAZ` (version `068ak00000Ru8L7AAJ`).
+- Text check: every required label and value is present; none of Sold-To, TS Location, Item Number, Procedure Date, Goods total, demo_p, UNKNOWN, Not in TS, order number, raw barcode or notes appears.
+- Signature image 360×77 (Great Vibes). Signature file `069ak00000Ujxx7AAB`.
+- The billing address is blank because the Lakeside account has none in the org. The address code is covered by `demo_p_EssPdfTest`.

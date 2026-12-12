@@ -21,7 +21,7 @@
                         <span class="grp-name">{g.name}</span>
                         <span class="grp-qty">Qty {g.qty}</span>
                     </div>
-                    <div class="grp-cat">Cat. No. {g.catalogNumber}</div>
+                    <template lwc:if={g.catalogNumber}><div class="grp-cat">Cat. No. {g.catalogNumber}</div></template>
                     <template for:each={g.lines} for:item="l">
                         <div key={l.key} class="ln">
                             <div class="ln-top">
@@ -44,6 +44,7 @@
             <span>Total charge</span>
             <span class="total-value">{totalCharge}</span>
         </div>
+        <template lwc:if={hasBillingPriced}><p class="total-note">Excludes lines to be priced by Billing</p></template>
 
         <template lwc:if={showDone}>
             <!-- after this session's submit -->

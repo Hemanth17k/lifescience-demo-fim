@@ -151,7 +151,7 @@ export default class Demo_p_essAddProducts extends LightningElement {
         this.addLine(r.product, lot, serial, r.expiry, findStockInTrunks(this.trunks, r.product.productId, lot, serial, this.owner));
     }
 
-    /** hit = { row, trunk } from a primed trunk, or null (line marked Not in TS Inventory, not replenished). */
+    /** hit = { row, trunk } from a primed trunk, or null (line marked Not in TS Inventory; still replenished, to the stock owner's trunk). */
     addLine(product, lot, serial, expiry, hit, isUnknown = false) {
         if (!this.editable) return;
         const fields = {
@@ -164,7 +164,7 @@ export default class Demo_p_essAddProducts extends LightningElement {
             // the trunk the unit was found in: the submit rechecks and replenishes that trunk
             demo_p_Stock_Owner__c: hit ? hit.trunk.ownerId : this.owner,
             demo_p_Reason__c: DEFAULT_REASON,
-            demo_p_Replenish__c: !!hit,
+            demo_p_Replenish__c: !isUnknown, // every real product replenishes by default; unmatched barcodes never
             demo_p_Client_Key__c: newKey()
         };
         this.fire('addline', { fields, productId: product.productId, unknown: isUnknown });

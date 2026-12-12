@@ -106,6 +106,14 @@ private class demo_p_EssPdfTest {
     static void pageShowsVisitLinesTotalAndSignature() {
         User tm = u('dptm'), cs = u('dpcs');
         Id visitId = openEss(tm, cs);
+        Visit v0 = [SELECT Name, demo_p_Order__c, demo_p_Visit_Date__c FROM Visit WHERE Id = :visitId];
+        // + a unit from the co-owner's trunk (TS owner name comes through the without-sharing lookup) and an unmatched barcode
+        demo_p_Non_Serialized_Product__c csRow = [SELECT Id, demo_p_Location__r.Name FROM demo_p_Non_Serialized_Product__c WHERE demo_p_Lot_Number__c = 'LMC2406' LIMIT 1];
+        OrderItem mc = line(v0.demo_p_Order__c, 'DP-MC021', 'LMC2406', 'Invoice at Best Price - Charge');
+        mc.demo_p_Stock__c = csRow.Id;
+        mc.demo_p_Stock_Owner__c = cs.Id;
+        insert new List<OrderItem>{ mc, line(v0.demo_p_Order__c, 'UNKNOWN', 'RAWSCAN0001', 'Invoice at Best Price - Charge') };
+        Decimal mcPrice = [SELECT UnitPrice FROM PricebookEntry WHERE Product2.demo_p_Catalog_Number__c = 'DP-MC021' AND Pricebook2Id = :Test.getStandardPricebookId()].UnitPrice;
         demo_p_EssLock.withBypass(new List<Visit>{ new Visit(Id = visitId, demo_p_Signature__c = PNG, demo_p_Signed_By__c = 'Dr. Jane Roe',
                                                              demo_p_Signer_Title__c = 'Head of Cath Lab', demo_p_Signed_On__c = System.now()) });
         Test.setCurrentPage(Page.demo_p_EssPdf);
@@ -113,32 +121,44 @@ private class demo_p_EssPdfTest {
         System.runAs(tm) {
             demo_p_EssPdfController c = new demo_p_EssPdfController();
             System.assert(c.found);
-            System.assertEquals(tm.Name, c.rep);
+            System.assertEquals('Demo', c.company);
+            System.assertEquals(v0.Name, c.essNumber);
+            System.assertEquals(tm.Name, c.primaryOwner);
             System.assertEquals(cs.Name, c.coOwners);
-            System.assertNotEquals('-', c.orderNumber);
-            System.assertEquals(2, c.groups.size(), 'grouped by product');
-            Integer units = 0;
-            for (demo_p_EssPdfController.ProductGroup g : c.groups) { units += g.qty; System.assertEquals(g.qty, g.lines.size()); }
-            System.assertEquals(3, units);
-            System.assertEquals('$2,400.00', c.totalCharge, 'two charge lines at 1,200; the no-charge line counts 0');
-            Boolean sawNoCharge = false;
-            for (demo_p_EssPdfController.ProductGroup g : c.groups) for (demo_p_EssPdfController.Line l : g.lines) {
-                if (l.price == 'No charge') sawNoCharge = true;
-                System.assert(l.source.startsWith('From ') || l.source == 'Not in TS Inventory', l.source);
-                System.assert(l.ident.startsWith('Lot '), l.ident);
+            System.assertEquals(demo_p_EssPdfController.iso(v0.demo_p_Visit_Date__c), c.procedureDate);
+            System.assertNotEquals(null, c.accountName);
+            System.assertEquals(5, c.rows.size(), 'one row per line');
+            System.assertEquals(demo_p_EssPdfController.money(2400 + mcPrice), c.goodsTotal, 'two charge lines at 1,200 + the MC021 unit; no-charge and unknown lines count 0');
+            System.assert(c.excludesBilling);
+            demo_p_EssPdfController.Row last = c.rows[c.rows.size() - 1];
+            System.assertEquals('Unknown Product', last.description, 'unknown products last');
+            System.assertEquals('', last.productCode);
+            System.assertEquals('', last.lotOrSerial, 'the raw barcode is not printed');
+            System.assertEquals('Billing will price the line', last.unitPrice);
+            Boolean sawNoCharge = false, sawCoOwnerTrunk = false;
+            for (demo_p_EssPdfController.Row r : c.rows) {
+                System.assertEquals(1, r.qty);
+                if (r.unitPrice == 'No charge') sawNoCharge = true;
+                if (r.lotOrSerial == 'LMC2406') {
+                    sawCoOwnerTrunk = true;
+                    System.assertEquals(cs.Name, r.tsOwner);
+                    System.assertEquals('DP-MC021', r.productCode);
+                }
             }
-            System.assert(sawNoCharge);
+            System.assert(sawNoCharge && sawCoOwnerTrunk);
             System.assert(c.signed);
+            System.assertEquals('Dr. Jane Roe', c.signerName);
+            System.assertEquals('Head of Cath Lab', c.signerTitle);
+            System.assertNotEquals('-', c.signedOn);
             System.assertEquals(null, c.signatureSrc, 'no signature file yet: no image, never a data: URI');
             System.assertEquals(60, c.signatureWidth, 'PNG width read from IHDR, not scaled up');
             System.assertEquals(20, c.signatureHeight);
-            System.assert(c.signedLine.startsWith('Signed by Dr. Jane Roe, Head of Cath Lab, '), c.signedLine);
             demo_p_EssPdfJob.saveSignatures(new Set<Id>{ visitId });
             System.assert(new demo_p_EssPdfController().signatureSrc.startsWith(SIG_URL), 'the signature file is linked');
 
             // getEssContext carries the Submit tab's VISIT block
             demo_p_EssController.Context ctx = demo_p_EssController.getEssContext(visitId);
-            System.assertEquals(c.orderNumber, ctx.orderNumber);
+            System.assertNotEquals(null, ctx.orderNumber);
             System.assertNotEquals(null, ctx.visitDate);
             System.assertEquals('Dr. Jane Roe', ctx.signedBy);
         }
@@ -157,6 +177,12 @@ private class demo_p_EssPdfTest {
         System.assertEquals('-$12.00', demo_p_EssPdfController.money(-12));
         System.assertEquals('-', demo_p_EssPdfController.day(null));
         System.assertEquals('5 Jan 2027', demo_p_EssPdfController.day(Date.newInstance(2027, 1, 5)));
+        System.assertEquals('2027-01-05', demo_p_EssPdfController.iso(Date.newInstance(2027, 1, 5)));
+        System.assertEquals('-', demo_p_EssPdfController.iso(null));
+        System.assertEquals(new List<String>{ '1 Main St', 'Suite 2', 'Springfield, IL', '62701', 'United States' },
+            demo_p_EssPdfController.address(new Account(BillingStreet = '1 Main St\nSuite 2', BillingCity = 'Springfield', BillingState = 'IL',
+                                                        BillingPostalCode = '62701', BillingCountry = 'United States')));
+        System.assertEquals(0, demo_p_EssPdfController.address(new Account()).size());
         List<Integer> fallback = demo_p_EssPdfController.pngSize('bm90IGEgcG5n');
         System.assertEquals(2, fallback.size());
 

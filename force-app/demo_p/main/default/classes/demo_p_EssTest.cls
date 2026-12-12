@@ -106,6 +106,65 @@ private class demo_p_EssTest {
         System.assert([SELECT RecordId, HasReadAccess FROM UserRecordAccess WHERE UserId = :cs.Id AND RecordId = :visitId].HasReadAccess);
     }
 
+    /** 2026-12-12: lines not found in TS Inventory replenish too (to the stock owner's trunk); only UNKNOWN never does. */
+    @IsTest
+    static void notInTsLinesReplenishToo() {
+        User tm = u('dptm'), ad = u('dpad');
+        Id visitId;
+        System.runAs(tm) { visitId = demo_p_EssCreateController.createEss(hosp('HOSP-A'), new List<Id>()); }
+        Id orderId = [SELECT demo_p_Order__c FROM Visit WHERE Id = :visitId].demo_p_Order__c;
+        System.runAs(tm) {
+            insert new List<OrderItem>{
+                line(orderId, 'DP-ASP6F', 'ZZNOTINTRUNK1', null, 'Invoice at Best Price - Charge', null), // replenished at submit
+                line(orderId, 'DP-GS8F', 'ZZNOTINTRUNK2', null, 'Evaluation - No Charge', null),          // waits for the AD
+                line(orderId, 'UNKNOWN', 'RAWBARCODE999', null, 'Invoice at Best Price - Charge', null) }; // never replenished
+        }
+        Test.startTest();
+        System.runAs(tm) { update new Visit(Id = visitId, demo_p_ESS_Status__c = 'Submitted'); }
+        Test.stopTest();
+
+        Map<String, OrderItem> byLot = new Map<String, OrderItem>();
+        for (OrderItem l : [SELECT Id, demo_p_Lot_Number__c, demo_p_Not_In_Stock__c, demo_p_Replenish__c, demo_p_Approval_Status__c, demo_p_Stock_Owner__c
+                            FROM OrderItem WHERE OrderId = :orderId]) byLot.put(l.demo_p_Lot_Number__c, l);
+        OrderItem charge = byLot.get('ZZNOTINTRUNK1'), eval = byLot.get('ZZNOTINTRUNK2'), unknown = byLot.get('RAWBARCODE999');
+        System.assert(charge.demo_p_Not_In_Stock__c && charge.demo_p_Replenish__c, 'not in TS, still replenished');
+        System.assertEquals('Not Required', charge.demo_p_Approval_Status__c);
+        System.assertEquals(tm.Id, charge.demo_p_Stock_Owner__c, 'stock owner defaults to the visit owner');
+        System.assert(eval.demo_p_Not_In_Stock__c && eval.demo_p_Replenish__c);
+        System.assertEquals('Pending', eval.demo_p_Approval_Status__c, 'approval reason + replenish needs the AD, whatever the trunk');
+        System.assert(unknown.demo_p_Not_In_Stock__c && !unknown.demo_p_Replenish__c, 'UNKNOWN is never replenished');
+
+        Id tmTrunk = demo_p_ReplenishmentService.trunksByRep(new Set<Id>{ tm.Id }).get(tm.Id);
+        List<ProductRequestLineItem> items = [SELECT demo_p_Order_Product__c, Parent.DestinationLocationId FROM ProductRequestLineItem WHERE Parent.demo_p_Visit__c = :visitId];
+        System.assertEquals(1, items.size(), 'only the charge line before the AD decides');
+        System.assertEquals(charge.Id, items[0].demo_p_Order_Product__c);
+        System.assertEquals(tmTrunk, items[0].Parent.DestinationLocationId, 'to the rep trunk');
+        System.assertEquals(1, [SELECT demo_p_Approval_Lines_Pending__c FROM Visit WHERE Id = :visitId].demo_p_Approval_Lines_Pending__c);
+
+        demo_p_EssApprovalService.Decision d = new demo_p_EssApprovalService.Decision();
+        d.lineId = eval.Id; d.approve = true; d.comment = 'ok';
+        System.runAs(ad) { demo_p_EssApprovalController.decide(visitId, new List<demo_p_EssApprovalService.Decision>{ d }); }
+        items = [SELECT demo_p_Order_Product__c, Parent.DestinationLocationId FROM ProductRequestLineItem WHERE Parent.demo_p_Visit__c = :visitId];
+        System.assertEquals(2, items.size(), 'the approved not-in-TS line is requested too');
+        for (ProductRequestLineItem i : items) System.assertEquals(tmTrunk, i.Parent.DestinationLocationId);
+        String log = [SELECT demo_p_SAP_Log__c FROM Visit WHERE Id = :visitId].demo_p_SAP_Log__c;
+        System.assert(!log.contains('no trunk'), log);
+    }
+
+    /** A replenished line whose stock owner has no trunk is reported on the SAP panel, never dropped silently. */
+    @IsTest
+    static void replenishWithoutTrunkIsReported() {
+        User tm = u('dptm');
+        Id visitId;
+        System.runAs(tm) { visitId = demo_p_EssCreateController.createEss(hosp('HOSP-A'), new List<Id>()); }
+        Id orderId = [SELECT demo_p_Order__c FROM Visit WHERE Id = :visitId].demo_p_Order__c;
+        // in memory: the running admin has no trunk (lines on an ESS only take the rep or co-owners as stock owner)
+        OrderItem l = new OrderItem(OrderId = orderId, Product2Id = pbe('DP-ASP6F').Product2Id, demo_p_Stock_Owner__c = UserInfo.getUserId());
+        Map<Id, List<String>> sap = demo_p_ReplenishmentService.raise(new List<OrderItem>{ l }, new Map<Id, Id>{ orderId => visitId }, null);
+        System.assertEquals('Replenishment not requested — 1 line: no trunk for the stock owner', sap.get(visitId)[0]);
+        System.assertEquals(0, [SELECT COUNT() FROM ProductRequest WHERE demo_p_Visit__c = :visitId]);
+    }
+
     @IsTest
     static void coOwnerRules() {
         User tm = u('dptm'), atm = u('dpatm');

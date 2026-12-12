@@ -8,7 +8,7 @@ public without sharing class demo_p_EssSubmitService {
     public static void submit(Set<Id> visitIds) {
         Map<Id, Visit> visits = new Map<Id, Visit>([SELECT Id, OwnerId, Owner.Name, AccountId, Account.Name, demo_p_SAP_Log__c, demo_p_Order__c
                                                     FROM Visit WHERE Id IN :visitIds]);
-        List<OrderItem> lines = [SELECT Id, OrderId, Order.demo_p_Visit__c, Product2Id, Product2.Name, UnitPrice, demo_p_Reason__c,
+        List<OrderItem> lines = [SELECT Id, OrderId, Order.demo_p_Visit__c, Product2Id, Product2.Name, Product2.demo_p_Catalog_Number__c, UnitPrice, demo_p_Reason__c,
                                  demo_p_Replenish__c, demo_p_Lot_Number__c, demo_p_Serial_Number__c, demo_p_Stock__c, demo_p_Stock_Owner__c
                                  FROM OrderItem WHERE Order.demo_p_Visit__c IN :visitIds ORDER BY CreatedDate];
         Map<Id, Id> visitByOrder = new Map<Id, Id>();
@@ -45,9 +45,11 @@ public without sharing class demo_p_EssSubmitService {
                 }
             }
             if (hit == null) {
+                // not in the stock owner's trunk: still replenishable (to that trunk) when the rep asked for it (2026-12-12);
+                // only the UNKNOWN product (unmatched barcode) is never replenished: there is no real product to send
                 l.demo_p_Stock__c = null;
                 l.demo_p_Not_In_Stock__c = true;
-                l.demo_p_Replenish__c = false;
+                if (l.Product2.demo_p_Catalog_Number__c == demo_p_EssService.UNKNOWN_CATALOG) l.demo_p_Replenish__c = false;
             } else {
                 l.demo_p_Stock__c = hit.Id;
                 l.demo_p_Not_In_Stock__c = false;

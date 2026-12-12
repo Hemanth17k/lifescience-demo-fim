@@ -1,6 +1,7 @@
 /**
  * demo_p lightweight FIM demo, Stages 4-5: replenishment ProductRequests.
- * raise: one request per stock owner's trunk, one line per unit. ship / receive: back office (or the scenario job).
+ * raise: one request per stock owner's trunk, one line per unit (also for lines not found in TS Inventory: the stock owner
+ * defaults to the visit owner, so those go to the rep's trunk). ship / receive: back office (or the scenario job).
  */
 public without sharing class demo_p_ReplenishmentService {
 
@@ -16,10 +17,14 @@ public without sharing class demo_p_ReplenishmentService {
 
         Map<String, ProductRequest> prByKey = new Map<String, ProductRequest>();
         Map<String, List<OrderItem>> linesByKey = new Map<String, List<OrderItem>>();
+        Map<Id, Integer> noTrunk = new Map<Id, Integer>();
         for (OrderItem l : lines) {
             Id trunk = trunkByRep.get(l.demo_p_Stock_Owner__c);
-            if (trunk == null) continue;
             Id visitId = visitByOrder.get(l.OrderId);
+            if (trunk == null) { // never silently: the line asked for replenishment
+                noTrunk.put(visitId, (noTrunk.containsKey(visitId) ? noTrunk.get(visitId) : 0) + 1);
+                continue;
+            }
             String k = visitId + '|' + trunk;
             if (!prByKey.containsKey(k)) {
                 // owned by the trunk's rep, so they see it (in transit) even when the AD or a co-owner's ESS raised it
@@ -50,6 +55,11 @@ public without sharing class demo_p_ReplenishmentService {
             Integer n = linesByKey.get(k).size();
             sap.get(visitId).add('Replenishment log created — ' + numbers.get(pr.Id).ProductRequestNumber + ' (' + n + (n == 1 ? ' line' : ' lines')
                                  + (String.isBlank(note) ? '' : ', ' + note) + ')');
+        }
+        for (Id visitId : noTrunk.keySet()) {
+            if (!sap.containsKey(visitId)) sap.put(visitId, new List<String>());
+            Integer n = noTrunk.get(visitId);
+            sap.get(visitId).add('Replenishment not requested — ' + n + (n == 1 ? ' line' : ' lines') + ': no trunk for the stock owner');
         }
         return sap;
     }

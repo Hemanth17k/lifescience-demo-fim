@@ -4,6 +4,8 @@
 public without sharing class demo_p_EssService {
     public static final Set<String> OPEN = new Set<String>{ 'New', 'Incomplete' };
     public static final String DEFAULT_REASON = 'Invoice at Best Price - Charge';
+    /** Product2.demo_p_Catalog_Number__c of the placeholder product for unmatched barcodes: never replenished, priced by Billing. */
+    public static final String UNKNOWN_CATALOG = 'UNKNOWN';
     public static final Set<String> NO_CHARGE = new Set<String>{
         'Opened/Unused - No Charge', 'Complaint - No Charge', 'Demo In Field (Non-sterile use)', 'Evaluation - No Charge' };
     public static final Set<String> NEEDS_APPROVAL = new Set<String>{

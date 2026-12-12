@@ -1,50 +1,60 @@
 /**
- * demo_p lightweight FIM demo, Stage 4 §4.10: controller of the ESS PDF (page demo_p_EssPdf, renderAs pdf).
- * Rendered by demo_p_EssPdfJob as the user who submitted (the rep, also after an offline sync).
- * with sharing: the page is URL-addressable (/apex/demo_p_EssPdf?id=<visit>), so it only shows visits the viewer can read.
+ * demo_p lightweight FIM demo, Stage 4 §4.10: controller of the customer-facing ESS PDF ("ESS Summary Report",
+ * page demo_p_EssPdf, renderAs pdf). Rendered by demo_p_EssPdfJob as the user who submitted (the rep, also after an offline sync).
+ * with sharing: the page is URL-addressable (/apex/demo_p_EssPdf?id=<visit>), so it only shows visits the viewer can read;
+ * user and trunk-location names come through a small without-sharing lookup (names only).
+ * Customer content only: account + billing address, date (visit date), one row per line (product code, TS owner,
+ * description, lot / serial, reason, qty, unit price), total, facility signature, representatives.
+ * Removed after the user's review (2026-12-13): Sold-To block, TS Location column.
+ * Not shown: order number, notes, form type, replenish / approval, Not-in-TS flags, raw barcode text, status.
+ * Unknown-product lines (unmatched barcodes): "Unknown Product", no product code or lot, "Billing will price the line",
+ * left out of the total (with a note under it).
  * Signature image: the PDF engine does not render data: URIs (any size shows a 48x48 broken-image icon), so the page links
  * the PNG file that demo_p_EssPdfJob.saveSignatures put on the visit in the submit transaction (download URL).
- * Lines are grouped by product like the Submit tab: lot / serial, expiry, From <trunk owner> or Not in TS Inventory, reason, price.
  */
 public with sharing class demo_p_EssPdfController {
     public static final String PNG_PREFIX = 'data:image/png;base64,';
+    public static final String COMPANY_NAME = 'Demo'; // neutral demo branding: no logo, no address
+    public static final String UNKNOWN_NAME = 'Unknown Product';
+    public static final String BILLING_PRICES = 'Billing will price the line';
     static final String SIG_URL = '/sfc/servlet.shepherd/version/download/';
     static final Integer SIG_MAX_W = 220, SIG_MAX_H = 70; // points on the page
 
-    public class Line {
-        public String ident { get; set; }
-        public String expiry { get; set; }
-        public String source { get; set; }
-        public Boolean notInTs { get; set; }
+    public class Row {
+        public String productCode { get; set; }
+        public String tsOwner { get; set; }
+        public String description { get; set; }
+        public String lotOrSerial { get; set; }
         public String reason { get; set; }
-        public String price { get; set; }
-    }
-    public class ProductGroup {
-        public String name { get; set; }
-        public String catalogNumber { get; set; }
         public Integer qty { get; set; }
-        public List<Line> lines { get; set; }
+        public String unitPrice { get; set; }
     }
 
+    public String company { get { return COMPANY_NAME; } }
     public Boolean found { get; private set; }
     public String essNumber { get; private set; }
-    public String hospital { get; private set; }
-    public String visitDate { get; private set; }
-    public String rep { get; private set; }
+    public String accountName { get; private set; }
+    public List<String> addressLines { get; private set; }
+    public String procedureDate { get; private set; }
+    public List<Row> rows { get; private set; }
+    public String goodsTotal { get; private set; }
+    public Boolean excludesBilling { get; private set; }
+    public String primaryOwner { get; private set; }
     public String coOwners { get; private set; }
-    public String orderNumber { get; private set; }
-    public List<ProductGroup> groups { get; private set; }
-    public String totalCharge { get; private set; }
     public Boolean signed { get; private set; }
+    public String signerName { get; private set; }
+    public String signerTitle { get; private set; }
+    public String signedOn { get; private set; }
     public String signatureSrc { get; private set; }
     public Integer signatureWidth { get; private set; }
     public Integer signatureHeight { get; private set; }
-    public String signedLine { get; private set; }
 
     public demo_p_EssPdfController() {
         found = false;
         signed = false;
-        groups = new List<ProductGroup>();
+        excludesBilling = false;
+        rows = new List<Row>();
+        addressLines = new List<String>();
         String raw = ApexPages.currentPage().getParameters().get('id');
         Id visitId;
         try { visitId = Id.valueOf(raw); } catch (Exception e) { return; }
@@ -52,77 +62,101 @@ public with sharing class demo_p_EssPdfController {
     }
 
     void load(Id visitId) {
-        List<Visit> vs = [SELECT Id, Name, OwnerId, Account.Name, demo_p_Visit_Date__c, demo_p_Order__c, demo_p_Order__r.OrderNumber,
-                                 demo_p_Signature__c, demo_p_Signed_By__c, demo_p_Signer_Title__c, demo_p_Signed_On__c, demo_p_Submitted_On__c, RecordTypeId
+        List<Visit> vs = [SELECT Id, Name, OwnerId, demo_p_Visit_Date__c, demo_p_Order__c, RecordTypeId,
+                                 Account.Name, Account.BillingStreet,
+                                 Account.BillingCity, Account.BillingState, Account.BillingPostalCode, Account.BillingCountry,
+                                 demo_p_Signature__c, demo_p_Signed_By__c, demo_p_Signer_Title__c, demo_p_Signed_On__c, demo_p_Submitted_On__c
                           FROM Visit WHERE Id = :visitId];
         if (vs.isEmpty() || !demo_p_Config.isEssVisit(vs[0])) return;
         Visit v = vs[0];
         found = true;
         essNumber = v.Name;
-        hospital = v.Account.Name;
-        visitDate = day(v.demo_p_Visit_Date__c);
-        orderNumber = v.demo_p_Order__r == null ? '-' : v.demo_p_Order__r.OrderNumber;
+        procedureDate = iso(v.demo_p_Visit_Date__c);
+        if (v.Account != null) {
+            accountName = v.Account.Name;
+            addressLines = address(v.Account);
+        }
+
         List<Id> coOwnerIds = new List<Id>();
         for (demo_p_ESS_Co_Owner__c c : [SELECT demo_p_User__c FROM demo_p_ESS_Co_Owner__c WHERE demo_p_Visit__c = :visitId AND demo_p_User__c != null]) {
             coOwnerIds.add(c.demo_p_User__c);
         }
         List<OrderItem> lines = v.demo_p_Order__c == null ? new List<OrderItem>()
-            : [SELECT Product2Id, Product2.Name, Product2.demo_p_Catalog_Number__c, Quantity, UnitPrice, demo_p_Lot_Number__c,
-                      demo_p_Serial_Number__c, demo_p_Expiration_Date__c, demo_p_Reason__c, demo_p_Not_In_Stock__c, demo_p_Stock_Owner__c
+            : [SELECT Product2.Name, Product2.demo_p_Catalog_Number__c, Quantity, UnitPrice, demo_p_Lot_Number__c, demo_p_Serial_Number__c,
+                      demo_p_Reason__c, demo_p_Stock_Owner__c
                FROM OrderItem WHERE OrderId = :v.demo_p_Order__c ORDER BY Product2.Name, CreatedDate, Id];
         Set<Id> userIds = new Set<Id>(coOwnerIds);
         userIds.add(v.OwnerId);
-        for (OrderItem l : lines) if (l.demo_p_Stock_Owner__c != null) userIds.add(l.demo_p_Stock_Owner__c);
-        Map<Id, String> userName = new UserNames().byId(userIds);
-        rep = userName.get(v.OwnerId);
-        List<String> names = new List<String>();
-        for (Id u : coOwnerIds) if (userName.containsKey(u)) names.add(userName.get(u));
-        names.sort();
-        coOwners = names.isEmpty() ? 'None' : String.join(names, ', ');
+        for (OrderItem l : lines) {
+            if (l.demo_p_Stock_Owner__c != null) userIds.add(l.demo_p_Stock_Owner__c);
+        }
+        Lookups names = new Lookups();
+        Map<Id, String> userName = names.users(userIds);
+        primaryOwner = userName.get(v.OwnerId);
+        List<String> co = new List<String>();
+        for (Id u : coOwnerIds) if (userName.containsKey(u)) co.add(userName.get(u));
+        co.sort();
+        coOwners = co.isEmpty() ? 'None' : String.join(co, ', ');
 
         Decimal total = 0;
-        Map<Id, ProductGroup> byProduct = new Map<Id, ProductGroup>();
+        List<Row> unknownRows = new List<Row>();
         for (OrderItem l : lines) {
-            ProductGroup g = byProduct.get(l.Product2Id);
-            if (g == null) {
-                g = new ProductGroup();
-                g.name = l.Product2.Name; g.catalogNumber = l.Product2.demo_p_Catalog_Number__c; g.qty = 0; g.lines = new List<Line>();
-                byProduct.put(l.Product2Id, g);
-                groups.add(g); // in the query's product-name order
-            }
+            Boolean unknown = l.Product2.demo_p_Catalog_Number__c == demo_p_EssService.UNKNOWN_CATALOG;
             Decimal qty = l.Quantity == null ? 1 : l.Quantity;
-            g.qty += qty.intValue();
-            Line x = new Line();
-            x.ident = String.isNotBlank(l.demo_p_Serial_Number__c) ? 'SN ' + l.demo_p_Serial_Number__c
-                : 'Lot ' + (String.isBlank(l.demo_p_Lot_Number__c) ? '-' : l.demo_p_Lot_Number__c);
-            x.expiry = l.demo_p_Expiration_Date__c == null ? '' : 'Exp ' + day(l.demo_p_Expiration_Date__c);
-            x.notInTs = l.demo_p_Not_In_Stock__c == true;
-            String owner = userName.get(l.demo_p_Stock_Owner__c != null ? l.demo_p_Stock_Owner__c : v.OwnerId);
-            x.source = x.notInTs ? 'Not in TS Inventory' : 'From ' + owner;
-            x.reason = l.demo_p_Reason__c;
+            Row r = new Row();
+            r.qty = qty.intValue();
+            r.reason = l.demo_p_Reason__c;
+            r.tsOwner = userName.get(l.demo_p_Stock_Owner__c != null ? l.demo_p_Stock_Owner__c : v.OwnerId);
+            if (unknown) {
+                // what was scanned (the raw barcode in the lot field) is internal: Billing works from the ESS record
+                r.productCode = '';
+                r.description = UNKNOWN_NAME;
+                r.lotOrSerial = '';
+                r.unitPrice = BILLING_PRICES;
+                excludesBilling = true;
+                unknownRows.add(r);
+                continue;
+            }
+            r.productCode = l.Product2.demo_p_Catalog_Number__c;
+            r.description = l.Product2.Name;
+            r.lotOrSerial = String.isNotBlank(l.demo_p_Serial_Number__c) ? l.demo_p_Serial_Number__c : l.demo_p_Lot_Number__c;
             Boolean noCharge = demo_p_EssService.isNoCharge(l.demo_p_Reason__c);
-            Decimal amount = noCharge || l.UnitPrice == null ? 0 : l.UnitPrice * qty;
-            x.price = noCharge ? 'No charge' : money(amount);
-            total += amount;
-            g.lines.add(x);
+            r.unitPrice = noCharge ? 'No charge' : money(l.UnitPrice);
+            if (!noCharge && l.UnitPrice != null) total += l.UnitPrice * qty;
+            rows.add(r);
         }
-        totalCharge = money(total);
+        rows.addAll(unknownRows); // known products first, in product-name order
+        goodsTotal = money(total);
 
-        // signature: only all three parts together (the Submit tab enforces it); the field holds a PNG data URL,
+        // facility signature: only all three parts together (the Submit tab enforces it); the field holds a PNG data URL,
         // the image comes from the signature file of this submission (no <img> when there's none: never a broken icon)
         if (String.isNotBlank(v.demo_p_Signed_By__c) && String.isNotBlank(v.demo_p_Signature__c) && v.demo_p_Signature__c.startsWith(PNG_PREFIX)) {
             signed = true;
+            signerName = v.demo_p_Signed_By__c;
+            signerTitle = String.isBlank(v.demo_p_Signer_Title__c) ? '-' : v.demo_p_Signer_Title__c;
+            signedOn = v.demo_p_Signed_On__c == null ? '-' : v.demo_p_Signed_On__c.format('yyyy-MM-dd, h:mm a z');
             Id versionId = signatureVersionId(v.Id, v.demo_p_Submitted_On__c);
             signatureSrc = versionId == null ? null : SIG_URL + versionId;
             List<Integer> wh = pngSize(v.demo_p_Signature__c.substring(PNG_PREFIX.length()));
             Decimal scale = Math.min(1.0, Math.min((Decimal) SIG_MAX_W / wh[0], (Decimal) SIG_MAX_H / wh[1]));
             signatureWidth = Math.max(1, (wh[0] * scale).intValue());
             signatureHeight = Math.max(1, (wh[1] * scale).intValue());
-            List<String> parts = new List<String>{ 'Signed by ' + v.demo_p_Signed_By__c };
-            if (String.isNotBlank(v.demo_p_Signer_Title__c)) parts.add(v.demo_p_Signer_Title__c);
-            if (v.demo_p_Signed_On__c != null) parts.add(v.demo_p_Signed_On__c.format('d MMM yyyy, h:mm a z'));
-            signedLine = String.join(parts, ', ');
         }
+    }
+
+    /** Billing address as printed lines: street lines, "City, State", postal code, country (blank parts left out). */
+    @TestVisible static List<String> address(Account a) {
+        List<String> out = new List<String>();
+        if (String.isNotBlank(a.BillingStreet)) {
+            for (String s : a.BillingStreet.split('\n')) if (String.isNotBlank(s)) out.add(s.trim());
+        }
+        List<String> cityState = new List<String>();
+        if (String.isNotBlank(a.BillingCity)) cityState.add(a.BillingCity.trim());
+        if (String.isNotBlank(a.BillingState)) cityState.add(a.BillingState.trim());
+        if (!cityState.isEmpty()) out.add(String.join(cityState, ', '));
+        if (String.isNotBlank(a.BillingPostalCode)) out.add(a.BillingPostalCode.trim());
+        if (String.isNotBlank(a.BillingCountry)) out.add(a.BillingCountry.trim());
+        return out;
     }
 
     /** Latest version of the newest signature PNG on the visit created for the current submission (at or after Submitted On). */
@@ -140,11 +174,11 @@ public with sharing class demo_p_EssPdfController {
     }
 
     /**
-     * User names only, without sharing: the visit and its lines were read with sharing above. A user-name lookup through
-     * Visit.Owner / lookups can come back empty under sharing (seen for test-created users), and names are not confidential here.
+     * Names only, without sharing: the visit and its lines were read with sharing above. User names through Visit.Owner
+     * came back empty for test-created users; names are not confidential here.
      */
-    without sharing class UserNames {
-        Map<Id, String> byId(Set<Id> ids) {
+    without sharing class Lookups {
+        Map<Id, String> users(Set<Id> ids) {
             Map<Id, String> out = new Map<Id, String>();
             for (User u : [SELECT Id, Name FROM User WHERE Id IN :ids]) out.put(u.Id, u.Name);
             return out;
@@ -166,6 +200,11 @@ public with sharing class demo_p_EssPdfController {
         Long n = 0;
         for (Integer i = 0; i < hex.length(); i++) n = n * 16 + '0123456789abcdef'.indexOf(hex.substring(i, i + 1).toLowerCase());
         return n;
+    }
+
+    /** 2026-12-10 (the date as stored, no time zone shift); '-' when empty. */
+    public static String iso(Date d) {
+        return d == null ? '-' : Datetime.newInstanceGmt(d, Time.newInstance(0, 0, 0, 0)).formatGmt('yyyy-MM-dd');
     }
 
     public static String day(Date d) {

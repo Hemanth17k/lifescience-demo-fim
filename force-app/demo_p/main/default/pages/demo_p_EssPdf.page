@@ -1,31 +1,36 @@
 <apex:page controller="demo_p_EssPdfController" renderAs="pdf" applyHtmlTag="false" applyBodyTag="false" showHeader="false"
     sidebar="false" standardStylesheets="false" cache="false">
-<!-- demo_p lightweight FIM demo, Stage 4 §4.10: ESS PDF. Tables and CSS 2.1 only (Visualforce PDF engine). -->
+<!-- demo_p lightweight FIM demo, Stage 4 §4.10: customer-facing ESS PDF ("ESS Summary Report"). Tables and CSS 2.1 only (Visualforce PDF engine). -->
 <html>
 <head>
 <style type="text/css">
     @page {
-        size: A4;
-        margin: 16mm 14mm 18mm 14mm;
-        @bottom-center { content: "demo_p demo"; font-family: Arial, sans-serif; font-size: 8pt; color: #777777; }
+        size: A4 portrait;
+        margin: 14mm 12mm 18mm 12mm;
+        @bottom-center {
+            content: "Confidential \2013  pricing shown is for reference and may be subject to change.  \00B7  Demo";
+            font-family: Arial, sans-serif; font-size: 7.5pt; font-style: italic; color: #666666;
+        }
     }
-    body { font-family: Arial, sans-serif; font-size: 9.5pt; color: #222222; }
-    h1 { font-size: 15pt; margin: 0 0 2pt 0; }
-    .sub { color: #666666; font-size: 9pt; margin: 0 0 10pt 0; }
-    h2 { font-size: 9pt; letter-spacing: 1pt; color: #555555; text-transform: uppercase; margin: 14pt 0 4pt 0;
-         border-bottom: 1px solid #bbbbbb; padding-bottom: 2pt; }
+    body { font-family: Arial, sans-serif; font-size: 9pt; color: #222222; }
     table { width: 100%; border-collapse: collapse; }
-    .hdr td { padding: 2pt 4pt 2pt 0; vertical-align: top; }
-    .hdr .k { width: 22%; color: #666666; }
-    .grp { margin-top: 6pt; }
-    .grp .ghead td { background-color: #f1f1f1; font-weight: bold; padding: 3pt 4pt; }
-    .grp .ghead .cat { font-weight: normal; color: #555555; }
-    .grp .line td { padding: 2pt 4pt; border-bottom: 1px solid #e5e5e5; vertical-align: top; }
-    .num { text-align: right; white-space: nowrap; }
-    .warn { color: #b00020; }
-    .weak { color: #666666; }
-    .total td { padding: 6pt 4pt; font-weight: bold; font-size: 11pt; border-top: 2px solid #444444; }
-    .sig { margin-top: 4pt; }
+    td, th { vertical-align: top; }
+    .brand { font-size: 20pt; font-weight: bold; color: #333333; }
+    .title { font-size: 16pt; font-weight: bold; text-align: right; }
+    .essno { text-align: right; font-weight: bold; padding-top: 8pt; }
+    .info { margin-top: 18pt; }
+    .info .lbl { font-weight: bold; padding-bottom: 6pt; }
+    .info .acct { font-weight: bold; }
+    .weak { color: #555555; }
+    h2 { font-size: 11pt; font-weight: bold; margin: 20pt 0 6pt 0; padding-bottom: 3pt; border-bottom: 1px solid #bbbbbb; }
+    .products th { font-size: 8pt; font-weight: bold; text-align: left; padding: 4pt 3pt; border-bottom: 1px solid #bbbbbb; }
+    .products td { font-size: 8pt; padding: 6pt 3pt; border-bottom: 1px solid #dddddd; }
+    .num, .products th.num { text-align: right; }
+    .total td { padding: 8pt 3pt 0 3pt; font-weight: bold; font-size: 10pt; text-align: right; }
+    .note td { padding: 2pt 3pt 0 3pt; font-size: 7.5pt; color: #666666; text-align: right; }
+    .kv td { padding: 4pt 0; border-bottom: 1px solid #dddddd; }
+    .kv .k { font-weight: bold; }
+    .sigimg td { padding: 8pt 0; border-bottom: 1px solid #dddddd; }
 </style>
 </head>
 <body>
@@ -33,48 +38,85 @@
     <p>This ESS is not available.</p>
 </apex:outputPanel>
 <apex:outputPanel layout="none" rendered="{!found}">
-    <h1>Electronic Sticker Sheet {!essNumber}</h1>
-    <p class="sub">{!hospital}</p>
-
-    <h2>Visit</h2>
-    <table class="hdr">
-        <tr><td class="k">ESS number</td><td>{!essNumber}</td></tr>
-        <tr><td class="k">Hospital</td><td>{!hospital}</td></tr>
-        <tr><td class="k">Visit date</td><td>{!visitDate}</td></tr>
-        <tr><td class="k">Rep</td><td>{!rep}</td></tr>
-        <tr><td class="k">Co-owners</td><td>{!coOwners}</td></tr>
-        <tr><td class="k">Order</td><td>{!orderNumber}</td></tr>
+    <!-- header: company block (no logo / address) | report title and ESS number -->
+    <table>
+        <tr>
+            <td style="width: 50%"><div class="brand">{!company}</div></td>
+            <td style="width: 50%">
+                <div class="title">ESS Summary Report</div>
+                <div class="essno">ESS #:<br/>{!essNumber}</div>
+            </td>
+        </tr>
     </table>
 
-    <h2>All products</h2>
-    <apex:outputPanel layout="none" rendered="{!groups.size == 0}"><p class="weak">No products.</p></apex:outputPanel>
-    <apex:repeat value="{!groups}" var="g">
-        <table class="grp">
-            <tr class="ghead">
-                <td colspan="3">{!g.name} <span class="cat">&#160;Cat. No. {!g.catalogNumber}</span></td>
-                <td colspan="2" class="num">Qty {!g.qty}</td>
+    <!-- account | date -->
+    <table class="info">
+        <tr>
+            <td style="width: 70%" class="lbl">Account:</td>
+            <td style="width: 30%; text-align: right" class="lbl">Date:</td>
+        </tr>
+        <tr>
+            <td>
+                <div class="acct">{!accountName}</div>
+                <apex:repeat value="{!addressLines}" var="a"><div class="weak">{!a}</div></apex:repeat>
+            </td>
+            <td style="text-align: right; font-weight: bold">{!procedureDate}</td>
+        </tr>
+    </table>
+
+    <h2>Products</h2>
+    <table class="products">
+        <tr>
+            <th style="width: 13%">Product Code</th>
+            <th style="width: 13%">TS Owner</th>
+            <th style="width: 22%">Product Description</th>
+            <th style="width: 14%">Lot / Serial Number</th>
+            <th style="width: 18%">Reason for Charge</th>
+            <th style="width: 5%" class="num">Qty</th>
+            <th style="width: 15%" class="num">Unit Price</th>
+        </tr>
+        <apex:repeat value="{!rows}" var="r">
+            <tr>
+                <td>{!r.productCode}</td>
+                <td>{!r.tsOwner}</td>
+                <td>{!r.description}</td>
+                <td>{!r.lotOrSerial}</td>
+                <td>{!r.reason}</td>
+                <td class="num">{!r.qty}</td>
+                <td class="num">{!r.unitPrice}</td>
             </tr>
-            <apex:repeat value="{!g.lines}" var="l">
-                <tr class="line">
-                    <td style="width: 24%">{!l.ident}</td>
-                    <td style="width: 15%">{!l.expiry}</td>
-                    <td style="width: 23%"><apex:outputText value="{!l.source}" styleClass="{!IF(l.notInTs, 'warn', '')}"/></td>
-                    <td style="width: 26%">{!l.reason}</td>
-                    <td style="width: 12%" class="num">{!l.price}</td>
-                </tr>
-            </apex:repeat>
-        </table>
-    </apex:repeat>
-    <table class="total" style="margin-top: 8pt">
-        <tr><td>TOTAL CHARGE</td><td class="num">{!totalCharge}</td></tr>
+        </apex:repeat>
+        <apex:outputPanel layout="none" rendered="{!rows.size == 0}">
+            <tr><td colspan="7" class="weak">No products.</td></tr>
+        </apex:outputPanel>
+    </table>
+    <table>
+        <tr class="total"><td style="width: 85%">Total</td><td style="width: 15%">{!goodsTotal}</td></tr>
+        <apex:outputPanel layout="none" rendered="{!excludesBilling}">
+            <tr class="note"><td colspan="2">Excludes lines to be priced by Billing</td></tr>
+        </apex:outputPanel>
     </table>
 
-    <h2>Authorization signature</h2>
+    <h2>Facility Signature</h2>
     <apex:outputPanel layout="none" rendered="{!signed}">
-        <apex:outputPanel layout="none" rendered="{!NOT(ISBLANK(signatureSrc))}"><div class="sig"><img src="{!signatureSrc}" style="width: {!signatureWidth}pt; height: {!signatureHeight}pt;" alt="Signature"/></div></apex:outputPanel>
-        <p>{!signedLine}</p>
+        <table class="kv">
+            <tr><td><span class="k">Name:</span> {!signerName}</td></tr>
+            <tr><td><span class="k">Title:</span> {!signerTitle}</td></tr>
+            <tr><td><span class="k">Signed:</span> {!signedOn}</td></tr>
+        </table>
+        <apex:outputPanel layout="none" rendered="{!NOT(ISBLANK(signatureSrc))}">
+            <table class="sigimg"><tr><td><img src="{!signatureSrc}" style="width: {!signatureWidth}pt; height: {!signatureHeight}pt;" alt="Signature"/></td></tr></table>
+        </apex:outputPanel>
     </apex:outputPanel>
-    <apex:outputPanel layout="none" rendered="{!NOT(signed)}"><p class="weak">Not signed.</p></apex:outputPanel>
+    <apex:outputPanel layout="none" rendered="{!NOT(signed)}">
+        <table class="kv"><tr><td class="weak">Not signed</td></tr></table>
+    </apex:outputPanel>
+
+    <h2>{!company} Representative(s)</h2>
+    <table class="kv">
+        <tr><td><span class="k">Primary Owner:</span> {!primaryOwner}</td></tr>
+        <tr><td><span class="k">Co-owner(s):</span> {!coOwners}</td></tr>
+    </table>
 </apex:outputPanel>
 </body>
 </html>

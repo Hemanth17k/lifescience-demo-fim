@@ -267,7 +267,8 @@ export default class Demo_p_essHub extends LightningElement {
                 fromLabel: inTrunk && ownerName ? 'From ' + ownerName : '',
                 ownTrunk: owner === ctx.ownerId, inTrunk,
                 approvalStatus: approvalStatus && approvalStatus !== 'Not Required' ? approvalStatus : null,
-                needsApproval: replenish && inTrunk && ctx.approvalReasons.includes(reason), noCharge,
+                // AD approval: replenish + an approval reason, whatever the trunk (not-in-TS lines replenish too)
+                needsApproval: replenish && product.catalogNumber !== 'UNKNOWN' && ctx.approvalReasons.includes(reason), noCharge,
                 state: s.state, saving: s.state === 'queued' || s.state === 'saving', failed: s.state === 'error',
                 error: s.error, note: s.note
             });

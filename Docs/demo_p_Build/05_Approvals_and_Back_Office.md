@@ -14,7 +14,7 @@ No approval process, no approval object, no orchestration: fields on the line + 
 
 | | |
 |---|---|
-| Needs approval | Line with replenish on and reason `Opened/Unused - No Charge`, `Demo In Field (Non-sterile use)` or `Evaluation - No Charge`, found in the trunk |
+| Needs approval | Line with replenish on and reason `Opened/Unused - No Charge`, `Demo In Field (Non-sterile use)` or `Evaluation - No Charge`, **whether or not it was found in the trunk** (2026-12-12, ESS §4.11; before, lines not in TS Inventory were never replenished). Never the `UNKNOWN` product. |
 | Set at submit | `demo_p_Approval_Status__c = Pending`; Visit `demo_p_Approval_Lines_Pending__c`, `demo_p_Approver__c` (Stage 4) |
 | AD is told | **One email per ESS** at submit (Stage 4); list view *ESS – Awaiting my approval* (`demo_p_Approval_Lines_Pending__c > 0`; the AD sees team ESSs through the hierarchy) |
 | AD decides | On the ESS record page, card **`demo_p_essApprovalDecision`** (shown to `demo_p_Approver` / `demo_p_Back_Office` while lines are pending): one row per pending line (product, lot/serial, reason, rep), **Approve / Reject** and an optional comment, then *Save decisions*. Lines can be decided in more than one sitting. Online only (the AD works online) |
@@ -56,6 +56,7 @@ ProductRequest (demo_p_Replenishment)  Submitted ──Ship──► In Progress
   - status `Received`
   - **bell to the rep** "Replenishment received — n units" (D18)
 - The rep sees in-transit requests on the ESS page (My Inventory shows only stock on hand; no In transit label).
+- **Raise** (`demo_p_ReplenishmentService.raise`, at submit for lines without approval, at AD approval for approved lines): one request per destination trunk = the trunk of the line's stock owner. Since 2026-12-12 this includes lines **Not in TS Inventory** (no stock row); their stock owner defaults to the visit owner, so they go to the rep's trunk. A line whose stock owner has no trunk is never dropped silently: the SAP panel says "Replenishment not requested — n lines: no trunk for the stock owner".
 
 ## 5.5 Build
 
