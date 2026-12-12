@@ -202,15 +202,18 @@ const ESS_SECTIONS = [
   ['Sent to SAP', [['demo_p_SAP_Log__c', R]]],
 ];
 // Reps don't see the 'Sent to SAP' section (office layout keeps it).
-layout('Visit-demo_p ESS Layout', ESS_SECTIONS.filter(s => s[0] !== 'Sent to SAP'), [['Visit.demo_p_Open_ESS']]);
-layout('Visit-demo_p ESS Office Layout', ESS_SECTIONS, [['Visit.demo_p_Back_Office_Action'], ['Visit.demo_p_Open_ESS']]);
+// Files (RelatedFileList) must be on the layout: the record page's Files card (force:relatedListSingleContainer,
+// AttachedContentDocuments) renders only for related lists on the user's layout. Phones' related-list container shows it too.
+const VISIT_RELATED = ['RelatedFileList'];
+layout('Visit-demo_p ESS Layout', ESS_SECTIONS.filter(s => s[0] !== 'Sent to SAP'), [['Visit.demo_p_Open_ESS']], VISIT_RELATED);
+layout('Visit-demo_p ESS Office Layout', ESS_SECTIONS, [['Visit.demo_p_Back_Office_Action'], ['Visit.demo_p_Open_ESS']], VISIT_RELATED);
 const PR_SECTIONS = [['Replenishment', [['ProductRequestNumber', R], ['Status', R], ['DestinationLocationId', R], ['demo_p_Visit__c', R], ['NeedByDate', E], ['OwnerId', R]]]];
 layout('ProductRequest-demo_p Replenishment Layout', PR_SECTIONS, [], ['ProductRequestLineItem']);
 layout('ProductRequest-demo_p Replenishment Office Layout', PR_SECTIONS, [['ProductRequest.demo_p_Replenishment_Action']], ['ProductRequestLineItem']);
 layout('Visit-demo_p Audit Layout', [
   ['Audit', [['PlaceId', Q], ['AccountId', E], ['PlannedVisitStartTime', Q], ['demo_p_Audit_Type__c', E], ['demo_p_Audit_Status__c', R], ['demo_p_Due_Date__c', E],
     ['OwnerId', R], ['demo_p_First_Scan_On__c', R], ['demo_p_Submitted_On__c', R]]],
-], [['Visit.demo_p_Open_Audit']]);
+], [['Visit.demo_p_Open_Audit']], VISIT_RELATED);
 layout('Account-demo_p Hospital Layout', [['Hospital', [['Name', Q], ['demo_p_Hospital_Code__c', E], ['OwnerId', R], ['ParentId', E], ['Phone', E]]]], [['Edit', 'StandardButton']]);  // no New ESS action: reps use the New Form tab (an empty list would leave the org's old actions in place)
 const LOC_SECTIONS = [['Location', [['Name', Q], ['LocationType', Q], ['demo_p_Rep__c', E], ['demo_p_Account__c', E], ['IsInventoryLocation', E], ['demo_p_Is_Demo__c', R], ['ParentLocationId', E], ['OwnerId', R]]]];
 layout('Location-demo_p Location Layout', LOC_SECTIONS);
