@@ -137,7 +137,7 @@ export function scanWithCamera(onScan) {
     const scanner = getBarcodeScanner();
     const types = [scanner.barcodeTypes.DATA_MATRIX, scanner.barcodeTypes.CODE_128, scanner.barcodeTypes.QR, scanner.barcodeTypes.EAN_13, scanner.barcodeTypes.UPC_A];
     return scanner
-        .scan({ barcodeTypes: types, scannerSize: 'MEDIUM', cameraFacing: 'BACK', showSuccessCheckMark: true, enableScanLine: true, enableBulkScan: false,
+        .scan({ barcodeTypes: types, scannerSize: 'LARGE', cameraFacing: 'BACK', showSuccessCheckMark: true, enableScanLine: true, enableBulkScan: false,
                 enableMultiScan: true, instructionText: 'Scan the product label' })
         .then((results) => (results || []).forEach((r) => onScan(r.value)))
         .finally(() => scanner.dismiss());
