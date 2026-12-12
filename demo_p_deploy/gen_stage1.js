@@ -96,6 +96,8 @@ field('Visit', { api: 'demo_p_SAP_Log__c', label: 'Sent to SAP', type: 'LongText
 field('Visit', { api: 'demo_p_Audit_Status__c', label: 'Audit Status', type: 'Picklist', values: AUDIT_STATUS });
 field('Visit', { api: 'demo_p_Audit_Type__c', label: 'Audit Type', type: 'Picklist', values: ['Consignment', 'Trunk'] });
 field('Visit', { api: 'demo_p_Due_Date__c', label: 'Due Date', type: 'Date' });
+// ESS visit date as entered on the New ESS form (date only, so it never shifts with time zones; PlannedVisitStartTime keeps the platform's required datetime)
+field('Visit', { api: 'demo_p_Visit_Date__c', label: 'Visit Date', type: 'Date' });
 field('Visit', { api: 'demo_p_First_Scan_On__c', label: 'First Scan On', type: 'DateTime' });
 field('Visit', { api: 'demo_p_Started_Offline__c', label: 'Started Offline', type: 'Checkbox' });
 field('Visit', { api: 'demo_p_Submitted_Offline__c', label: 'Submitted Offline', type: 'Checkbox' });

@@ -12,6 +12,7 @@ const OPTIONAL_FIELDS = [
     'Visit.Account.Name',
     'Visit.Place.Name',
     'Visit.PlannedVisitStartTime',
+    'Visit.demo_p_Visit_Date__c',
     'Visit.demo_p_ESS_Status__c',
     'Visit.demo_p_Visit_Type_Name__c',
     'Visit.demo_p_Order__r.OrderNumber',
@@ -66,6 +67,8 @@ export default class Demo_p_visitViewer extends LightningElement {
     // ESS
     get accountName() { return this.val('Visit.Account.Name') || '—'; }
     get visitNumber() { return this.val('Visit.Name') || '—'; }
+    /** ESS Visit Date (date only); older or uncached records fall back to the planned start datetime. */
+    get visitDay() { return this.val('Visit.demo_p_Visit_Date__c'); }
     get visitDate() { return this.val('Visit.PlannedVisitStartTime'); }
     get essStatus() { return this.disp('Visit.demo_p_ESS_Status__c') || '—'; }
     get visitType() { return this.val('Visit.demo_p_Visit_Type_Name__c') || '—'; }

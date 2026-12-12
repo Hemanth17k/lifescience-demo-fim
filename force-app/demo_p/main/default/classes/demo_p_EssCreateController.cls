@@ -29,7 +29,7 @@ public with sharing class demo_p_EssCreateController {
     public class Created {
         @AuraEnabled public Id visitId;
         @AuraEnabled public String visitName;
-        @AuraEnabled public Datetime visitDate;
+        @AuraEnabled public Date visitDate; // demo_p_Visit_Date__c (date only)
         @AuraEnabled public String hospital;
         @AuraEnabled public List<String> coOwners = new List<String>();
     }
@@ -43,16 +43,16 @@ public with sharing class demo_p_EssCreateController {
         }
     }
 
-    /** New Form: visit date (today = now), co-owners and the optional Type / Notes / Patient Details. */
+    /** New Form: visit date (stored as-is in demo_p_Visit_Date__c), co-owners and the optional Type / Notes / Patient Details. */
     @AuraEnabled
     public static Created createForm(Id accountId, Date visitDate, List<Id> coOwnerIds, String formType, String notes, String patientDetails) {
         try {
             Id visitId = insertEss(accountId, coOwnerIds, visitDate, formType, notes, patientDetails);
-            Visit v = [SELECT Id, Name, PlannedVisitStartTime, Account.Name FROM Visit WHERE Id = :visitId];
+            Visit v = [SELECT Id, Name, demo_p_Visit_Date__c, Account.Name FROM Visit WHERE Id = :visitId];
             Created c = new Created();
             c.visitId = v.Id;
             c.visitName = v.Name;
-            c.visitDate = v.PlannedVisitStartTime;
+            c.visitDate = v.demo_p_Visit_Date__c;
             c.hospital = v.Account.Name;
             if (coOwnerIds != null && !coOwnerIds.isEmpty()) {
                 for (User u : [SELECT Name FROM User WHERE Id IN :coOwnerIds ORDER BY Name]) c.coOwners.add(u.Name);
@@ -66,8 +66,11 @@ public with sharing class demo_p_EssCreateController {
     static Id insertEss(Id accountId, List<Id> coOwnerIds, Date visitDate, String formType, String notes, String patientDetails) {
         Map<Id, Id> trunk = demo_p_ReplenishmentService.trunksByRep(new Set<Id>{ UserInfo.getUserId() });
         if (!trunk.containsKey(UserInfo.getUserId())) throw new EssException('You don\'t have a trunk, so you can\'t create an ESS.');
+        // The form's date goes to demo_p_Visit_Date__c unchanged. Visit also requires PlannedVisitStartTime (a datetime): the same day at the
+        // current time in the running user's time zone (newInstance and time() both use it), so it never lands on another day.
         Datetime start = visitDate == null ? System.now() : Datetime.newInstance(visitDate, System.now().time());
         Visit v = new Visit(AccountId = accountId, PlaceId = trunk.get(UserInfo.getUserId()), PlannedVisitStartTime = start,
+                            demo_p_Visit_Date__c = visitDate == null ? start.date() : visitDate,
                             VisitTypeId = demo_p_Config.essWorkTypeId(), demo_p_ESS_Status__c = 'New',
                             demo_p_Form_Type__c = String.isBlank(formType) ? null : formType.trim(),
                             demo_p_Notes__c = String.isBlank(notes) ? null : notes,

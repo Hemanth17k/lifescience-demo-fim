@@ -29,7 +29,7 @@ Per-line approval runs alongside (Stage 5): Visit.demo_p_Approval_Lines_Pending_
    - The component inserts a Visit with:
      - RT `demo_p_ESS`, `VisitTypeId` = ESS WorkType
      - `AccountId` = hospital, `PlaceId` = **the rep's own trunk**
-     - `PlannedVisitStartTime` = now, status `New`
+     - `demo_p_Visit_Date__c` (**Visit Date**, date only) = the date entered on the New ESS form (default today; blank → the planned start's day). `PlannedVisitStartTime` (required by Visit) = that date at the current time in the rep's time zone, status `New`
    - The same call inserts one `demo_p_ESS_Co_Owner__c` per co-owner.
    - **Server (`demo_p_EssCoOwnerTrigger` → `demo_p_EssSharingService`)** gives each co-owner **Read** on the Visit and its Order (Manual share; the lines follow the Order). The shares are removed when the row is deleted. Co-owners can be added or removed from the ESS page while it is `New`/`Incomplete`. A co-owner can't be removed while a line uses their stock **(assumed)**.
    - **Server (`demo_p_VisitTrigger` after insert)** creates an Order: RT `demo_p_ESS`, `Draft`, today, **Standard Price Book**, USD, `demo_p_Visit__c`. It links it back on `Visit.demo_p_Order__c`.

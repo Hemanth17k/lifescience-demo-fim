@@ -136,10 +136,12 @@ private class demo_p_EssTest {
         System.runAs(tm) {
             Date d = Date.today().addDays(3);
             demo_p_EssCreateController.Created c = demo_p_EssCreateController.createForm(hosp('HOSP-A'), d, new List<Id>{ cs.Id }, 'Case cover', 'Bring sizers', 'MRN 123');
-            Visit v = [SELECT Name, PlannedVisitStartTime, demo_p_Form_Type__c, demo_p_Notes__c, demo_p_Patient_Details__c, RecordType.DeveloperName, Account.Name
+            Visit v = [SELECT Name, PlannedVisitStartTime, demo_p_Visit_Date__c, demo_p_Form_Type__c, demo_p_Notes__c, demo_p_Patient_Details__c, RecordType.DeveloperName, Account.Name
                        FROM Visit WHERE Id = :c.visitId];
             System.assertEquals('demo_p_ESS', v.RecordType.DeveloperName);
-            System.assertEquals(d, v.PlannedVisitStartTime.date(), 'visit date from the form');
+            System.assertEquals(d, v.demo_p_Visit_Date__c, 'Visit Date stores the form date as entered');
+            System.assertEquals(d, v.PlannedVisitStartTime.date(), 'planned start on the same day in the user time zone');
+            System.assertEquals(d, c.visitDate, 'success panel shows the stored Visit Date');
             System.assertEquals('Case cover', v.demo_p_Form_Type__c);
             System.assertEquals('Bring sizers', v.demo_p_Notes__c);
             System.assertEquals('MRN 123', v.demo_p_Patient_Details__c);

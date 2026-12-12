@@ -8,7 +8,7 @@
                 </div>
                 <dl class="slds-list_horizontal slds-wrap slds-m-top_small">
                     <dt class="slds-item_label slds-text-color_weak">Date</dt>
-                    <dd class="slds-item_detail"><lightning-formatted-date-time value={created.visitDate} year="numeric" month="short" day="numeric"></lightning-formatted-date-time></dd>
+                    <dd class="slds-item_detail"><lightning-formatted-date-time value={created.visitDate} year="numeric" month="short" day="numeric" time-zone="UTC"></lightning-formatted-date-time></dd>
                     <dt class="slds-item_label slds-text-color_weak">Visit number</dt>
                     <dd class="slds-item_detail">{created.visitName}</dd>
                     <dt class="slds-item_label slds-text-color_weak">Hospital</dt>

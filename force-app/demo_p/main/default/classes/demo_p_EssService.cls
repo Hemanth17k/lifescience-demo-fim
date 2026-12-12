@@ -18,6 +18,8 @@ public without sharing class demo_p_EssService {
             if (String.isBlank(v.demo_p_ESS_Status__c)) v.demo_p_ESS_Status__c = 'New';
             if (v.VisitTypeId == null) v.VisitTypeId = demo_p_Config.essWorkTypeId();
             if (v.PlannedVisitStartTime == null) v.PlannedVisitStartTime = System.now();
+            // Visit Date (date only): the planned start's day in the creating user's time zone when not given
+            if (v.demo_p_Visit_Date__c == null) v.demo_p_Visit_Date__c = v.PlannedVisitStartTime.date();
             defaultVisitor(v);
         }
     }

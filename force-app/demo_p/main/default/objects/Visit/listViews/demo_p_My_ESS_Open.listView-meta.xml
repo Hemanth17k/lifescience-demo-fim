@@ -3,6 +3,7 @@
     <fullName>demo_p_My_ESS_Open</fullName>
     <columns>Name</columns>
     <columns>Account</columns>
+    <columns>demo_p_Visit_Date__c</columns>
     <columns>PlaceId</columns>
     <columns>demo_p_ESS_Status__c</columns>
     <columns>demo_p_Visit_Type_Name__c</columns>

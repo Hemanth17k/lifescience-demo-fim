@@ -12,18 +12,22 @@
             </layoutItems>
             <layoutItems>
                 <behavior>Required</behavior>
+                <field>demo_p_Visit_Date__c</field>
+            </layoutItems>
+            <layoutItems>
+                <behavior>Required</behavior>
                 <field>PlaceId</field>
             </layoutItems>
             <layoutItems>
                 <behavior>Required</behavior>
                 <field>PlannedVisitStartTime</field>
             </layoutItems>
+        </layoutColumns>
+        <layoutColumns>
             <layoutItems>
                 <behavior>Readonly</behavior>
                 <field>demo_p_ESS_Status__c</field>
             </layoutItems>
-        </layoutColumns>
-        <layoutColumns>
             <layoutItems>
                 <behavior>Readonly</behavior>
                 <field>demo_p_Order__c</field>
