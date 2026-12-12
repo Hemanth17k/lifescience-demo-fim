@@ -4,7 +4,8 @@ Read-only snapshot, not for deploy. Taken before planning record-type-aware offl
 
 Org state of the reserved `view` quick action (object-wide offline record view):
 - Visit.view   -> LWC `viewVisit` (other demo, owner Srihari, last modified 2026-12-07). Fixed list of
-                  surgery / cycle-count fields; no record-type logic, so ESS/Audit visits show their fields.
+                  surgery / cycle-count fields; no record-type logic, so our ESS/Audit visits show the
+                  other demo's surgery and cycle-count fields offline, not ours.
 - Account.view -> does not exist
 - Order.view   -> does not exist
 - Also `view` on Tray__c, Visit_Participant__c, Cycle_Count_Locations__c (other demo), untouched.
