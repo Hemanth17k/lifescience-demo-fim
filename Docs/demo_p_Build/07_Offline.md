@@ -158,7 +158,24 @@ Order / OrderItem / Scan Lines / Location stock / Product2 / PricebookEntry / Co
 - `demo_p_auditTally` (`getTally` / `saveAndRun`) is on the Audit record page, not in the Open Audit action. The tally is built by the server when the synced status becomes Submitted. Offline, the card stays hidden, and Run says it needs a connection.
 - Scan-time lookups (`demo_p_scanLib.resolveScan` / `matchStock`) are client-side against the primed context; no Apex.
 
-**Entry point offline:** *Open ESS* / *Open Audit* in the phone action list of the Visit ESS / Audit layouts (unchanged). Record-page LWCs don't run offline.
+**Entry points offline:**
+- *Open ESS* / *Open Audit* in the phone action list of the Visit ESS / Audit layouts (unchanged). Record-page LWCs don't run offline.
+- Since 2026-12-12, also from the offline record viewer (`Visit.view` → `demo_p_visitViewRouter` → `demo_p_visitViewer`). This matches `demo_p_openFormButton` on the online record page:
+  - A full-width *Open ESS* / *Open Audit* button sits at the top of the card. It shows only to the visit owner (`OwnerId` = `@salesforce/user/Id`) while the visit is open (ESS New / Incomplete, Audit New / In Progress).
+  - Tapping it swaps the card for `c-demo_p_ess-hub` / `c-demo_p_audit-hub` (`embedded`). *Close* (or the hub's `hubclose`) brings the card back.
+  - The hub is gated on the tap only, not on status, so a submit inside it does not unmount it.
+  - Built into the viewer (owner check from the viewer's own `getRecord`, `Visit.OwnerId` optional) rather than nesting `demo_p_openFormButton`, which stays unchanged for the online page.
+
+**Analyzer and priming for the viewer's hub (checked 2026-12-12):**
+- The analyzer (Komaci 252 via `@lwc/metadata` 3.5) drops every child of `lwc:if` / `lwc:elseif` / `lwc:else` from its graph; `if:true` / `if:false` children are kept. This was proven with a probe: a private binding is flagged under `if:true` and invisible under `lwc:if`.
+  - So the router's old `lwc:if` chain hid both `demo_p_visitViewer` and `viewVisit` from the view action's graph, and its clean result meant nothing.
+  - The router and the viewer's hub branches now use `if:true` / `if:false`. The analyzer sees router → viewer → hubs, with `record-id={recordId}` and a literal `embedded`. Zero wire-config findings.
+  - The router change is directive only: exactly one of `isOurs` / `isTheirs` / `isPending` is true, and the `c-view-visit` tag is byte-identical.
+- Salesforce's guidance is to use `if:true` / `if:false` for priming. Data behind runtime conditions is not primed (Salesforce answer on the Trailblazer Community).
+- The hub opens only after a tap (private `open`), so priming the view action does **not** prime the hub's wires. That is deliberate: mounting the hub hidden would run its full start-up on every view.
+- Offline the embedded hub reads the same cache entries (`getEssContext` / `getAuditScope({ visitId })`, LDS Visit / lines / object info, all keyed on `recordId`) that the *Open ESS* / *Open Audit* quick actions prime, because those target the same hubs.
+  - **Dependency:** those two actions must stay on the ESS / ESS Office / Audit layouts.
+  - Confirm on the phone.
 
 **Risks:**
 - Offline `createRecord` of OrderItem / Scan Line without those objects in the briefcase relies on the primed `getObjectInfo`. Untested on the phone.

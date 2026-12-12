@@ -1,11 +1,13 @@
 <template>
-    <template lwc:if={isOurs}>
+    <!-- if:true (not lwc:if / lwc:elseif / lwc:else): the Komaci graph analyzer ignores children of lwc:if blocks.
+         mode is exactly one of pending / ours / theirs, so exactly one branch renders, as before. -->
+    <template if:true={isOurs}>
         <c-demo_p_visit-viewer record-id={recordId} object-api-name={objectName}></c-demo_p_visit-viewer>
     </template>
-    <template lwc:elseif={isTheirs}>
+    <template if:true={isTheirs}>
         <c-view-visit record-id={recordId} object-api-name={objectName}></c-view-visit>
     </template>
-    <template lwc:else>
+    <template if:true={isPending}>
         <div class="slds-is-relative router-pending">
             <lightning-spinner alternative-text="Loading" size="small"></lightning-spinner>
         </div>
