@@ -33,21 +33,21 @@ Per-line approval runs alongside (Stage 5): Visit.demo_p_Approval_Lines_Pending_
    - The same call inserts one `demo_p_ESS_Co_Owner__c` per co-owner.
    - **Server (`demo_p_EssCoOwnerTrigger` → `demo_p_EssSharingService`)** gives each co-owner **Read** on the Visit and its Order (Manual share; the lines follow the Order). The shares are removed when the row is deleted. Co-owners can be added or removed from the ESS page while it is `New`/`Incomplete`. A co-owner can't be removed while a line uses their stock **(assumed)**.
    - **Server (`demo_p_VisitTrigger` after insert)** creates an Order: RT `demo_p_ESS`, `Draft`, today, **Standard Price Book**, USD, `demo_p_Visit__c`. It links it back on `Visit.demo_p_Order__c`.
-2. **Hub** (`demo_p_essHub`; Visit quick action *Open ESS* + on the ESS record page): tabs **Add Products**, **Replenishment**, **Submit** (renamed 2026-12-12; see §4.8). When the status isn't `New`/`Incomplete` it's read-only. It refreshes silently on open (Stage 7 §7.3).
+2. **Hub** (`demo_p_essHub`; Visit quick action *Open ESS* + on the ESS record page): tabs **Add Products**, **Replenishment**, **Submit** (renamed 2026-12-12; see §4.8; plain tab bar without the blue box, §4.9). When the status isn't `New`/`Incomplete` it's read-only. It refreshes silently on open (Stage 7 §7.3).
 3. **Add Products** (`demo_p_essAddProducts`), as built 2026-12-12 (§4.8):
    - **Capture**: one main **Scan** button (camera, `getBarcodeScanner`, multi-scan, phone) and a small **Add** button to its left for a **Lot / Serial number** input. The input also takes a full barcode (Bluetooth wedge or keyboard + Enter).
    - **Add by lot / serial**: looked up in the primed trunks (mine first, then co-owners'), product unknown. Found → line for that stock row's product, stock owner = the trunk it was found in. Not found → pick the product from the primed catalogue → line labelled **Not in TS Inventory**. A catalogue number typed there asks for the lot / serial of that product.
-   - The added lines are listed on this tab (newest first): reason for charge, delete, quantity 1 each.
+   - The added lines are listed on this tab (newest first): reason for charge, delete, quantity 1 each, and where the unit came from: **From &lt;trunk owner&gt;** (the ESS owner or a co-owner), or **Not in TS Inventory** (§4.9).
    - **"Stock from"** selector at the top of the screen (D23): *My trunk* (default) or a co-owner's trunk. Each new line records `demo_p_Stock_Owner__c`. Only the **creator** adds lines; co-owners see the Hub read-only.
-   - **GS1 parse** (`demo_p_gs1`): 01 GTIN (14 → 12), 10 lot, 17 expiry, 21 serial. Product by GTIN or catalogue number from the primed catalogue. Stock match in the primed rows of **the selected trunk**.
-   - **Unknown barcode**: line on the `UNKNOWN` product with the raw text in the lot field (D12).
+   - **GS1 parse** (`demo_p_scanLib.parseGs1`): 01 GTIN, 10 lot, 17 expiry, 21 serial. GTINs are compared in their 14-digit form, and the check digit must be right (§4.9). Product by GTIN, catalogue number or bare GTIN (EAN / UPC / ITF-14) from the primed catalogue. Stock match in the primed rows of **the selected trunk**.
+   - **Unknown barcode**: line on the `UNKNOWN` product with the raw text in the lot field (D12). It is not listed on Replenishment (§4.9).
    - **Duplicates** (checked by the Hub at once, including within one multi-scan batch): same serial → *Already on this ESS*, not added; same product + lot → *Same lot again* warning, added.
    - Each unit is one `OrderItem` via `createRecord`:
      - `OrderId`, `PricebookEntryId`, `Quantity = 1`, `UnitPrice` = list price
      - lot / serial / expiry, `demo_p_Stock__c` if matched
      - reason `Invoice at Best Price - Charge`, `demo_p_Client_Key__c` (UUID)
    - On the first line the Hub sets `Incomplete` and `demo_p_Started_Offline__c = !navigator.onLine`.
-4. **Replenishment** (`demo_p_essLines`, repurposed 2026-12-12): one row per product with a − / + counter = units to replenish, plus **Replenish all** / **Replenish none**.
+4. **Replenishment** (`demo_p_essLines`, repurposed 2026-12-12): one row per product with a − / + counter = units to replenish, plus one **Replenish** toggle (replaced *Replenish all* / *Replenish none*, §4.9). `UNKNOWN` lines are not listed.
    - The counter only sets `demo_p_Replenish__c` true on N of that product's lines and false on the rest (one unit per line; data model unchanged). + takes the rep's own-trunk lines first, then co-owners'; − goes the other way.
    - Range 0..(lines **in TS Inventory**): the submit's stock recheck switches replenish off for lines it doesn't find (step 6.2), so those lines are never counted and the row says so.
    - Badges: *Needs AD approval* (replenish + one of the 3 reasons); *Not in TS Inventory* (no stock left for it in the stock owner's primed trunk, counting one unit per earlier line like the submit does).
@@ -208,3 +208,71 @@ Checked in the browser as TM (2026-12-11): create ESS with CS as co-owner, GS1 s
 Analyzer (`@salesforce/eslint-plugin-lwc-graph-analyzer`): 0 wire-config / priming findings before and after. The remaining findings in the ESS components are getter / composition warnings for children without wires.
 
 **Phone-only checks (not reproducible headless):** camera multi-scan, offline drafts (airplane mode), and the draft-vs-`getLines` case above. The checklist is in the hand-over notes.
+
+## 4.9 Tab bar, Replenish toggle, owner labels, valid GTINs (2026-12-12)
+
+**UI (LWC only; wire configs unchanged; analyzer: 0 wire-config / priming findings, as before):**
+- **Tab bar (`demo_p_essHub`).** `lightning-tabset` drew a blue box on the selected / focused tab, and its internals can't be styled from our CSS. It is replaced by a plain 3-segment bar (`role="tablist"`, `<button role="tab">`, `demo_p_essHub.css`):
+  - neutral grey text; the selected tab is bold and darker with a grey underline;
+  - no outline, box-shadow or tap highlight; keyboard focus gets a light grey background;
+  - ← / → move between tabs.
+  - All three panels stay rendered and the inactive ones are hidden with CSS, so Add Products keeps its state (open Add box, Stock from) when you switch tabs, as `lightning-tab` did after its first visit.
+- **Replenish toggle (`demo_p_essLines`).** The *Replenish all* / *Replenish none* buttons became one row: **Replenish** with a `lightning-input type="toggle"` on the right and a "Replenish n of m units" summary.
+  - On sets every counter to its max (lines in TS Inventory); off sets every line to not replenish.
+  - It shows on only while every counter is at its max (and there is something to replenish), so after a single − it shows off, and tapping it fills every counter again. With nothing in TS Inventory it is off and disabled.
+  - `renderedCallback` keeps the input's own checked state equal to the counters.
+- **Unknown products** (`UNKNOWN` catalogue number) are not listed on Replenishment. "Off" still clears replenish on them.
+- **Line labels (`demo_p_essAddProducts`).** "My trunk" is gone. A line in TS Inventory shows **From &lt;owner&gt;** (the ESS owner or the co-owner whose trunk holds the stock: `ctx.ownerName` / `ctx.coOwners[].name`, already in the primed `getEssContext`, so no Apex change). A line not in TS Inventory shows **Not in TS Inventory** only.
+- **Unknown barcode longer than 40 characters**: the line now keeps the first 40 characters. Before, it took 80, and `OrderItem.demo_p_Lot_Number__c` is Text(40), so the line failed with "data value too large" (found in the headless run below).
+- A **bare GTIN** typed or wedge-scanned into Add (EAN-13 / UPC-A / GTIN-14) names the product like a catalogue number does, and asks for the lot / serial.
+
+**GTINs and GS1 (`demo_p_scanLib`, `demo_p_SeedService`, live data):**
+- **Audit.** The seeded GTINs had wrong GS1 check digits: `000000100016` should end in 4, `…023` in 1, `…030` in 8, `…047` in 5, `…054` in 2. That is why the scan sheet needed bwip-js `dontlint`.
+- **New values.** Demo GTIN-14s on GS1 prefix **952** (reserved by GS1 for demonstrations and examples, GS1 Style Guide):
+
+  | Product | New GTIN-14 |
+  |---|---|
+  | DP-ASP6F | `09520123000011` |
+  | DP-MC021 | `09520123000028` |
+  | DP-COIL3 | `09520123000035` |
+  | DP-THROMB | `09520123000042` |
+  | DP-GS8F | `09520123000059` |
+
+  UNKNOWN has none. **`demo_p_GTIN__c` stores the 14-digit form** (what AI (01) carries; the field is Text(14)).
+  - Seed: `demo_p_SeedService`. `demo_p_SeedServiceTest` asserts 14 digits, a valid check digit, unique values and no GTIN on UNKNOWN.
+  - Live: the 5 rows were updated by anonymous Apex, after the switch was back on.
+- **"14 → 12" was unsound.** `gtinKeys` dropped the first 2 (or 1) digits without checking they were zeros, so a case-level GTIN-14 (indicator 1–8) matched the unit. Now `gtin14` left-pads any GTIN-8/12/13/14 to 14 digits (the check digit stays valid) and both sides are compared in that form. Old 12-digit values still match.
+- **`resolveScan`.** A GS1 code needs a correct check digit, otherwise it is unknown: a misread or a bad label. A non-GS1 code is matched as a catalogue number, then as a bare GTIN.
+- **`parseGs1`** handles:
+  - FNC1 dropped or sent as GS;
+  - any ISO/IEC 15424 symbology identifier (`]C1`, `]d2`, `]Q3`, `]e0`; a non-GS1 one such as `]E0` is stripped too);
+  - the bracket form (any AI, unknown ones skipped).
+
+  It skips the fixed-length AIs (00, 01, 02, 11–17, 20) and the variable ones (10, 21, 22, 30, 37, 90–99), and stops at an AI it can't skip, keeping what it read. AI (17) dates are validated, with the GS1 century rule and day 00 = last day of the month.
+- **What the phone returns.** The unknown lines Tara scanned on 00001658 kept the raw text. GS1-128 came back with a literal **`]C1` prefix and no GS** (the sheet has one variable-length AI, last, so none is needed). Three of those reads were corrupted symbol by symbol, e.g. `…1727012410LMC2402` → `…1427011710LMD2402`. zxing decodes the same PDF cleanly, so the encoding was not the cause: scan from paper at 100 %. If it recurs, the lever is a larger symbol or GS1 DataMatrix (error-corrected).
+- **Camera symbologies.** `scanTypes()` requests CODE_128, DATA_MATRIX, QR, EAN_13, EAN_8, UPC_A, UPC_E, CODE_39, CODE_93, ITF, PDF_417, plus AZTEC and GS1_DATABAR / _EXPANDED / _LIMITED **if the app defines them**. Names missing from `scanner.barcodeTypes` are dropped; with none left, `barcodeTypes` is omitted, which per the docs means every supported type. Source: Mobile and Offline Developer Guide, "BarcodeScanner Constants" and "Compatibility and Requirements". scannerSize XLARGE and enableScanLine are kept.
+
+**Deploys (Demo, 2026-12-12):**
+
+| Step | Id / result |
+|---|---|
+| LWC | `0Afak00000wX1ITCA0`, then `0Afak00000wX3ovCAC` (40-char fix), NoTestRun |
+| Apex dry run | `0Afak00000wX1lVCAS` |
+| Kill switch | OFF 16:32:43 UTC |
+| Apex (SeedService + test) | `0Afak00000wX1tZCAS`, NoTestRun |
+| Our tests | 31/31 passed (`707ak00002JZhsx`) |
+| Other demos' tests | 51/51 passed (`707ak00002JacHJ`) |
+| Kill switch | ON again 16:35:40 UTC, confirmed |
+| Data | 5 Product2 GTINs updated |
+
+**Headless as Tara (ESS 00001658, Open ESS action, desktop):**
+
+| Check | Result |
+|---|---|
+| Tab bar | No `lightning-tabset`. Selected + focused tab: text rgb(24,24,24) bold, 3 px grey underline rgb(116,116,116), box-shadow none, outline none, transparent background. No blue in any tab's computed colours. |
+| Manual add by lot LASP2401; typed GS1 `(01)09520123000028(17)270124(10)LMC2402` | On screen in about 100 ms, both "From Tara Mendez", saved, still there after reopening. The typed GS1 matched the new GTIN. |
+| Unknown GS1 `(01)09520123999995…`, `]C1` form and a 48-character bracket form | Unknown product lines, "Not in TS Inventory". Not listed on Replenishment ("Replenish 2 of 2 units", two real products). The >40-character one failed before the fix and saved after it. |
+| Toggle | Initial on (4 of 4). − on one product → off (3 of 4). Tap → on, counters 1,1,1,1. Tap → off, 0,0,0,0. Tap → on. Net change nothing: Tara's own lines were not rewritten (LastModifiedDate unchanged). |
+| Cleanup | All test lines deleted. 00001658 left Incomplete with Tara's 2 lines (`…AYbAAM` LGS2403, `…AdRAAU` SNTH0001). Line `802ak00000j75M1AAI` had already been deleted by Tara at 15:00 UTC, before this work. |
+
+**Phone-only checks:** camera scan of the reprinted sheet (all trunk lines resolve, none land on Unknown); co-owner label "From &lt;co-owner&gt;" (00001658 has no co-owner); offline drafts.

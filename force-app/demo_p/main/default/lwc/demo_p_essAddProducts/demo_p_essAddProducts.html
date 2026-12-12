@@ -42,8 +42,9 @@
                 <div class="slds-grid slds-grid_align-spread">
                     <div class="slds-col">
                         <p class="slds-text-title_bold">{l.name}</p>
-                        <p class="slds-text-body_small">{l.ident} · Qty 1 · {l.stockLabel} · {l.priceLabel}</p>
-                        <template lwc:if={l.notInTs}><p class="slds-text-body_small slds-text-color_error">Not in TS Inventory</p></template>
+                        <p class="slds-text-body_small">{l.ident} · Qty 1 · {l.priceLabel}</p>
+                        <template lwc:if={l.notInTs}><p class="line-source slds-text-body_small slds-text-color_error">Not in TS Inventory</p></template>
+                        <template lwc:elseif={l.fromLabel}><p class="line-source slds-text-body_small slds-text-color_weak">{l.fromLabel}</p></template>
                     </div>
                     <lightning-button-icon class="line-delete" icon-name="utility:delete" alternative-text="Delete line" data-key={l.key}
                         onclick={handleDelete} disabled={disabled}></lightning-button-icon>

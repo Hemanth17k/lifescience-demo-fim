@@ -17,20 +17,26 @@
                     <p class="hub-saving slds-text-body_small slds-text-color_weak">{savingLabel}</p>
                 </template>
                 <template lwc:if={busy}><lightning-spinner size="small" alternative-text="Working"></lightning-spinner></template>
-                <lightning-tabset variant="scoped">
-                    <lightning-tab label="Add Products">
-                        <c-demo_p_ess-add-products ctx={ctx} lines={lines} editable={editable} notice={notice}
-                            onaddline={handleAddLine} onupdateline={handleUpdateLine} ondeleteline={handleDeleteLine}
-                            onretryline={handleRetryLine} onremoveline={handleDeleteLine}></c-demo_p_ess-add-products>
-                    </lightning-tab>
-                    <lightning-tab label="Replenishment">
-                        <c-demo_p_ess-lines ctx={ctx} lines={lines} editable={editable} onreplenishset={handleReplenishSet}></c-demo_p_ess-lines>
-                    </lightning-tab>
-                    <lightning-tab label="Submit">
-                        <c-demo_p_ess-review ctx={ctx} lines={lines} editable={editable} saving={savingCount} failed={failedCount}
-                            onsubmit={handleSubmit}></c-demo_p_ess-review>
-                    </lightning-tab>
-                </lightning-tabset>
+                <!-- plain 3-segment tab bar (lightning-tabset's blue selected / focus box can't be styled from here) -->
+                <div class="ess-tabs" role="tablist" aria-label="ESS sections">
+                    <template for:each={tabs} for:item="t">
+                        <button key={t.id} type="button" role="tab" class={t.cls} data-id={t.id} aria-selected={t.selected}
+                            tabindex={t.tabindex} onclick={handleTab} onkeydown={handleTabKey}>{t.label}</button>
+                    </template>
+                </div>
+                <!-- all three stay rendered (like lightning-tab after its first visit), so Add Products keeps its state -->
+                <div class={addPanelCls} role="tabpanel" data-panel="add" aria-label="Add Products">
+                    <c-demo_p_ess-add-products ctx={ctx} lines={lines} editable={editable} notice={notice}
+                        onaddline={handleAddLine} onupdateline={handleUpdateLine} ondeleteline={handleDeleteLine}
+                        onretryline={handleRetryLine} onremoveline={handleDeleteLine}></c-demo_p_ess-add-products>
+                </div>
+                <div class={replenishPanelCls} role="tabpanel" data-panel="replenish" aria-label="Replenishment">
+                    <c-demo_p_ess-lines ctx={ctx} lines={lines} editable={editable} onreplenishset={handleReplenishSet}></c-demo_p_ess-lines>
+                </div>
+                <div class={submitPanelCls} role="tabpanel" data-panel="submit" aria-label="Submit">
+                    <c-demo_p_ess-review ctx={ctx} lines={lines} editable={editable} saving={savingCount} failed={failedCount}
+                        onsubmit={handleSubmit}></c-demo_p_ess-review>
+                </div>
             </template>
             <template lwc:else>
                 <p class="slds-p-around_small slds-text-color_weak">Loading the ESS…</p>

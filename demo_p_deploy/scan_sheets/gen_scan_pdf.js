@@ -7,9 +7,11 @@
  * Sections: the rep's trunk(s), then each hospital consignment location of the rep (owned by the rep, or on the
  * hospital's account team), then a few test barcodes (unknown product, malformed, catalogue number, used-up stock).
  *
- * Barcode payload = what demo_p_scanLib.parseGs1 reads: (01) GTIN-14 ("00" + the 12-digit Product2.demo_p_GTIN__c),
- * (17) expiry YYMMDD, then exactly one variable-length AI last: (10) lot, or (21) serial for serialized products.
- * Every line is checked against the real demo_p_scanLib.js (resolveScan + matchStock) before the PDF is written.
+ * Barcode payload = what demo_p_scanLib.parseGs1 reads: FNC1, (01) GTIN-14 (Product2.demo_p_GTIN__c, 14 digits with a valid
+ * GS1 check digit; a shorter GTIN is left-padded with zeros), (17) expiry YYMMDD, then exactly one variable-length AI last:
+ * (10) lot, or (21) serial for serialized products, so no FNC1 separator is ever needed.
+ * Before the PDF is written, every payload is encoded with bwip-js GS1 lint ON (check digit, dates, AI syntax) and checked
+ * against the real demo_p_scanLib.js (resolveScan + matchStock). Any failure stops the script and writes nothing.
  *
  * Usage (needs pdfkit and bwip-js; install them outside the repo and point NODE_PATH at that node_modules):
  *   node gen_scan_pdf.js [--user 005...] [--org Demo] [--out "<file>.pdf"] [--date YYYY-MM-DD]
@@ -113,8 +115,8 @@ const catalog = query(`SELECT Id, Product2Id, Product2.Name, Product2.demo_p_Cat
 const productItemIds = new Set(stock.length ? query(`SELECT Id FROM ProductItem WHERE Id IN (${ids([...new Set(stock.map((s) => s.demo_p_Product_Item__c).filter(Boolean))])})`).map((p) => p.Id) : []);
 
 // ---------- barcode payloads ----------
-const TEST_GTIN = '00000000999998'; // synthetic, not a demo_p product
-function gtin14(g12) { const d = String(g12 || '').replace(/\D/g, ''); return d.padStart(14, '0'); }
+const TEST_GTIN = '09520123999995'; // demo prefix 952, valid check digit, not a demo_p product
+function gtin14(g) { const d = String(g || '').replace(/\D/g, ''); return d.padStart(14, '0'); }
 function yymmdd(iso) { return iso ? iso.slice(2, 4) + iso.slice(5, 7) + iso.slice(8, 10) : null; }
 function payloadFor(s) {
     const p = s.demo_p_Product__r;
@@ -140,15 +142,15 @@ function lineOf(s) {
 const sections = [];
 for (const t of trunks) {
     sections.push({ kind: 'trunk', title: `Trunk stock – ${user.Name}`, location: t, lines: stock.filter((s) => s.demo_p_Location__c === t.Id).map(lineOf),
-        note: 'Scan in New ESS > Add products (stock from "My trunk"). Valid lines are added and linked to this trunk stock for replenishment. Expired lines: the ESS takes the expiry from the barcode but does not warn today; the Audit tally marks them (expired).' });
+        note: `Scan in the ESS > Add Products. Valid lines are added "From ${user.Name}" and linked to this trunk stock for replenishment. Expired lines: the ESS takes the expiry from the barcode but does not warn today; the Audit tally marks them (expired).` });
 }
 for (const c of consigns) {
     sections.push({ kind: 'consign', title: `Hospital consignment – ${hospitalName(c)}`, location: c, lines: stock.filter((s) => s.demo_p_Location__c === c.Id).map(lineOf),
-        note: 'Hospital-owned stock: scan in an Audit of this location (matches the expected stock). In an ESS these are not in your trunk: added with a "Not in this trunk" warning, not replenished.' });
+        note: 'Hospital-owned stock: scan in an Audit of this location (matches the expected stock). In an ESS these are not in your trunk: added with the label "Not in TS Inventory", not replenished.' });
 }
 const tests = [
     { label: 'Unknown product (GTIN not in the catalogue)', hri: `(01)${TEST_GTIN}(17)281231(10)TESTLOT01`, symbology: 'gs1-128',
-      expect: 'Not found: ESS adds an "Unknown product (unmatched barcode)" line; Audit counts an unknown row.', check: 'unknown' },
+      expect: 'Not found: ESS adds an "Unknown product (unmatched barcode)" line (not listed on Replenishment); Audit counts an unknown row.', check: 'unknown' },
     { label: 'Malformed GS1 (truncated GTIN, plain Code 128 text)', hri: '(01)12345', symbology: 'code128',
       expect: 'Not found: treated like an unknown barcode (same as above).', check: 'unknown' }
 ];
@@ -160,16 +162,31 @@ if (trunkStock.length) {
 if (usedUp.length) {
     const u = lineOf(usedUp[0]);
     tests.push({ label: `Used-up trunk stock (${u.name}, ${u.serial ? 'SN ' + u.serial : 'Lot ' + u.lot}, qty 0)`, hri: u.hri, symbology: 'gs1-128',
-        expect: 'Product found but no quantity left in the trunk: added with a "Not in this trunk" warning, not replenished.', check: 'nostock', productId: u.productId });
+        expect: 'Product found but no quantity left in the trunk: added with the label "Not in TS Inventory", not replenished.', check: 'nostock', productId: u.productId });
 }
 
 // ---------- validation against the real demo_p_scanLib.js ----------
 const LIB = path.join(__dirname, '..', '..', 'force-app', 'demo_p', 'main', 'default', 'lwc', 'demo_p_scanLib', 'demo_p_scanLib.js');
-const libSrc = fs.readFileSync(LIB, 'utf8').replace(/^import .*$/m, '').replace(/^export /gm, '') + '\n;({ parseGs1, resolveScan, matchStock });';
+const libSrc = fs.readFileSync(LIB, 'utf8').replace(/^import .*$/m, '').replace(/^export /gm, '') + '\n;({ parseGs1, resolveScan, matchStock, gtinValid });';
 const lib = vm.runInNewContext(libSrc, { window: {} });
 const toEssRows = (rows) => rows.map((r) => ({ id: r.Id, productId: r.demo_p_Product__c, lotNumber: r.demo_p_Lot_Number__c, serialNumber: r.demo_p_Serial_Number__c,
     expirationDate: r.demo_p_Expiration_Date__c, quantity: r.demo_p_Quantity__c }));
 const errors = [];
+// every product GTIN on the sheet must be a real GTIN (14 digits after padding, correct GS1 check digit)
+for (const c of catalog) {
+    if (c.catalogNumber === 'UNKNOWN') continue;
+    if (!c.gtin || !lib.gtinValid(gtin14(c.gtin))) errors.push(`${c.catalogNumber}: GTIN ${c.gtin} has a wrong GS1 check digit`);
+}
+// encode every symbol now, with bwip-js GS1 lint on (FNC1, AI syntax, (01) check digit, (17) date), before the PDF is opened
+const encoded = new Map();
+function encode(hri, sym) {
+    const k = sym + '|' + hri;
+    if (!encoded.has(k)) encoded.set(k, bwipjs.raw(sym, hri, {})[0]);
+    return encoded.get(k);
+}
+function tryEncode(tag, hri, sym) {
+    try { encode(hri, sym); } catch (e) { errors.push(`${tag}: bwip-js rejects ${hri}: ${String(e.message || e).split('\n')[0]}`); }
+}
 function scanAs(raw, rows) { // the same steps as demo_p_essAddProducts.addFromScan / demo_p_auditScan.addFromScan
     const r = lib.resolveScan(raw, catalog);
     if (r.unknown) return { unknown: true };
@@ -184,6 +201,7 @@ for (const sec of sections) {
     for (const l of sec.lines) {
         const tag = `${sec.title} / ${l.catalogNumber} ${l.serial || l.lot}`;
         if (!l.hri) { errors.push(`${tag}: product has no GTIN`); continue; }
+        tryEncode(tag, l.hri, l.symbology);
         if (!l.row.demo_p_Product_Item__c || !productItemIds.has(l.row.demo_p_Product_Item__c)) errors.push(`${tag}: no ProductItem behind this stock row`);
         for (const raw of rawForms(l.hri, l.symbology)) {
             const s = scanAs(raw, rows);
@@ -197,6 +215,7 @@ for (const sec of sections) {
 }
 const trunkRows = toEssRows(stock.filter((s) => trunks.length && s.demo_p_Location__c === trunks[0].Id));
 for (const t of tests) {
+    tryEncode(`Test "${t.label}"`, t.hri, t.symbology);
     for (const raw of rawForms(t.hri, t.symbology)) {
         const s = scanAs(raw, trunkRows);
         checked++;
@@ -207,7 +226,7 @@ for (const t of tests) {
     }
 }
 if (errors.length) fail('Validation failed:\n  ' + errors.join('\n  '));
-console.log(`Validated ${checked} scans against demo_p_scanLib.js: all lines resolve to their product and stock row.`);
+console.log(`Encoded ${encoded.size} symbols with bwip-js GS1 lint on; validated ${checked} scans against demo_p_scanLib.js: all lines resolve to their product and stock row.`);
 
 // ---------- PDF ----------
 const OUT = args.out || path.join(__dirname, `${user.Name} Inventory.pdf`);
@@ -220,7 +239,7 @@ const BOTTOM = () => doc.page.height - 50;
 const ROW_H = 76, HEAD_H = 40, BC_W = 300, BC_H = 40;
 
 function drawBarcode(hri, sym, x, y, maxW, h) {
-    const enc = bwipjs.raw(sym, hri, { dontlint: true })[0]; // dontlint: the demo GTINs don't carry a valid check digit
+    const enc = encode(hri, sym); // encoded (and GS1-linted) during validation
     const modules = enc.sbs.reduce((a, b) => a + b, 0) + 20; // + quiet zones
     const X = Math.min(maxW / modules, 1.6);
     let cx = x + maxW - modules * X + 10 * X; // right-aligned, 10-module quiet zone on both sides

@@ -4,72 +4,123 @@
  */
 import { getBarcodeScanner } from 'lightning/mobileCapabilities';
 
-const GS = String.fromCharCode(29);
-// fixed-length AIs we read; 10 (lot) and 21 (serial) are variable length, ended by GS or end of text
-const FIXED = { '01': 14, '17': 6, '11': 6 };
+const GS = String.fromCharCode(29); // what a scanner sends for an FNC1 separator
+// AIs with a predefined length (GS1 General Specifications): never followed by a separator
+const FIXED = { '00': 18, '01': 14, '02': 14, '11': 6, '12': 6, '13': 6, '15': 6, '16': 6, '17': 6, '20': 2 };
+// 2-digit variable-length AIs: end at GS / FNC1 or at the end of the data
+const VARIABLE = ['10', '21', '22', '30', '37', '90', '91', '92', '93', '94', '95', '96', '97', '98', '99'];
 
-/** Parses GS1 element strings like "(01)00000000100016(17)281231(10)LASP2401" or the raw FNC1 form. */
+/**
+ * Parses a GS1 element string. Accepts what scanners return for GS1-128 / GS1 DataMatrix / GS1 QR / DataBar:
+ * - the raw form, FNC1 dropped or sent as GS (ASCII 29), e.g. "01095201230000111728011410LASP2401";
+ * - with a symbology identifier in front ("]C1", "]d2", "]Q3", "]e0"; the Salesforce app on Tara's phone sent "]C1");
+ * - the human-readable bracket form "(01)09520123000011(17)280114(10)LASP2401".
+ * isGs1 = an (01) GTIN of 14 digits was read; gtinValid = its GS1 check digit is right.
+ * text = the input without a symbology identifier (for the plain-text lookups in resolveScan).
+ */
 export function parseGs1(raw) {
-    const out = { raw, gtin: null, lot: null, serial: null, expiry: null, isGs1: false };
+    const out = { raw, text: '', gtin: null, gtinValid: false, lot: null, serial: null, expiry: null, isGs1: false };
     if (!raw) return out;
-    let s = String(raw).trim().replace(/^\]C1|^\]d2|^\]Q3/, '');
-    if (s.includes('(')) s = s.replace(/\((\d{2})\)/g, GS + '$1').replace(/^\x1d/, '');
-    let i = 0;
-    while (i < s.length - 1) {
-        if (s[i] === GS) { i++; continue; }
-        const ai = s.substr(i, 2);
-        i += 2;
-        if (FIXED[ai]) {
-            const v = s.substr(i, FIXED[ai]);
-            i += FIXED[ai];
-            if (ai === '01') out.gtin = v;
-            if (ai === '17') out.expiry = yymmdd(v);
-        } else if (ai === '10' || ai === '21') {
-            let end = s.indexOf(GS, i);
-            if (end < 0) end = s.length;
-            const v = s.substring(i, end);
-            i = end;
-            if (ai === '10') out.lot = v; else out.serial = v;
-        } else {
-            return out; // not GS1 (or an AI we don't read): caller treats it as plain text
+    let s = String(raw).trim();
+    if (/^\][A-Za-z][0-9A-Za-z]/.test(s)) s = s.substring(3); // ISO/IEC 15424 symbology identifier
+    out.text = s;
+    if (s.startsWith('(')) {
+        const re = /\((\d{2,4})\)([^(]*)/g;
+        let m;
+        let pos = 0;
+        while ((m = re.exec(s)) !== null && m.index === pos) {
+            take(out, m[1], m[2].split(GS).join(''));
+            pos = re.lastIndex;
+        }
+    } else {
+        let i = 0;
+        while (i < s.length) {
+            if (s[i] === GS) { i++; continue; }
+            const ai = s.substr(i, 2);
+            if (FIXED[ai]) {
+                const v = s.substr(i + 2, FIXED[ai]);
+                if (v.length !== FIXED[ai] || !/^\d+$/.test(v)) break; // truncated / misread: keep what was read
+                take(out, ai, v);
+                i += 2 + v.length;
+            } else if (VARIABLE.includes(ai)) {
+                let end = s.indexOf(GS, i + 2);
+                if (end < 0) end = s.length;
+                take(out, ai, s.substring(i + 2, end));
+                i = end;
+            } else {
+                break; // not GS1, or an AI we can't skip: stop here
+            }
         }
     }
     out.isGs1 = !!out.gtin;
+    out.gtinValid = gtinValid(out.gtin);
     return out;
 }
 
+function take(out, ai, v) {
+    if (ai === '01') { if (/^\d{14}$/.test(v)) out.gtin = v; }
+    else if (ai === '17') out.expiry = yymmdd(v);
+    else if (ai === '10') out.lot = v || null;
+    else if (ai === '21') out.serial = v || null;
+}
+
+/** GS1 date YYMMDD -> YYYY-MM-DD. Century per the GS1 rule (within -49..+50 years of today); day 00 = last day of the month. */
 function yymmdd(v) {
     if (!/^\d{6}$/.test(v)) return null;
-    const y = 2000 + Number(v.substr(0, 2));
+    const now = new Date().getUTCFullYear();
+    let y = Math.floor(now / 100) * 100 + Number(v.substr(0, 2));
+    if (y - now >= 51) y -= 100;
+    else if (y - now <= -50) y += 100;
     const m = Number(v.substr(2, 2));
+    if (m < 1 || m > 12) return null;
+    const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
     let d = Number(v.substr(4, 2));
-    if (d === 0) d = new Date(Date.UTC(y, m, 0)).getUTCDate(); // GS1: day 00 = last day of month
+    if (d === 0) d = last;
+    else if (d > last) return null;
     return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
 }
 
-/** GTIN-14 -> the 12-digit form stored on Product2 (D: "14 -> 12"), tolerant of 12/13/14 digits. */
-export function gtinKeys(gtin) {
-    if (!gtin) return [];
-    const d = String(gtin).replace(/\D/g, '');
-    const keys = new Set([d]);
-    if (d.length === 14) { keys.add(d.substring(2)); keys.add(d.substring(1)); }
-    if (d.length === 13) keys.add(d.substring(1));
-    return [...keys];
+/** true if g is a GTIN-8/12/13/14 (digits only) with a correct GS1 mod-10 check digit. */
+export function gtinValid(g) {
+    const d = String(g || '');
+    if (!/^(\d{8}|\d{12,14})$/.test(d)) return false;
+    let sum = 0;
+    for (let i = d.length - 2, w = 3; i >= 0; i--, w = 4 - w) sum += Number(d[i]) * w; // weights 3,1,3,... from the right
+    return (10 - (sum % 10)) % 10 === Number(d[d.length - 1]);
 }
 
 /**
- * Resolves a scan (GS1 or a catalogue number) against the primed catalogue.
+ * Any GTIN-8/12/13/14 as its 14-digit form: left-padded with zeros, which keeps the check digit valid (GS1 stores
+ * GTINs right-justified in 14 digits). Product2.demo_p_GTIN__c holds the 14-digit form since 2026-12-12; older 12-digit
+ * values still match. A GTIN-14 with an indicator digit 1-9 (a case / pack) is a different trade item and doesn't match.
+ */
+export function gtin14(g) {
+    const d = String(g || '').replace(/\D/g, '');
+    return /^(\d{8}|\d{12,14})$/.test(d) ? d.padStart(14, '0') : null;
+}
+
+/** Match keys for a GTIN (kept for callers of the old API): its 14-digit form. */
+export function gtinKeys(gtin) {
+    const k = gtin14(gtin);
+    return k ? [k] : [];
+}
+
+/**
+ * Resolves a scan against the primed catalogue: a GS1 code (by GTIN), a catalogue number, or a bare GTIN
+ * (EAN-13 / UPC-A / UPC-E expanded by the scanner / EAN-8 / ITF-14 carry only the digits).
  * catalog: [{productId, name, catalogNumber, gtin, serialized, ...}]. Returns {product, lot, serial, expiry, unknown, raw}.
  */
 export function resolveScan(raw, catalog) {
     const p = parseGs1(raw);
+    const list = catalog || [];
+    const byGtin = (g) => { const k = gtin14(g); return k ? list.find((c) => c.gtin && gtin14(c.gtin) === k) : null; };
     let product = null;
     if (p.isGs1) {
-        const keys = gtinKeys(p.gtin);
-        product = catalog.find((c) => c.gtin && keys.includes(String(c.gtin).replace(/\D/g, '')));
+        product = p.gtinValid ? byGtin(p.gtin) : null; // a wrong check digit is a misread or a bad label
     } else {
-        const t = String(raw || '').trim().toUpperCase();
-        product = catalog.find((c) => (c.catalogNumber || '').toUpperCase() === t);
+        const t = p.text.toUpperCase();
+        product = list.find((c) => (c.catalogNumber || '').toUpperCase() === t) || null;
+        if (!product && gtinValid(t)) product = byGtin(t);
     }
     return { product: product || null, lot: p.lot, serial: p.serial, expiry: p.expiry, unknown: !product, raw: String(raw || '').trim() };
 }
@@ -132,13 +183,28 @@ export function cameraAvailable() {
     }
 }
 
+/**
+ * Symbologies found on medical device / UDI labels and their outer packs. Names follow BarcodeScanner.barcodeTypes
+ * (Mobile and Offline Developer Guide, "BarcodeScanner Constants"). AZTEC and the GS1 DataBar names aren't listed
+ * there for every app version: a name the running app doesn't define is left out (no undefined entries).
+ */
+const WANTED_TYPES = ['CODE_128', 'DATA_MATRIX', 'QR', 'EAN_13', 'EAN_8', 'UPC_A', 'UPC_E', 'CODE_39', 'CODE_93', 'ITF', 'PDF_417',
+    'AZTEC', 'GS1_DATABAR', 'GS1_DATABAR_EXPANDED', 'GS1_DATABAR_LIMITED'];
+
+export function scanTypes(scanner) {
+    const all = (scanner && scanner.barcodeTypes) || {};
+    return [...new Set(WANTED_TYPES.map((n) => all[n]).filter((t) => t !== undefined && t !== null))];
+}
+
 /** Opens the phone camera scanner; resolves with the raw text of each scan until the user closes it. */
 export function scanWithCamera(onScan) {
     const scanner = getBarcodeScanner();
-    const types = [scanner.barcodeTypes.DATA_MATRIX, scanner.barcodeTypes.CODE_128, scanner.barcodeTypes.QR, scanner.barcodeTypes.EAN_13, scanner.barcodeTypes.UPC_A];
+    const options = { scannerSize: 'XLARGE', cameraFacing: 'BACK', showSuccessCheckMark: true, enableScanLine: true, enableBulkScan: false,
+        enableMultiScan: true, instructionText: 'Scan the product label' };
+    const types = scanTypes(scanner);
+    if (types.length) options.barcodeTypes = types; // none known: leave it out, the scanner then reads every type it supports
     return scanner
-        .scan({ barcodeTypes: types, scannerSize: 'XLARGE', cameraFacing: 'BACK', showSuccessCheckMark: true, enableScanLine: true, enableBulkScan: false,
-                enableMultiScan: true, instructionText: 'Scan the product label' })
+        .scan(options)
         .then((results) => (results || []).forEach((r) => onScan(r.value)))
         .finally(() => scanner.dismiss());
 }

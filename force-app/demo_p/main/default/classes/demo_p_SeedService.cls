@@ -143,15 +143,17 @@ public without sharing class demo_p_SeedService {
         }
         insert atm;
 
-        // products + standard prices (fake GTINs)
+        // products + standard prices. GTINs: demo-only GTIN-14s, stored as 14 digits (what GS1 AI (01) carries):
+        // indicator 0 + GS1 prefix 952 (reserved by GS1 for demonstrations and examples) + company 0123 + item 0000n
+        // + a valid GS1 mod-10 check digit. UNKNOWN has none, so no scan can match it.
         Id deviceRt = demo_p_Config.rtId('Product2', 'demo_p_Device');
         // catalog -> [name, segment, serialized, gtin, price]
         Map<String, List<String>> prods = new Map<String, List<String>>{
-            'DP-ASP6F'  => new List<String>{ 'Aspiration Catheter 6F', 'Neuro', 'N', '000000100016', '1200' },
-            'DP-MC021'  => new List<String>{ 'Microcatheter 021', 'Neuro', 'N', '000000100023', '450' },
-            'DP-COIL3'  => new List<String>{ 'Detachable Coil 3 mm', 'Neuro', 'Y', '000000100030', '900' },
-            'DP-THROMB' => new List<String>{ 'Thrombectomy System', 'Vascular', 'Y', '000000100047', '6500' },
-            'DP-GS8F'   => new List<String>{ 'Guide Sheath 8F', 'Vascular', 'N', '000000100054', '300' },
+            'DP-ASP6F'  => new List<String>{ 'Aspiration Catheter 6F', 'Neuro', 'N', '09520123000011', '1200' },
+            'DP-MC021'  => new List<String>{ 'Microcatheter 021', 'Neuro', 'N', '09520123000028', '450' },
+            'DP-COIL3'  => new List<String>{ 'Detachable Coil 3 mm', 'Neuro', 'Y', '09520123000035', '900' },
+            'DP-THROMB' => new List<String>{ 'Thrombectomy System', 'Vascular', 'Y', '09520123000042', '6500' },
+            'DP-GS8F'   => new List<String>{ 'Guide Sheath 8F', 'Vascular', 'N', '09520123000059', '300' },
             'UNKNOWN'   => new List<String>{ 'Unknown product (unmatched barcode)', 'Neuro', 'N', '', '0' } };
         Map<String, Product2> prod = new Map<String, Product2>();
         for (Product2 p : [SELECT Id, demo_p_Catalog_Number__c FROM Product2 WHERE RecordTypeId = :deviceRt AND demo_p_Catalog_Number__c IN :prods.keySet()]) prod.put(p.demo_p_Catalog_Number__c, p);

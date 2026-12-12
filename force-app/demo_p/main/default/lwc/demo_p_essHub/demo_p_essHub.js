@@ -43,6 +43,7 @@ const isDeletedDraft = (r) => !!(r && r.drafts && r.drafts.deleted);
 const FLUSH_MS = 400;      // replenish / reason taps are coalesced per line, then written
 const RECONCILE_MS = 800;  // one getLines after the queue drains (online)
 const RECONNECT_RELOAD_MS = 8000; // second getLines after reconnecting, once the draft queue has uploaded
+const TABS = [{ id: 'add', label: 'Add Products' }, { id: 'replenish', label: 'Replenishment' }, { id: 'submit', label: 'Submit' }];
 
 export default class Demo_p_essHub extends LightningElement {
     @api recordId;
@@ -58,6 +59,7 @@ export default class Demo_p_essHub extends LightningElement {
     unsubscribe;
     notice = null;      // { text, cls } last add warning / block, shown on Add Products
     rev = 0;            // bumped whenever the overlay below changes (Maps aren't reactive)
+    activeTab = 'add';  // custom tab bar (2026-12-12): Add Products / Replenishment / Submit
 
     // Session overlay + write queue (not reactive; read through rev)
     pendingAdds = new Map(); // clientKey -> { key, productId, fields, state: queued|saving|saved|error, id, error, note }
@@ -155,6 +157,27 @@ export default class Demo_p_essHub extends LightningElement {
         else this.dispatchEvent(new CloseActionScreenEvent());
     }
 
+    // ---------- tab bar ----------
+    get tabs() {
+        return TABS.map((t) => {
+            const on = t.id === this.activeTab;
+            return { ...t, selected: on ? 'true' : 'false', tabindex: on ? '0' : '-1', cls: on ? 'ess-tab ess-tab_active' : 'ess-tab' };
+        });
+    }
+    get addPanelCls() { return this.activeTab === 'add' ? 'ess-panel' : 'ess-panel ess-panel_hidden'; }
+    get replenishPanelCls() { return this.activeTab === 'replenish' ? 'ess-panel' : 'ess-panel ess-panel_hidden'; }
+    get submitPanelCls() { return this.activeTab === 'submit' ? 'ess-panel' : 'ess-panel ess-panel_hidden'; }
+    handleTab(e) { this.activeTab = e.currentTarget.dataset.id; }
+    /** Arrow keys move between tabs (WAI-ARIA tabs pattern). */
+    handleTabKey(e) {
+        const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+        if (!step) return;
+        e.preventDefault();
+        const i = TABS.findIndex((t) => t.id === this.activeTab);
+        this.activeTab = TABS[(i + step + TABS.length) % TABS.length].id;
+        Promise.resolve().then(() => { const b = this.template.querySelector('.ess-tab_active'); if (b) b.focus(); });
+    }
+
     /** Lines for the children (creation order). rev makes the template re-read after overlay changes. */
     get lines() { return this.rev >= 0 ? this.buildLines(false) : []; }
     get savingCount() {
@@ -200,6 +223,8 @@ export default class Demo_p_essHub extends LightningElement {
         // an offline createRecord draft has PricebookEntryId but no Product2Id (the server fills it in)
         const productByPbe = new Map(ctx.catalog.map((c) => [c.pricebookEntryId, c.productId]));
         const trunkByOwner = new Map(ctx.trunks.map((t) => [t.ownerId, t]));
+        // whose trunk a line's stock is from: the ESS owner or a co-owner (names are in the primed context)
+        const nameByOwner = new Map([[ctx.ownerId, ctx.ownerName], ...(ctx.coOwners || []).map((c) => [c.userId, c.name])]);
         const src = this.baseRecords().map((r) => ({ key: keyOf(r), id: r.id, value: (k) => (r.fields[k] ? r.fields[k].value : null), state: 'saved' }));
         const seen = new Set(src.map((s) => s.key));
         for (const p of this.pendingAdds.values()) {
@@ -237,10 +262,14 @@ export default class Demo_p_essHub extends LightningElement {
             const noCharge = ctx.noChargeReasons.includes(reason);
             const price = noCharge ? 0 : (Number(v('UnitPrice')) || Number(product.price) || 0);
             const approvalStatus = v('demo_p_Approval_Status__c');
+            const ownerName = nameByOwner.get(owner) || (trunk ? trunk.label : '');
             out.push({
                 key: s.key, id: s.id, productId, name: product.name || 'Product', catalogNumber: product.catalogNumber,
+                unknownProduct: product.catalogNumber === 'UNKNOWN',
                 lot, serial, ident: serial ? 'SN ' + serial : 'Lot ' + (lot || '-'), expiry: v('demo_p_Expiration_Date__c'),
-                reason, replenish, unitPrice: price, stockOwner: owner, stockLabel: trunk ? trunk.label : 'Trunk',
+                reason, replenish, unitPrice: price, stockOwner: owner, stockLabel: ownerName || 'Trunk',
+                // "From Tara Mendez": the trunk the unit is taken from; lines not in TS Inventory show that label instead
+                fromLabel: inTrunk && ownerName ? 'From ' + ownerName : '',
                 ownTrunk: owner === ctx.ownerId, inTrunk,
                 approvalStatus: approvalStatus && approvalStatus !== 'Not Required' ? approvalStatus : null,
                 needsApproval: replenish && inTrunk && ctx.approvalReasons.includes(reason), noCharge,

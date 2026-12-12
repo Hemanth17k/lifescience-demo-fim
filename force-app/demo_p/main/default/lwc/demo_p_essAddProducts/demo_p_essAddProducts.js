@@ -97,10 +97,11 @@ export default class Demo_p_essAddProducts extends LightningElement {
             this.focusManual();
             return;
         }
-        const byCatalogNo = this.catalog.find((c) => c.catalogNumber !== 'UNKNOWN' && (c.catalogNumber || '').toUpperCase() === raw.toUpperCase());
-        if (byCatalogNo) {
-            this.hintProductId = byCatalogNo.productId;
-            this.say(raw + ' is the catalogue number of ' + byCatalogNo.name + '. Type its ' + (byCatalogNo.serialized ? 'serial' : 'lot') + ' number.', 'slds-text-color_weak');
+        // a catalogue number, or a bare GTIN (EAN-13 / UPC-A / GTIN-14 typed or wedge-scanned): names the product only
+        const named = resolveScan(raw, this.catalog).product;
+        if (named && named.catalogNumber !== 'UNKNOWN') {
+            this.hintProductId = named.productId;
+            this.say(raw + ' is ' + named.name + '. Type its ' + (named.serialized ? 'serial' : 'lot') + ' number.', 'slds-text-color_weak');
             this.focusManual();
             return;
         }
@@ -132,7 +133,8 @@ export default class Demo_p_essAddProducts extends LightningElement {
         if (r.unknown) {
             const unknown = this.catalog.find((c) => c.catalogNumber === 'UNKNOWN');
             if (!unknown) { this.say('Unknown barcode: ' + raw, 'slds-text-color_error'); return; }
-            this.addLine(unknown, r.raw.substring(0, 80), null, null, null, true);
+            // OrderItem.demo_p_Lot_Number__c is Text(40): a longer barcode failed to save ("data value too large")
+            this.addLine(unknown, r.raw.substring(0, 40), null, null, null, true);
             return;
         }
         let lot = r.lot, serial = r.serial;

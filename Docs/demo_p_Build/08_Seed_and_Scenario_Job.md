@@ -17,7 +17,7 @@ Names are fictional. Seed records carry `demo_p_Scenario__c = 'Seed'` where the 
 | Users (5) | TM, ATM, CS, AD, Back Office. Profiles, roles, permission sets, PSLs from Stage 2. Created in a **separate first run** (`seedUsers()`) because user/role/permission-set DML can't mix with Account DML in one transaction; `seedData()` does the rest. Usernames `<alias>.demo_p@<unique suffix>`; email = the running admin's |
 | Hospitals (3, RT `demo_p_Hospital`, **owner TM**) | A Northgate General; B Lakeside Medical Center; C Maple Ridge Hospital |
 | Account teams | A: CS (`CS`), AD (`AD`) · B: ATM (`ATM`), AD · C: AD. TM is the owner of all three |
-| Products (6, RT `demo_p_Device`) | Neuro: Aspiration Catheter 6F (lot), Microcatheter 021 (lot), Detachable Coil 3 mm (serialized). Vascular: Thrombectomy System (serialized), Guide Sheath 8F (lot). `UNKNOWN` (price 0). Fake 12-digit GTINs |
+| Products (6, RT `demo_p_Device`) | Neuro: Aspiration Catheter 6F (lot), Microcatheter 021 (lot), Detachable Coil 3 mm (serialized). Vascular: Thrombectomy System (serialized), Guide Sheath 8F (lot). `UNKNOWN` (price 0, no GTIN). Demo GTIN-14s with valid GS1 check digits on GS1 prefix 952 (reserved for demonstrations): `09520123000011` … `09520123000059`, stored as 14 digits (2026-12-12; were `000000100016` … with wrong check digits) |
 | Prices | Standard Price Book, USD |
 | Locations (6, `demo_p_Is_Demo__c`) | `TRUNK` for TM, ATM, CS; `CONSIGN` for A, B, C |
 | Stock rows (15) | TM trunk 5 (1 expiring +45 d); ATM trunk 3; CS trunk 3 (1 expired); `CONSIGN` A 2, B 1, C 1 |

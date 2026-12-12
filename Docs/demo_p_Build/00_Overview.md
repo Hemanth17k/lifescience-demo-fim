@@ -220,7 +220,7 @@ The 4 office permission sets stay separate, so a second office user could be spl
 |---|---|
 | `pim_Gs1Parser` / `pim_essLibGs1` | `demo_p_gs1` (GS1 AI 01/10/17/21) |
 | `pim_DuplicateLotDetector` | inside `demo_p_scanLib` |
-| `PIM_EssGtin` rule | inside `demo_p_ProductService` (14 → 12-digit GTIN) |
+| `PIM_EssGtin` rule | `demo_p_scanLib.gtin14` (client side): any GTIN-8/12/13/14 compared as 14 digits; Product2 stores GTIN-14 (2026-12-12, see 04 §4.9) |
 | Expiry banding in `pim_essMyInventoryOnline` | `demo_p_inventoryList` |
 | `pim_essUi*` leaves | `demo_p_ui*` |
 | `pim_essApprovalDecision` (layout idea only) | `demo_p_essApprovalDecision` |
