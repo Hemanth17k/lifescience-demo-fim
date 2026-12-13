@@ -538,7 +538,7 @@ export default class Demo_p_auditHub extends LightningElement {
         const msg = off
             ? off + (off === 1 ? ' item differs' : ' items differ') + ' from the stock Salesforce has. Submit anyway? You can\'t add scans afterwards.'
             : 'Everything matches. Submit the audit? You can\'t add scans afterwards.';
-        const ok = await LightningConfirm.open({ message: msg, label: 'Submit audit', theme: off ? 'warning' : 'success' });
+        const ok = await LightningConfirm.open({ message: msg, label: 'Submit', theme: off ? 'warning' : 'success' });
         if (ok) await this.handleSubmit();
     }
 
