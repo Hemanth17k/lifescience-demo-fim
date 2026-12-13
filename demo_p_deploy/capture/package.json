@@ -1,0 +1,19 @@
+{
+  "name": "demo-p-capture",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Capture tooling for the demo_p Field Inventory user guide deck and demo video (phone screenshots/recordings via adb, desktop screenshots via Playwright, narration via Edge neural TTS).",
+  "license": "UNLICENSED",
+  "dependencies": {
+    "msedge-tts": "^2.1.1",
+    "playwright-core": "1.66.0"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "phone": "node phone.js",
+    "desktop": "node desktop.js",
+    "tts": "node tts.js"
+  }
+}
