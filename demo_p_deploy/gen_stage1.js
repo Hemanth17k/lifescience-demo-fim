@@ -144,6 +144,12 @@ field('OrderItem', { api: 'demo_p_Client_Key__c', label: 'Client Key', type: 'Te
 rt('ProductRequest', 'demo_p_Replenishment', 'FIM Replenishment', [['Status', ['Submitted', 'In Progress', 'Received', 'Cancelled'], 'Submitted']]);
 rt('ProductRequestLineItem', 'demo_p_Replenishment', 'FIM Replenishment', [['Status', ['Submitted', 'In Progress', 'Received', 'Cancelled'], 'Submitted']]);
 field('ProductRequest', { api: 'demo_p_Visit__c', label: 'ESS Visit', type: 'Lookup', to: 'Visit', rel: 'demo_p_Replenishments', relLabel: 'Replenishments' });
+// My Delivery (10_My_Delivery.md): step dates and the carrier tracking number. Set by demo_p_ReplenishmentService ship() / receive()
+// only (server-only FLS in gen_stage2: everyone reads, nobody edits in the UI).
+field('ProductRequest', { api: 'demo_p_Shipped_On__c', label: 'Shipped On', type: 'DateTime' });
+field('ProductRequest', { api: 'demo_p_Delivered_On__c', label: 'Delivered On', type: 'DateTime' });
+field('ProductRequest', { api: 'demo_p_Tracking_Number__c', label: 'Tracking Number', type: 'Text', len: 40,
+  desc: 'demo_p lightweight FIM demo: carrier (FedEx) tracking number, digits only, entered by Back Office at Ship' });
 field('ProductRequestLineItem', { api: 'demo_p_Order_Product__c', label: 'ESS Line', type: 'Lookup', to: 'OrderItem', rel: 'demo_p_Replenishment_Lines', relLabel: 'Replenishment Lines' });
 
 // ---------- Non Serialized Product ----------

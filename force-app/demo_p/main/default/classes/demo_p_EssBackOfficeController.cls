@@ -20,6 +20,7 @@ public with sharing class demo_p_EssBackOfficeController {
         @AuraEnabled public String status;
         @AuraEnabled public String destination;
         @AuraEnabled public Integer units;
+        @AuraEnabled public String trackingNumber;
         @AuraEnabled public Boolean canShip = false;
         @AuraEnabled public Boolean canReceive = false;
     }
@@ -45,7 +46,8 @@ public with sharing class demo_p_EssBackOfficeController {
             s.allowed = isBackOffice();
             if (!s.allowed) return s;
             for (Choice c : choicesFor(v.demo_p_ESS_Status__c)) s.choices.add(c);
-            for (ProductRequest pr : [SELECT Id, ProductRequestNumber, Status, DestinationLocation.Name, (SELECT Id FROM ProductRequestLineItems)
+            for (ProductRequest pr : [SELECT Id, ProductRequestNumber, Status, DestinationLocation.Name, demo_p_Tracking_Number__c,
+                                      (SELECT Id FROM ProductRequestLineItems)
                                       FROM ProductRequest WHERE demo_p_Visit__c = :visitId AND RecordType.DeveloperName = 'demo_p_Replenishment'
                                       ORDER BY CreatedDate]) {
                 Request r = new Request();
@@ -54,6 +56,7 @@ public with sharing class demo_p_EssBackOfficeController {
                 r.status = pr.Status == 'In Progress' ? 'In transit' : pr.Status;
                 r.destination = pr.DestinationLocation.Name;
                 r.units = pr.ProductRequestLineItems.size();
+                r.trackingNumber = pr.demo_p_Tracking_Number__c;
                 r.canShip = pr.Status == 'Submitted';
                 r.canReceive = pr.Status == 'In Progress';
                 s.requests.add(r);
@@ -91,9 +94,12 @@ public with sharing class demo_p_EssBackOfficeController {
         }
     }
 
-    /** Ship / Receive one replenishment request of this ESS (back office). */
+    /**
+     * Ship / Receive one replenishment request of this ESS (back office). trackingNumber: optional carrier tracking number
+     * typed at Ship (digits only; the rep sees it on My Delivery). Receive ignores it.
+     */
     @AuraEnabled
-    public static String actOnRequest(Id visitId, Id requestId, String action) {
+    public static String actOnRequest(Id visitId, Id requestId, String action, String trackingNumber) {
         try {
             if ([SELECT COUNT() FROM ProductRequest WHERE Id = :requestId AND demo_p_Visit__c = :visitId] == 0) {
                 throw new demo_p_Config.DemoException('That request does not belong to this ESS.');
@@ -101,7 +107,7 @@ public with sharing class demo_p_EssBackOfficeController {
         } catch (Exception e) {
             throw aura(e);
         }
-        return demo_p_ReplenishmentController.act(requestId, action);
+        return demo_p_ReplenishmentController.actWithTracking(requestId, action, trackingNumber);
     }
 
     static List<Choice> choicesFor(String status) {

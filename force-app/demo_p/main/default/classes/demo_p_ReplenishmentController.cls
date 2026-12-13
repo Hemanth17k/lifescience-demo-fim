@@ -38,11 +38,14 @@ public with sharing class demo_p_ReplenishmentController {
     }
 
     @AuraEnabled
-    public static String act(Id requestId, String action) {
+    public static String act(Id requestId, String action) { return actWithTracking(requestId, action, null); }
+
+    /** act() with the carrier tracking number for SHIP (the ESS Back Office action; optional, digits only). RECEIVE ignores it. */
+    public static String actWithTracking(Id requestId, String action, String trackingNumber) {
         try {
             State s = getState(requestId);
             if (!s.allowed) throw new demo_p_Config.DemoException('Only back office can ship or receive replenishment.');
-            if (action == 'SHIP' && s.canShip) demo_p_ReplenishmentService.ship(new Set<Id>{ requestId });
+            if (action == 'SHIP' && s.canShip) demo_p_ReplenishmentService.ship(new Set<Id>{ requestId }, trackingNumber);
             else if (action == 'RECEIVE' && s.canReceive) demo_p_ReplenishmentService.receive(new Set<Id>{ requestId });
             else throw new demo_p_Config.DemoException('That step is not possible while the request is ' + s.status + '.');
             return [SELECT Status FROM ProductRequest WHERE Id = :requestId].Status;

@@ -54,7 +54,7 @@ for (const [api, label] of Object.entries(CPERMS)) {
 // ---------- permission sets ----------
 const READ_OBJS = ['WorkType', 'Pricebook2', 'Contact', 'Account', 'Product2', 'Location', 'ProductItem', 'Visit', 'Order', 'ProductRequest', 'ProductRequestLineItem',
   'demo_p_Non_Serialized_Product__c', 'demo_p_Scan_Line__c', 'demo_p_ESS_Co_Owner__c'];
-const CUSTOM_TABS = ['demo_p_Trunk_Inventory', 'demo_p_Hospital_Inventory', 'demo_p_Non_Serialized_Product__c'];
+const CUSTOM_TABS = ['demo_p_Trunk_Inventory', 'demo_p_Hospital_Inventory', 'demo_p_Non_Serialized_Product__c', 'demo_p_My_Delivery'];
 // Managed packages' own triggers on OrderItem run WITH SECURITY_ENFORCED queries as the rep (found from debug logs): read-only access
 // Billing / CPQ triggers on OrderItem query Product2/Order/OrderItem fields as the rep (WITH SECURITY_ENFORCED, and they read fields
 // they only query when visible). Read-only access to all their fields; list from describe (managed_read_fields.json).
@@ -64,7 +64,7 @@ const MANAGED_READ_OBJS = MANAGED.objs;
 const CLASSES = ['demo_p_InventoryController', 'demo_p_EssController', 'demo_p_EssCreateController',
   'demo_p_EssApprovalController', 'demo_p_EssBackOfficeController', 'demo_p_ReplenishmentController',
   'demo_p_AuditController', 'demo_p_AuditTallyController', 'demo_p_AuditCreateController', 'demo_p_HospitalSummaryController',
-  'demo_p_EssPdfController', 'demo_p_AuditPdfController'];
+  'demo_p_EssPdfController', 'demo_p_AuditPdfController', 'demo_p_DeliveryController'];
 // Visualforce pages: the ESS PDF (demo_p_EssPdfJob renders it as the rep who submitted, after sync too) and the Audit Report PDF;
 // every demo_p user can open both (user decision 2026-12-13).
 const PAGES = ['demo_p_AuditPdf', 'demo_p_EssPdf'];
@@ -73,7 +73,9 @@ const RECON_FIELDS = ['demo_p_Scan_Line__c.demo_p_Recon__c'];
 const SERVER_ONLY = new Set(['Visit.demo_p_Approval_Lines_Pending__c', 'Visit.demo_p_Approver__c', 'Visit.demo_p_SAP_Log__c',
   'Visit.demo_p_Submitted_On__c', 'OrderItem.demo_p_Not_In_Stock__c', 'demo_p_Scan_Line__c.demo_p_Expected__c',
   'demo_p_Scan_Line__c.demo_p_Accounted__c', 'demo_p_Scan_Line__c.demo_p_Scanned__c', 'demo_p_Scan_Line__c.demo_p_Is_Expired__c',
-  'demo_p_ESS_Co_Owner__c.demo_p_Unique_Key__c', 'demo_p_Non_Serialized_Product__c.demo_p_Product_Item__c']);
+  'demo_p_ESS_Co_Owner__c.demo_p_Unique_Key__c', 'demo_p_Non_Serialized_Product__c.demo_p_Product_Item__c',
+  // My Delivery: set by demo_p_ReplenishmentService ship() / receive() only (Back Office types the tracking number into the Ship step)
+  'ProductRequest.demo_p_Shipped_On__c', 'ProductRequest.demo_p_Delivered_On__c', 'ProductRequest.demo_p_Tracking_Number__c']);
 
 function objPerm(obj, p) {
   return `    <objectPermissions>
@@ -142,7 +144,7 @@ const repOpts = label => ({
   fields: repEditable.map(f => [fqn(f), true]),
   objs: { Visit: { c: 1, e: 1 }, Order: { c: 1, e: 1 }, ProductRequest: { c: 1 }, ProductRequestLineItem: { c: 1 },
     demo_p_Scan_Line__c: { c: 1, e: 1, d: 1 }, demo_p_Non_Serialized_Product__c: { e: 1 }, demo_p_ESS_Co_Owner__c: { c: 1 } },
-  tabs: [...INVENTORY_TABS, 'demo_p_New_ESS'],
+  tabs: [...INVENTORY_TABS, 'demo_p_New_ESS', 'demo_p_My_Delivery'],
 });
 permSet('demo_p_TM', 'FIM Territory Manager', repOpts());
 permSet('demo_p_ATM', 'FIM Associate TM', repOpts());
@@ -574,7 +576,9 @@ for (const [api, label, lwc] of [['Visit.demo_p_Open_ESS', 'Open ESS', 'demo_p_e
 w('tabs/demo_p_Non_Serialized_Product__c.tab-meta.xml', `${H}<CustomTab ${NS}>\n    <customObject>true</customObject>\n    <motif>Custom98: Box</motif>\n</CustomTab>\n`);
 for (const [api, label, lwc, motif] of [['demo_p_Trunk_Inventory', 'My Inventory', 'demo_p_trunkInventory', 'Custom31: Truck'],
   ['demo_p_Hospital_Inventory', 'Hospital Inventory', 'demo_p_hospitalInventory', 'Custom7: Hospital'],
-  ['demo_p_New_ESS', 'New ESS', 'demo_p_essCreate', 'Custom18: Form']]) {
+  ['demo_p_New_ESS', 'New ESS', 'demo_p_essCreate', 'Custom18: Form'],
+  // My Delivery (10_My_Delivery.md): the rep's replenishment shipments. Reps (TM / ATM / CS permission sets) and the admin (Admin_Setup).
+  ['demo_p_My_Delivery', 'My Delivery', 'demo_p_myDelivery', 'Custom98: Box']]) {
   w(`tabs/${api}.tab-meta.xml`, `${H}<CustomTab ${NS}>\n    <label>${label}</label>\n    <lwcComponent>${lwc}</lwcComponent>\n    <motif>${motif}</motif>\n</CustomTab>\n`);
 }
 
@@ -617,7 +621,9 @@ const appDefaults = APP_DEFAULTS.map(([page, obj, ff]) => `    <actionOverrides>
     </actionOverrides>
 `).join('');
 // Locations tab: in the nav for everyone, but hidden on the demo_p Field User profile, so only Back Office and admins see it.
-const APP_TABS = ['standard-Account', 'standard-Contact', 'standard-Visit', 'standard-Location', 'demo_p_Trunk_Inventory', 'demo_p_Hospital_Inventory', 'demo_p_New_ESS'];
+// My Delivery after New ESS (tab access: rep permission sets + demo_p_Admin_Setup; AD and Back Office get no tab setting for it).
+const APP_TABS = ['standard-Account', 'standard-Contact', 'standard-Visit', 'standard-Location', 'demo_p_Trunk_Inventory', 'demo_p_Hospital_Inventory', 'demo_p_New_ESS',
+  'demo_p_My_Delivery'];
 w('applications/demo_p_Field_Inventory.app-meta.xml', `${H}<CustomApplication ${NS}>
 ${appDefaults}    <brand>
         <headerColor>#0B5CAB</headerColor>

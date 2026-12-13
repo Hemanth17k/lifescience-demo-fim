@@ -1,0 +1,121 @@
+/* demo_p My Delivery: plain cards, one per shipment (badge, date, tracking, 3-step progress line, products). */
+.delivery {
+    border-radius: 0.5rem;
+    background: #fff;
+}
+
+.badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    padding: 0.125rem 0.5rem;
+    border-radius: 1rem;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+.badge-dot {
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 50%;
+    background: currentColor;
+}
+.badge_requested {
+    background: #e5e5e5;
+    color: #444444;
+}
+.badge_shipped {
+    background: #d8e6fe;
+    color: #0b5cab;
+}
+.badge_delivered {
+    background: #cdefc4;
+    color: #22683e;
+}
+
+.date-line {
+    font-weight: 600;
+}
+.tracking-row {
+    margin-top: 0.125rem;
+}
+.tracking {
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.02em;
+}
+
+/* progress line: dot, segment, dot, segment, dot */
+.track {
+    display: flex;
+    align-items: center;
+    padding: 0 0.25rem;
+}
+.dot {
+    flex: none;
+    width: 0.875rem;
+    height: 0.875rem;
+    border-radius: 50%;
+    border: 2px solid #c9c9c9;
+    background: #fff;
+}
+.seg {
+    flex: 1;
+    height: 2px;
+    background: #c9c9c9;
+}
+.delivery_requested .done {
+    background: #747474;
+    border-color: #747474;
+}
+.delivery_shipped .done {
+    background: #0176d3;
+    border-color: #0176d3;
+}
+.delivery_delivered .done {
+    background: #2e844a;
+    border-color: #2e844a;
+}
+.track-labels {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 0.25rem;
+    font-size: 0.75rem;
+    color: #747474;
+}
+.track-labels .step-label.done {
+    color: #181818;
+    font-weight: 600;
+    background: none;
+}
+
+.lines {
+    border-top: 1px solid #e5e5e5;
+    padding-top: 0.5rem;
+}
+.line {
+    display: flex;
+    gap: 0.5rem;
+    padding: 0.125rem 0;
+}
+.code {
+    flex: none;
+    min-width: 5.75rem;
+    font-weight: 700;
+}
+.name {
+    flex: 1;
+    min-width: 0;
+}
+.qty {
+    flex: none;
+    white-space: nowrap;
+    font-weight: 600;
+}
+
+.note {
+    padding: 0.5rem 0.75rem;
+    border-radius: 0.25rem;
+    background: #f3f3f3;
+    color: #444444;
+}

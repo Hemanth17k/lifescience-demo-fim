@@ -1,0 +1,120 @@
+/**
+ * demo_p My Delivery tab (Docs/demo_p_Build/10_My_Delivery.md).
+ * Real cards first: the rep's replenishment requests to their own trunk from the cacheable demo_p_DeliveryController.getMyDeliveries
+ * (newest first; the last list loaded online shows offline). Then the static demo cards (./demoDeliveries), always.
+ * The 3-day window is applied again on the phone, so a list cached days ago doesn't keep old cards.
+ * Refresh (top right) re-reads the server online only; offline it shows a short note. Track opens FedEx tracking in the browser.
+ */
+import { LightningElement, wire } from 'lwc';
+import { NavigationMixin } from 'lightning/navigation';
+import LOCALE from '@salesforce/i18n/locale';
+import getMyDeliveries from '@salesforce/apex/demo_p_DeliveryController.getMyDeliveries';
+import { refreshSilently, onReconnect, isOnline } from 'c/demo_p_refreshLib';
+import { demoDeliveries, addDays, isoDate, WINDOW_DAYS } from './demoDeliveries';
+
+const STEPS = ['Requested', 'Shipped', 'Delivered'];
+const FEDEX_TRACK = 'https://www.fedex.com/fedextrack/?trknbr=';
+
+/** 'Dec 13, 2026' for '2026-12-13' (a calendar day: no time-zone shift). */
+function formatDay(iso) {
+    if (!iso) return '';
+    const [y, m, d] = String(iso).split('-').map(Number);
+    try {
+        return new Intl.DateTimeFormat(LOCALE, { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(y, m - 1, d)));
+    } catch (e) {
+        return String(iso);
+    }
+}
+
+export default class Demo_p_myDelivery extends NavigationMixin(LightningElement) {
+    wired;
+    real = [];
+    loadFailed = false;
+    refreshing = false;
+    offlineNote = false;
+    unsubscribe;
+    didInitialRefresh = false;
+
+    @wire(getMyDeliveries)
+    handle(result) {
+        this.wired = result;
+        if (!this.didInitialRefresh && (result.data || result.error)) {
+            // the first answer may come from the offline cache: refresh it silently once (online only)
+            this.didInitialRefresh = true;
+            Promise.resolve().then(() => this.refresh(false));
+        }
+        if (result.data) {
+            this.real = result.data.deliveries || [];
+            this.loadFailed = false;
+        } else if (result.error) {
+            this.loadFailed = true;
+        }
+    }
+
+    connectedCallback() {
+        this.unsubscribe = onReconnect(() => this.refresh(false));
+    }
+    disconnectedCallback() {
+        if (this.unsubscribe) this.unsubscribe();
+    }
+
+    async refresh(tapped) {
+        if (!isOnline()) {
+            if (tapped) this.offlineNote = true;
+            return;
+        }
+        this.offlineNote = false;
+        if (!this.wired || this.refreshing) return;
+        this.refreshing = true;
+        await refreshSilently({ key: 'myDelivery', wiredResults: [this.wired] });
+        this.refreshing = false;
+    }
+    handleRefresh() {
+        this.refresh(true);
+    }
+
+    handleTrack(event) {
+        const number = event.currentTarget.dataset.tracking;
+        if (!number) return;
+        this[NavigationMixin.Navigate]({ type: 'standard__webPage', attributes: { url: FEDEX_TRACK + encodeURIComponent(number) } });
+    }
+
+    /** Real cards in the window (newest first, as the server sorted them), then the demo cards. */
+    get cards() {
+        const now = new Date();
+        const firstDay = isoDate(addDays(now, 1 - WINDOW_DAYS));
+        const real = (this.real || []).filter((d) => d.stepDate && d.stepDate >= firstDay);
+        return [...real, ...demoDeliveries(now)].map((d) => this.toCard(d));
+    }
+
+    get showLoadNote() {
+        return this.loadFailed && !this.offlineNote && !(this.real && this.real.length);
+    }
+
+    toCard(d) {
+        const step = Math.max(1, STEPS.indexOf(d.status) + 1);
+        const done = (n) => (n <= step ? ' done' : '');
+        return {
+            key: d.id,
+            status: d.status,
+            cardClass: `delivery slds-box slds-box_x-small slds-m-bottom_small delivery_${String(d.status).toLowerCase()}`,
+            badgeClass: `badge badge_${String(d.status).toLowerCase()}`,
+            dateLine: `${d.status} ${formatDay(d.stepDate)}`,
+            trackingNumber: d.trackingNumber || null,
+            track: [
+                { key: 'd1', cls: 'dot' + done(1) },
+                { key: 's1', cls: 'seg' + done(2) },
+                { key: 'd2', cls: 'dot' + done(2) },
+                { key: 's2', cls: 'seg' + done(3) },
+                { key: 'd3', cls: 'dot' + done(3) }
+            ],
+            labels: STEPS.map((label, i) => ({ key: label, label, cls: 'step-label' + done(i + 1) })),
+            lines: (d.lines || []).map((l, i) => ({
+                key: `${d.id}-${i}`,
+                productCode: l.productCode,
+                productName: l.productName,
+                qty: `× ${Number(l.quantity)}`
+            }))
+        };
+    }
+}

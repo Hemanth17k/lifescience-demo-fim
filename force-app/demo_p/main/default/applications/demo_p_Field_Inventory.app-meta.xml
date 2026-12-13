@@ -304,5 +304,6 @@
     <tabs>demo_p_Trunk_Inventory</tabs>
     <tabs>demo_p_Hospital_Inventory</tabs>
     <tabs>demo_p_New_ESS</tabs>
+    <tabs>demo_p_My_Delivery</tabs>
     <uiType>Lightning</uiType>
 </CustomApplication>

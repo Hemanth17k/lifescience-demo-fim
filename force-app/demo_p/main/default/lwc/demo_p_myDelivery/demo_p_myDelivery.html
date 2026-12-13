@@ -1,0 +1,49 @@
+<template>
+    <lightning-card title="My Delivery" icon-name="standard:shipment">
+        <div slot="actions">
+            <lightning-button-icon icon-name="utility:refresh" variant="bare" alternative-text="Refresh" title="Refresh"
+                onclick={handleRefresh} disabled={refreshing}></lightning-button-icon>
+        </div>
+        <div class="slds-p-horizontal_small">
+            <!-- if:true, not lwc:if: the offline analyzer (Komaci) drops lwc:if children (07_Offline.md §7.9) -->
+            <template if:true={offlineNote}>
+                <p class="note slds-text-body_small slds-m-bottom_small">You're offline. Refresh works when you're back online.</p>
+            </template>
+            <template if:true={showLoadNote}>
+                <p class="note slds-text-body_small slds-m-bottom_small">Your deliveries couldn't be loaded right now.</p>
+            </template>
+            <template for:each={cards} for:item="c">
+                <article key={c.key} class={c.cardClass}>
+                    <span class={c.badgeClass}><span class="badge-dot"></span>{c.status}</span>
+                    <p class="date-line slds-m-top_x-small">{c.dateLine}</p>
+                    <template if:true={c.trackingNumber}>
+                        <div class="tracking-row slds-grid slds-grid_vertical-align-center">
+                            <p class="slds-col slds-text-body_small">Tracking <span class="tracking">{c.trackingNumber}</span></p>
+                            <lightning-button variant="base" label="Track" icon-name="utility:new_window" icon-position="right"
+                                data-tracking={c.trackingNumber} onclick={handleTrack}></lightning-button>
+                        </div>
+                    </template>
+                    <div class="track slds-m-top_small" aria-hidden="true">
+                        <template for:each={c.track} for:item="t">
+                            <span key={t.key} class={t.cls}></span>
+                        </template>
+                    </div>
+                    <div class="track-labels">
+                        <template for:each={c.labels} for:item="s">
+                            <span key={s.key} class={s.cls}>{s.label}</span>
+                        </template>
+                    </div>
+                    <ul class="lines slds-m-top_small">
+                        <template for:each={c.lines} for:item="l">
+                            <li key={l.key} class="line">
+                                <span class="code">{l.productCode}</span>
+                                <span class="name">{l.productName}</span>
+                                <span class="qty">{l.qty}</span>
+                            </li>
+                        </template>
+                    </ul>
+                </article>
+            </template>
+        </div>
+    </lightning-card>
+</template>

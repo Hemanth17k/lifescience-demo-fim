@@ -49,6 +49,10 @@
         <apexClass>demo_p_AuditPdfController</apexClass>
         <enabled>true</enabled>
     </classAccesses>
+    <classAccesses>
+        <apexClass>demo_p_DeliveryController</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
     <customPermissions>
         <enabled>true</enabled>
         <name>demo_p_Field_Rep</name>
@@ -321,6 +325,21 @@
     <fieldPermissions>
         <editable>true</editable>
         <field>Product2.demo_p_Segment__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>ProductRequest.demo_p_Delivered_On__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>ProductRequest.demo_p_Shipped_On__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>ProductRequest.demo_p_Tracking_Number__c</field>
         <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>
@@ -599,6 +618,10 @@
     </tabSettings>
     <tabSettings>
         <tab>demo_p_Non_Serialized_Product__c</tab>
+        <visibility>Visible</visibility>
+    </tabSettings>
+    <tabSettings>
+        <tab>demo_p_My_Delivery</tab>
         <visibility>Visible</visibility>
     </tabSettings>
 </PermissionSet>

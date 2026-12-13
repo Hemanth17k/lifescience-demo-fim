@@ -94,3 +94,18 @@ Checked in the browser (2026-12-11): TM submits 2 no-charge lines → AD card sh
 
 ### Approval email on the Activity timeline (2026-12-13, built, not deployed yet)
 A sent approval email is logged on the ESS's Activity timeline (EmailMessage + Email task, From the rep, To the AD); a logging failure is one SAP panel line and never stops the submit. See 04_ESS §4.14.
+
+## 5.8 Tracking number at Ship (2026-12-13, built, not deployed yet)
+
+For the rep's **My Delivery** tab (`10_My_Delivery.md`):
+- In the ESS **Back Office** action (`demo_p_essBackOffice`), each request that can ship has an optional **Tracking Number** box above **Ship**.
+  - Digits only. Spaces are dropped; anything else is refused before the call (toast "Check the tracking number") and again on the server. At most 40 digits.
+  - Blank ships without one.
+- The number goes through `demo_p_EssBackOfficeController.actOnRequest(visitId, requestId, action, trackingNumber)` to `demo_p_ReplenishmentController.actWithTracking`, which keeps the back-office check. From there it goes to `demo_p_ReplenishmentService.ship(requestIds, trackingNumber)`, which stores it in `ProductRequest.demo_p_Tracking_Number__c`.
+- `ship()` also stamps `demo_p_Shipped_On__c`. `receive()` stamps `demo_p_Delivered_On__c`, and Shipped On too when it receives straight from Submitted.
+- After Ship, the request line in the panel reads "1 unit(s) for TM Trunk - Tara Mendez · Tracking 771244093381".
+- Unchanged:
+  - the *Ship / Receive* quick action on a Product Request (`act()`, no tracking number);
+  - the invocable `shipInvocable` (scenario job, no tracking number).
+- Fields: read-only for everyone (`demo_p_Base`). Apex writes them, so Back Office needs no edit access.
+- Tests: `demo_p_Stage5Test.backOfficeMovesAndShipsReplenishment` (ship with a tracking number from the panel), `demo_p_DeliveryTest`.

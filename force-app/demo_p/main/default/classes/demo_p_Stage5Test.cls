@@ -140,9 +140,12 @@ private class demo_p_Stage5Test {
             demo_p_EssBackOfficeController.Request rq = demo_p_EssBackOfficeController.getState(visitId).requests[0];
             System.assertEquals(pr.Id, rq.id);
             System.assert(rq.canShip && !rq.canReceive);
-            System.assertEquals('In Progress', demo_p_EssBackOfficeController.actOnRequest(visitId, pr.Id, 'SHIP'));
-            System.assert(demo_p_EssBackOfficeController.getState(visitId).requests[0].canReceive);
-            System.assertEquals('Received', demo_p_EssBackOfficeController.actOnRequest(visitId, pr.Id, 'RECEIVE'));
+            // Ship with a tracking number (My Delivery): spaces dropped, stored on the request, shown in the panel
+            System.assertEquals('In Progress', demo_p_EssBackOfficeController.actOnRequest(visitId, pr.Id, 'SHIP', '7712 4409 3381'));
+            rq = demo_p_EssBackOfficeController.getState(visitId).requests[0];
+            System.assert(rq.canReceive);
+            System.assertEquals('771244093381', rq.trackingNumber);
+            System.assertEquals('Received', demo_p_EssBackOfficeController.actOnRequest(visitId, pr.Id, 'RECEIVE', null));
             System.assert(demo_p_ReplenishmentController.getState(pr.Id).allowed);
         }
         Test.stopTest();
@@ -151,6 +154,9 @@ private class demo_p_Stage5Test {
         System.assert(log.contains('PO requested') && log.contains('PO processed (SAP confirmation)') && !log.contains('simulated') && log.contains('ESS closed'), log);
         System.assertEquals(1, [SELECT COUNT() FROM demo_p_Non_Serialized_Product__c WHERE demo_p_Location__c = :trunk AND demo_p_Lot_Number__c LIKE 'R%']);
         System.assert(demo_p_Notify.titles.contains('Replenishment received — 1 unit'), String.join(demo_p_Notify.titles, ' | '));
+        ProductRequest done = [SELECT demo_p_Tracking_Number__c, demo_p_Shipped_On__c, demo_p_Delivered_On__c FROM ProductRequest WHERE Id = :pr.Id];
+        System.assertEquals('771244093381', done.demo_p_Tracking_Number__c, 'Receive keeps the tracking number');
+        System.assert(done.demo_p_Shipped_On__c != null && done.demo_p_Delivered_On__c != null, 'both step dates stamped');
     }
 
     @IsTest

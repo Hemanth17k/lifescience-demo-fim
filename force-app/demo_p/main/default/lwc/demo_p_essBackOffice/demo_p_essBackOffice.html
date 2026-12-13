@@ -21,12 +21,18 @@
                     <p class="slds-text-color_weak">Nothing to do on this ESS now.</p>
                 </template>
                 <h3 class="slds-text-heading_small slds-m-top_medium slds-m-bottom_x-small">Replenishment</h3>
-                <template for:each={state.requests} for:item="r">
+                <template for:each={requests} for:item="r">
                     <div key={r.id} class="slds-box slds-box_x-small slds-m-bottom_x-small">
                         <div class="slds-grid slds-grid_vertical-align-center slds-gutters_x-small">
                             <div class="slds-col">
                                 <p class="slds-text-title_bold">{r.requestNumber} · {r.status}</p>
-                                <p class="slds-text-body_small slds-text-color_weak">{r.units} unit(s) for {r.destination}</p>
+                                <p class="slds-text-body_small slds-text-color_weak">{r.units} unit(s) for {r.destination}<template lwc:if={r.trackingNumber}> · Tracking {r.trackingNumber}</template></p>
+                                <template lwc:if={r.canShip}>
+                                    <!-- optional; the rep sees it (and a FedEx Track link) on My Delivery -->
+                                    <lightning-input type="text" label="Tracking Number" placeholder="Optional, digits only"
+                                        max-length="40" pattern="[0-9 ]*" message-when-pattern-mismatch="Digits only."
+                                        class="slds-m-top_xx-small" data-id={r.id} value={r.typedTracking} onchange={handleTracking} disabled={busy}></lightning-input>
+                                </template>
                             </div>
                             <div class="slds-col slds-grow-none">
                                 <template lwc:if={r.canShip}>

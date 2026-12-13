@@ -15,6 +15,7 @@ export default class Demo_p_essBackOffice extends LightningElement {
     _recordId;
     state;
     busy = false;
+    tracking = {}; // request id -> tracking number typed for its Ship
 
     @api
     get recordId() { return this._recordId; }
@@ -29,6 +30,8 @@ export default class Demo_p_essBackOffice extends LightningElement {
     }
 
     get choices() { return (this.state ? this.state.choices : []).map((c) => ({ ...c, variant: c.destructive ? 'destructive' : 'brand' })); }
+    /** Requests with the tracking number typed so far (kept per request id until it ships). */
+    get requests() { return (this.state && this.state.requests ? this.state.requests : []).map((r) => ({ ...r, typedTracking: this.tracking[r.id] || '' })); }
     get noRequests() { return !(this.state && this.state.requests && this.state.requests.length); }
     get noChoices() { return this.choices.length === 0; }
     get pendingNote() {
@@ -53,13 +56,31 @@ export default class Demo_p_essBackOffice extends LightningElement {
         }
     }
 
-    /** Ship / Receive a replenishment request of this ESS; the panel stays open so the next step can follow. */
+    handleTracking(e) {
+        this.tracking = { ...this.tracking, [e.target.dataset.id]: e.target.value };
+    }
+
+    /**
+     * Ship / Receive a replenishment request of this ESS; the panel stays open so the next step can follow.
+     * Ship sends the optional tracking number (spaces dropped, digits only; the server checks it again).
+     */
     async handleRequest(e) {
         const { id, action } = e.target.dataset;
+        const trackingNumber = action === 'SHIP' ? (this.tracking[id] || '').replace(/\s/g, '') : '';
+        if (trackingNumber && !/^[0-9]{1,40}$/.test(trackingNumber)) {
+            this.toast('Check the tracking number', 'Digits only, at most 40.', 'error');
+            return;
+        }
         this.busy = true;
         try {
-            const status = await actOnRequest({ visitId: this._recordId, requestId: id, action });
-            this.toast(action === 'SHIP' ? 'Shipped: in transit' : 'Received into the trunk', 'Request is now ' + (status === 'In Progress' ? 'In transit' : status) + '.', 'success');
+            const status = await actOnRequest({ visitId: this._recordId, requestId: id, action, trackingNumber: trackingNumber || null });
+            const next = 'Request is now ' + (status === 'In Progress' ? 'In transit' : status) + '.';
+            this.toast(action === 'SHIP' ? 'Shipped: in transit' : 'Received into the trunk', next + (trackingNumber ? ' Tracking ' + trackingNumber + '.' : ''), 'success');
+            if (action === 'SHIP') {
+                const rest = { ...this.tracking };
+                delete rest[id];
+                this.tracking = rest;
+            }
             await this.load();
             this.dispatchEvent(new RefreshEvent());
         } catch (err) {

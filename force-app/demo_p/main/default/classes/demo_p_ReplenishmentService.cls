@@ -73,24 +73,53 @@ public without sharing class demo_p_ReplenishmentService {
         return res;
     }
 
-    /** Submitted -> In Progress ("In transit"). */
+    /** Submitted -> In Progress ("In transit"). No tracking number from here (the scenario job). */
     @InvocableMethod(label='demo_p Ship replenishment' description='Marks demo_p replenishment requests as In Progress (in transit).')
     public static void shipInvocable(List<Id> requestIds) { ship(new Set<Id>(requestIds)); }
 
-    public static void ship(Set<Id> requestIds) {
+    public static void ship(Set<Id> requestIds) { ship(requestIds, null); }
+
+    /**
+     * Submitted -> In Progress, stamps Shipped On (My Delivery) and stores the optional carrier tracking number
+     * (digits only, spaces ignored; blank = none).
+     */
+    public static void ship(Set<Id> requestIds, String trackingNumber) {
+        String tracking = cleanTracking(trackingNumber);
         List<ProductRequest> prs = [SELECT Id FROM ProductRequest WHERE Id IN :requestIds AND Status = 'Submitted'
                                     AND RecordType.DeveloperName = 'demo_p_Replenishment'];
-        for (ProductRequest pr : prs) pr.Status = 'In Progress';
+        Datetime now = Datetime.now();
+        for (ProductRequest pr : prs) {
+            pr.Status = 'In Progress';
+            pr.demo_p_Shipped_On__c = now;
+            if (tracking != null) pr.demo_p_Tracking_Number__c = tracking;
+        }
         update prs;
     }
 
-    /** In Progress -> Received: one new stock row per line in the destination trunk; bell to the rep. */
+    /** Tracking number as stored: null when blank; spaces removed; otherwise digits only, at most 40. */
+    public static String cleanTracking(String raw) {
+        if (String.isBlank(raw)) return null;
+        String t = raw.deleteWhitespace();
+        if (!Pattern.matches('[0-9]+', t)) throw new demo_p_Config.DemoException('Tracking number: digits only.');
+        if (t.length() > 40) throw new demo_p_Config.DemoException('Tracking number: 40 digits at most.');
+        return t;
+    }
+
+    /**
+     * In Progress -> Received: one new stock row per line in the destination trunk; bell to the rep. Stamps Delivered On
+     * (My Delivery); straight from Submitted it also stamps Shipped On when that is empty.
+     */
     public static void receive(Set<Id> requestIds) {
-        List<ProductRequest> prs = [SELECT Id, DestinationLocationId, DestinationLocation.demo_p_Rep__c,
+        List<ProductRequest> prs = [SELECT Id, Status, demo_p_Shipped_On__c, DestinationLocationId, DestinationLocation.demo_p_Rep__c,
                                     (SELECT Id, Product2Id, Product2.demo_p_Is_Serialized__c FROM ProductRequestLineItems)
                                     FROM ProductRequest WHERE Id IN :requestIds AND Status IN ('Submitted', 'In Progress')
                                     AND RecordType.DeveloperName = 'demo_p_Replenishment'];
         if (prs.isEmpty()) return;
+        Datetime now = Datetime.now();
+        for (ProductRequest pr : prs) {
+            if (pr.Status == 'Submitted' && pr.demo_p_Shipped_On__c == null) pr.demo_p_Shipped_On__c = now;
+            pr.demo_p_Delivered_On__c = now;
+        }
         String stamp = System.now().format('yyMMdd');
         Integer n = [SELECT COUNT() FROM demo_p_Non_Serialized_Product__c WHERE CreatedDate = TODAY];
         List<demo_p_Non_Serialized_Product__c> rows = new List<demo_p_Non_Serialized_Product__c>();
