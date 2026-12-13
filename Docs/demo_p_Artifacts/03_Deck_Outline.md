@@ -1,6 +1,6 @@
 # 03 — User guide deck outline (.pptx, 39 slides)
 
-Built like the reference user guide (16:9, 13.333 × 7.5 in), in the Accellor theme. Data and tokens come from `01_Demo_Run.md`; shots from `02_Shot_List.md`. Fill the tokens (`{ESS#}`, `{AUD#}`, `{PR-A}`, `{DUE}`, `{RCV_LOT}`, `{RCV_SN}`) after the run.
+Built like the reference user guide (16:9, 13.333 × 7.5 in), in the Accellor theme. Data and tokens come from `01_Demo_Run.md`; shots from `02_Shot_List.md`. Fill the tokens (`00002343`, `00002344`, `PR-0621`, `12/20/2026`, `R261213011`, `S261213012`) after the run.
 
 **Scope (user decisions 2026-12-13):** two typed ESS lines; no camera view (Scan appears only as a callout for real phones); no area director approval, so the area director is not a persona in this guide.
 
@@ -91,7 +91,7 @@ Five cards (3 + 2):
 4. **Notes** — Anything back office should know. Never type patient details.
 5. **Create ESS** — Needs signal; after that you can add lines offline.
 - **Tip:** After Create ESS, *Visit is scheduled* shows the ESS number; tap Open.
-- **Speaker notes:** Here Tara picks Northgate General and adds Casey Shah, the clinical specialist on the case, as co-owner. Co-owners can read the ESS and get its PDF by email. The ESS number in this run is {ESS#}.
+- **Speaker notes:** Here Tara picks Northgate General and adds Casey Shah, the clinical specialist on the case, as co-owner. Co-owners can read the ESS and get its PDF by email. The ESS number in this run is 00002343.
 
 ### Slide 9 — STEP-PHONE · Step 3 · Add each unit · pill: Territory Manager · shot **P07**
 1. **Stock from** — Whose trunk the next unit comes from: yours or a co-owner's.
@@ -164,7 +164,7 @@ Five cards (3 + 2):
 ### Slide 18 — STEP · Step 1 · Find submitted ESSs · pill: Back Office · shot **D02**
 1. **Notification** — The bell tells you each time a rep submits an ESS.
 2. **ESS – Submitted** — The list view of ESSs waiting for you.
-3. **The ESS** — Click the number, here {ESS#} at Northgate General.
+3. **The ESS** — Click the number, here 00002343 at Northgate General.
 - **Tip:** ESS – PO Pending and ESS – Closed & Discarded show the later stages.
 - **Speaker notes:** Every submitted ESS lands in the same list, whatever the hospital. The notification links straight to the ESS. Pin this list view as the default.
 
@@ -176,10 +176,10 @@ Five cards (3 + 2):
 5. **Authorization signature** — Who signed at the hospital, and when.
 6. **Files** — The customer PDF, saved at submit.
 - **Tip:** Every email the ESS sends is logged on its Activity timeline.
-- **Speaker notes:** The Sent to SAP panel already shows billing for two charge lines and the replenishment request {PR-A}. Nothing on this page posts to a real SAP system. The PDF in Files is the one emailed to Tara and Casey.
+- **Speaker notes:** The Sent to SAP panel already shows billing for two charge lines and the replenishment request PR-0621. Nothing on this page posts to a real SAP system. The PDF in Files is the one emailed to Tara and Casey.
 
 ### Slide 20 — STEP · Step 3 · Check the customer PDF · pill: Back Office · shot **D04**
-1. **ESS number** — {ESS#}.
+1. **ESS number** — 00002343.
 2. **Account and date** — The hospital and the case date.
 3. **TS Owner** — The trunk owner for each unit; here Tara for both.
 4. **Reason and price** — Each line's reason for charge and unit price.
@@ -197,7 +197,7 @@ Five cards (3 + 2):
 - **Speaker notes:** PO Pending stands for asking SAP for the purchase order, and PO Processed for SAP's confirmation; both are simulated here. Each step adds a line to the Sent to SAP panel. Steps only move forward.
 
 ### Slide 22 — STEP · Step 5 · Ship with a tracking number · pill: Back Office · shot **D06**
-1. **Request** — {PR-A}: 2 units for Tara's trunk.
+1. **Request** — PR-0621: 2 units for Tara's trunk.
 2. **Tracking Number** — Digits only, for example 794600151213; optional.
 3. **Ship** — The rep's My Delivery shows Shipped with a Track link.
 - **Tip:** Receive, later, adds the units to the rep's trunk and notifies the rep.
@@ -222,7 +222,7 @@ Five cards (3 + 2):
 2. **Due date** — Defaults to seven days from today.
 3. **Create** — Opens the new audit; the rep gets a notification.
 - **Tip:** If the location already has an open audit, you're warned first.
-- **Speaker notes:** Jordan asks Tara to count the trunk; the audit in this run is {AUD#}, due {DUE}. Tara gets "Audit assigned" on the phone. The next section shows the count from Tara's side.
+- **Speaker notes:** Jordan asks Tara to count the trunk; the audit in this run is 00002344, due 12/20/2026. Tara gets "Audit assigned" on the phone. The next section shows the count from Tara's side.
 
 ### Slide 26 — SECTION · Territory Manager · Counting an audit
 - **Description:** When back office asks, you count every unit in your trunk or at a hospital and submit. Salesforce does the comparison.
@@ -232,8 +232,8 @@ Five cards (3 + 2):
 - **Speaker notes:** An audit never changes stock: it records a count and explains differences. The same screen counts a trunk or a hospital's consignment. Counting also works offline once the audit has been opened online.
 
 ### Slide 27 — STEP-PHONE · Step 1 · Open the audit · pill: Territory Manager · shot **P15**
-1. **Audit** — {AUD#} for TM Trunk - Tara Mendez.
-2. **Due date** — {DUE}.
+1. **Audit** — 00002344 for TM Trunk - Tara Mendez.
+2. **Due date** — 12/20/2026.
 3. **Open Audit** — Shows only to you, while the audit is open.
 - **Tip:** Counting works offline once you have opened the audit online.
 - **Speaker notes:** Tapping the notification opens the audit record. Open Audit starts the counting screen; the first count moves the audit to In Progress. Reps can't change counts once the audit is submitted.
@@ -302,7 +302,7 @@ Five cards (3 + 2):
 2. **Sent to SAP** — Every back-office step leaves a line.
 3. **Files** — The customer PDF stays on the ESS.
 - **Tip:** Receive adds a new stock row per unit, with a new lot or serial, to the rep's trunk and notifies the rep.
-- **Speaker notes:** Jordan receives the request, which adds lot {RCV_LOT} and serial {RCV_SN} to Tara's trunk and turns the My Delivery card to Delivered. Then Jordan closes the ESS. The audit ran before the receive, so the new units were never part of its count.
+- **Speaker notes:** Jordan receives the request, which adds lot R261213011 and serial S261213012 to Tara's trunk and turns the My Delivery card to Delivered. Then Jordan closes the ESS. The audit ran before the receive, so the new units were never part of its count.
 
 ### Slide 36 — CONTENT · Associate TM and Clinical Specialist · shot **P04** (reused, small, left)
 - **Left:** P04 at STEP-PHONE size, caption "Same screens as the territory manager".
@@ -349,4 +349,4 @@ Four numbered rows on navy (as the reference's last slide):
 - No camera view anywhere; Scan appears only as a callout (slides 9, 28).
 - No area director slide, pill or icon; no approval wording.
 - No API names, no client name, they/them for people.
-- Tokens filled after the run: `{ESS#}` (slides 8, 18, 20), `{PR-A}` (19, 22), `{AUD#}` (25, 27), `{DUE}` (25, 27), `{RCV_LOT}` and `{RCV_SN}` (35).
+- Tokens filled after the run: `00002343` (slides 8, 18, 20), `PR-0621` (19, 22), `00002344` (25, 27), `12/20/2026` (25, 27), `R261213011` and `S261213012` (35).

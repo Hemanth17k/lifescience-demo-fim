@@ -106,6 +106,6 @@ V07 needs no label: its caption says the units are typed and that Scan is the re
 4. **Scenes that reuse a shot** (V08–V09 on P08, V20–V21 on P13, V30–V31 on D11): keep the image still; only the highlight moves.
 5. **Shots not in the video:** P01, P04, P15, D01, D07, D08 (deck only). Shots only in the video: P06, P20, D10.
 6. **Order vs. the run.** V04 shows P03 (offline) right after P02; both are captured in R02. V14 (ESS PDF) comes before V15 (the ESS page) to follow the paper first. Otherwise the story order is the run order.
-7. **Tokens.** No caption contains a record number, so the script doesn't change after the run. Screens will show the real `{ESS#}`, `{AUD#}` and `{PR-A}` values.
+7. **Tokens.** No caption contains a record number, so the script doesn't change after the run. Screens will show the real `00002343`, `00002344` and `PR-0621` values.
 8. **Captions as subtitles.** Also export an SRT with the same text and times (start + 0.3 s to the scene end − 0.3 s).
 9. **Check before export:** total between 3:30 and 4:00; no caption over 2 lines at 32 px; every label in teal; no API names, no client name; they/them for every person.
