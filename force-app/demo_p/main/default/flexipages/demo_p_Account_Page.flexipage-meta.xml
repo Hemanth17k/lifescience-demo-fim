@@ -554,9 +554,6 @@
                         <valueListItems>
                             <value>LocationType</value>
                         </valueListItems>
-                        <valueListItems>
-                            <value>demo_p_Rep__c</value>
-                        </valueListItems>
                     </valueList>
                 </componentInstanceProperties>
                 <componentInstanceProperties>
