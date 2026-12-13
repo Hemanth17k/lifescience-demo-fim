@@ -26,10 +26,15 @@
                         onretryscan={handleRetryScan} onremovescan={handleDeleteScan}></c-demo_p_audit-scan>
                 </div>
                 <div class={discrepancyPanelCls} role="tabpanel" data-panel="discrepancy" aria-label="Discrepancy">
-                    <c-demo_p_audit-review discrepancy={discrepancy} editable={editable} onsubmit={handleSubmit}></c-demo_p_audit-review>
+                    <c-demo_p_audit-review discrepancy={discrepancy}></c-demo_p_audit-review>
                 </div>
                 <div class={expiryPanelCls} role="tabpanel" data-panel="expiry" aria-label="Expiry">
                     <c-demo_p_audit-expiry expiry={expiry}></c-demo_p_audit-expiry>
+                </div>
+                <!-- one Submit for all three tabs (sits under whichever panel is shown); confirm dialog + queue wait in the hub -->
+                <div class="audit-submit slds-m-top_medium slds-m-bottom_small">
+                    <lightning-button class="submit-audit" label="Submit" variant="brand" stretch onclick={handleSubmitTap}
+                        disabled={cannotSubmit}></lightning-button>
                 </div>
             </template>
             <template lwc:else>

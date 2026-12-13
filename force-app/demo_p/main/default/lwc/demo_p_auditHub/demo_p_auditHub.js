@@ -16,11 +16,14 @@
  *   scope, behind a spinner. The rows shown are the union of the LDS wire (primed, offline drafts), the online getScans copy
  *   and the overlay; one getScans reconciles after the queue drains. Submit waits for the queue, then one updateRecord.
  * - Discrepancy / Expiry are worked out on the device from the primed scope + these rows (c/demo_p_auditLib).
+ * - Submit (user feedback 2026-12-13): one "Submit" button under the three panels, so it is at the bottom of every tab;
+ *   same confirm dialog, disabled when not editable, waits for the queue. No note for an unknown barcode.
  */
 import { LightningElement, api, wire } from 'lwc';
 import { ShowToastEvent } from 'lightning/platformShowToastEvent';
 import { createRecord, updateRecord, deleteRecord, getRecord, getFieldValue } from 'lightning/uiRecordApi';
 import { CloseActionScreenEvent } from 'lightning/actions';
+import LightningConfirm from 'lightning/confirm';
 import USER_ID from '@salesforce/user/Id';
 import VISIT_OWNER from '@salesforce/schema/Visit.OwnerId';
 import VISIT_STATUS from '@salesforce/schema/Visit.demo_p_Audit_Status__c';
@@ -285,7 +288,7 @@ export default class Demo_p_auditHub extends LightningElement {
             return;
         }
         if (!product) {
-            this.notice = { text: 'Unknown barcode counted: ' + (lot || '') + '. The office will see it on the tally.', cls: 'notice_warning' };
+            this.notice = null; // unknown barcode: no note (user feedback 2026-12-13); the row shows in the list and under Extra
         } else {
             const sameLot = serial ? 0 : current.filter((s) => s.productId === product.productId && !s.serial && up(s.lot) === up(lot))
                 .reduce((n, s) => n + s.quantity, 0);
@@ -524,7 +527,22 @@ export default class Demo_p_auditHub extends LightningElement {
         this.touch();
     }
 
-    /** Discrepancy tab (after its confirm dialog): waits for the scan queue, stops on a row that didn't save, then one updateRecord. */
+    // ---------- submit (one Submit button under the panels, so it sits at the bottom of every tab) ----------
+
+    get cannotSubmit() { return !this.editable; }
+
+    /** Submit tapped on any tab: the confirm dialog the Review & Submit tab had, worded from the Discrepancy figures. */
+    async handleSubmitTap() {
+        if (!this.editable || this.submitting) return;
+        const off = this.discrepancy.offCount;
+        const msg = off
+            ? off + (off === 1 ? ' item differs' : ' items differ') + ' from the stock Salesforce has. Submit anyway? You can\'t add scans afterwards.'
+            : 'Everything matches. Submit the audit? You can\'t add scans afterwards.';
+        const ok = await LightningConfirm.open({ message: msg, label: 'Submit audit', theme: off ? 'warning' : 'success' });
+        if (ok) await this.handleSubmit();
+    }
+
+    /** After the confirm: waits for the scan queue, stops on a row that didn't save, then one updateRecord. */
     async handleSubmit() {
         if (!this.editable || this.submitting) return;
         this.submitting = true;

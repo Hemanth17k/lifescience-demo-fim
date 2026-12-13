@@ -3,17 +3,15 @@
  * client-side preview against the stock Salesforce has now (primed getAuditScope, so it works offline) so the rep can
  * rescan before submitting. The server snapshot at submit is what counts.
  * The hub works the figures out (c/demo_p_auditLib buildDiscrepancy) and passes them in; the tab label count is the same.
- * Missing / Extra / Matched (collapsed). Submit keeps the confirm dialog and the editable rule; the hub waits for its scan
- * queue before the status write.
+ * Missing / Extra / Matched (collapsed). Submit moved to the hub on 2026-12-13 (one button under every tab, same confirm
+ * dialog and editable rule; the hub waits for its scan queue before the status write).
  */
 import { LightningElement, api } from 'lwc';
-import LightningConfirm from 'lightning/confirm';
 
 const EMPTY = { counted: 0, expected: 0, matchCount: 0, missingUnits: 0, extraUnits: 0, offCount: 0, missing: [], extra: [], matched: [], extraAllUnstocked: true };
 
 export default class Demo_p_auditReview extends LightningElement {
     @api discrepancy;
-    @api editable = false;
     matchedOpen = false;
 
     get d() { return this.discrepancy || EMPTY; }
@@ -33,16 +31,6 @@ export default class Demo_p_auditReview extends LightningElement {
     get extraSub() { return this.d.extraAllUnstocked ? "(not in this location's stock)" : "(not in, or more than, this location's stock)"; }
     get matchedExpanded() { return this.matchedOpen ? 'true' : 'false'; }
     get matchedChevron() { return this.matchedOpen ? '▾' : '▸'; }
-    get cannotSubmit() { return !this.editable; }
 
     toggleMatched() { this.matchedOpen = !this.matchedOpen; }
-
-    async handleSubmit() {
-        const off = this.d.offCount;
-        const msg = off
-            ? off + (off === 1 ? ' item differs' : ' items differ') + ' from the stock Salesforce has. Submit anyway? You can\'t add scans afterwards.'
-            : 'Everything matches. Submit the audit? You can\'t add scans afterwards.';
-        const ok = await LightningConfirm.open({ message: msg, label: 'Submit audit', theme: off ? 'warning' : 'success' });
-        if (ok) this.dispatchEvent(new CustomEvent('submit'));
-    }
 }

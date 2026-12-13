@@ -54,9 +54,6 @@
         <template if:true={isEmpty}>
             <p class="slds-p-vertical_small slds-text-color_weak">Nothing counted, and no stock at this location.</p>
         </template>
-
-        <div class="slds-m-top_medium">
-            <lightning-button class="submit-audit" label="Submit audit" variant="brand" stretch onclick={handleSubmit} disabled={cannotSubmit}></lightning-button>
-        </div>
+        <!-- Submit is the hub's, under every tab (2026-12-13) -->
     </div>
 </template>
