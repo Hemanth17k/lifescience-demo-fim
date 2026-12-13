@@ -1,3 +1,7 @@
 <template>
-    <lightning-button variant="base" label="Track" icon-name="utility:new_window" icon-position="right" onclick={handleClick}></lightning-button>
+    <!-- a plain button, not lightning-button: no blue focus box after tapping (2026-12-13) -->
+    <button class="plain-btn" type="button" onclick={handleClick}>
+        <span class="label">Track</span>
+        <lightning-icon icon-name="utility:new_window" size="xx-small" class="icon" alternative-text="Opens in the browser"></lightning-icon>
+    </button>
 </template>

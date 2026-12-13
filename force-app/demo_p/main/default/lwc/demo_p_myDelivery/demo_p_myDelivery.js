@@ -1,7 +1,7 @@
 /**
  * demo_p My Delivery tab (Docs/demo_p_Build/10_My_Delivery.md).
- * Real cards first: the rep's replenishment requests to their own trunk from the cacheable demo_p_DeliveryController.getMyDeliveries
- * (newest first; the last list loaded online shows offline). Then the static demo cards (./demoDeliveries), always.
+ * Real cards: the rep's replenishment requests to their own trunk from the cacheable demo_p_DeliveryController.getMyDeliveries
+ * (the last list loaded online shows offline), plus the static demo cards (./demoDeliveries), always; one list sorted by date, newest first.
  * The 3-day window is applied again on the phone (today in the user's Salesforce time zone), so a list cached days ago doesn't
  * keep old cards.
  * Refresh (top right) re-reads the server online only; offline it shows a short note.
@@ -82,19 +82,24 @@ export default class Demo_p_myDelivery extends LightningElement {
         await refreshSilently({ key: 'myDelivery', wiredResults: [this.wired] });
         this.refreshing = false;
     }
-    handleRefresh() {
+    handleRefresh(e) {
+        if (e && e.currentTarget) e.currentTarget.blur();
         this.refresh(true);
     }
 
     /**
-     * Real cards in the window (newest first, as the server sorted them), then the demo cards.
+     * Real cards in the window and the demo cards in one list, sorted by the card's date (newest first).
      * Real cards: window in the user's time zone, as on the server. Demo cards: the phone's date (spec).
      */
     get cards() {
         const now = new Date();
         const firstDay = isoDate(addDays(userToday(now), 1 - WINDOW_DAYS));
         const real = (this.real || []).filter((d) => d.stepDate && d.stepDate >= firstDay);
-        return [...real, ...demoDeliveries(now)].map((d) => this.toCard(d));
+        // one list, newest date first (2026-12-13); on the same day real cards stay above the demo cards
+        return [...real, ...demoDeliveries(now)]
+            .map((d, i) => ({ d, i }))
+            .sort((a, b) => String(b.d.stepDate || '').localeCompare(String(a.d.stepDate || '')) || a.i - b.i)
+            .map(({ d }) => this.toCard(d));
     }
 
     get showLoadNote() {

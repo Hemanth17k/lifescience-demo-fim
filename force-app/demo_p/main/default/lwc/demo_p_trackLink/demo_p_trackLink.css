@@ -1,0 +1,20 @@
+.plain-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    border: 0;
+    background: none;
+    padding: 0.25rem 0;
+    color: #0176d3;
+    font-size: 0.8125rem;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+.plain-btn:focus,
+.plain-btn:active {
+    outline: none;
+    box-shadow: none;
+}
+.icon {
+    --slds-c-icon-color-foreground-default: #0176d3;
+}

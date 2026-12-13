@@ -1,8 +1,10 @@
 <template>
     <lightning-card title="My Delivery" icon-name="standard:shipment">
         <div slot="actions">
-            <lightning-button-icon icon-name="utility:refresh" variant="bare" alternative-text="Refresh" title="Refresh"
-                onclick={handleRefresh} disabled={refreshing}></lightning-button-icon>
+            <!-- a plain button, not lightning-button-icon: no blue focus box after tapping (2026-12-13) -->
+            <button class="plain-btn" type="button" title="Refresh" aria-label="Refresh" onclick={handleRefresh} disabled={refreshing}>
+                <lightning-icon icon-name="utility:refresh" size="x-small" alternative-text="Refresh"></lightning-icon>
+            </button>
         </div>
         <div class="slds-p-horizontal_small">
             <!-- if:true, not lwc:if: the offline analyzer (Komaci) drops lwc:if children (07_Offline.md §7.9) -->

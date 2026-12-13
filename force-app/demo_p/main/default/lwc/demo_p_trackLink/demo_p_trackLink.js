@@ -11,7 +11,8 @@ const FEDEX_TRACK = 'https://www.fedex.com/fedextrack/?trknbr=';
 export default class Demo_p_trackLink extends NavigationMixin(LightningElement) {
     @api trackingNumber;
 
-    handleClick() {
+    handleClick(e) {
+        if (e && e.currentTarget) e.currentTarget.blur();
         if (!this.trackingNumber) return;
         this[NavigationMixin.Navigate]({ type: 'standard__webPage', attributes: { url: FEDEX_TRACK + encodeURIComponent(this.trackingNumber) } });
     }

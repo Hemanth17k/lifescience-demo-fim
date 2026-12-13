@@ -119,3 +119,21 @@
     background: #f3f3f3;
     color: #444444;
 }
+
+/* plain buttons (refresh, Track): no blue focus box or tap highlight after tapping */
+.plain-btn {
+    border: 0;
+    background: none;
+    padding: 0.25rem;
+    line-height: 1;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+.plain-btn:focus,
+.plain-btn:active {
+    outline: none;
+    box-shadow: none;
+}
+.plain-btn[disabled] {
+    opacity: 0.5;
+}
