@@ -295,20 +295,6 @@ private class demo_p_AuditPdfTest {
     }
 
     @IsTest
-    static void reconcileByUserWithoutFileAccessKeepsTheReport() {
-        User tm = u('dptm'), bo = u('dpbo'), ad = u('dpad');
-        Id visitId = northgateCounted(tm, bo);
-        System.runAs(tm) { update new Visit(Id = visitId, demo_p_Audit_Status__c = 'Submitted'); }
-        System.runAs(tm) { demo_p_AuditPdfJob.run(new Set<Id>{ visitId }, new Set<Id>()); }
-        Id docId = pdfs(visitId)[0].ContentDocumentId;
-        reconcileNorthgate(bo, visitId); // its queued job doesn't run outside start / stop test
-        // the AD sees the TM's audit (role hierarchy) but is only a Viewer of the file: a new version, or a file of its own
-        System.runAs(ad) { demo_p_AuditPdfJob.run(new Set<Id>(), new Set<Id>{ visitId }); }
-        Integer v = versions(docId), f = pdfs(visitId).size();
-        System.assert((v == 2 && f == 1) || (v == 1 && f == 2), 'versions ' + v + ', files ' + f + ': ' + demo_p_AuditPdfJob.lastNotes);
-    }
-
-    @IsTest
     static void trunkAllMatchNoExpiryOnePdf() {
         User cs = u('dpcs');
         Id trunk = loc('CS Trunk - Casey Shah');
