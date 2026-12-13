@@ -136,7 +136,7 @@ Checked in the browser (2026-12-11): Jordan creates a Northgate audit → Tara g
 - **Submit** (after its confirm dialog) flushes qty edits, waits for the queue, stops with a toast if a scan didn't save, then makes one `updateRecord` on the Visit, as before.
 
 **Submit on every tab (user feedback, 2026-12-13).** One full-width **Submit** button in the hub, under the three panels, so it is at the bottom of Scan, Discrepancy and Expiry. It is the same button on each tab, with the same behaviour:
-- the confirm dialog as before (header "Submit audit"; "n items differ … Submit anyway?" or "Everything matches …", worded from the Discrepancy figures);
+- the confirm dialog as before (header "Submit"; "n items differ … Submit anyway?" or "Everything matches …", worded from the Discrepancy figures);
 - disabled when the audit is not editable;
 - the queue wait and the failed-scan stop above.
 
