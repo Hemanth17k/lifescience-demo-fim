@@ -279,7 +279,7 @@
     // shipping and delivery back up to the phone, through the empty right end of the System lane
     d.edge('B3', 'R7', [d.T('B3', 34), [C(5) + 34, g2], [C(6) - 30, g2], d.B('R7', -30)],
       { label: 'Shipped, Track link', at: [C(5) + 34, sys.y + 172] });
-    d.edge('B4', 'R7', [d.T('B4', 30), d.B('R7', 30)], { label: 'Delivered', at: [C(6) + 30, sys.y + 120] });
+    d.edge('B4', 'R7', [d.T('B4', 30), d.B('R7', 30)], { label: 'Delivered\nbell to rep', at: [C(6) + 30, sys.y + 120] });
     d.render();
   })();
 
