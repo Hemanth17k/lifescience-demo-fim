@@ -1,0 +1,176 @@
+<apex:page controller="demo_p_AuditPdfController" renderAs="pdf" applyHtmlTag="false" applyBodyTag="false" showHeader="false"
+    sidebar="false" standardStylesheets="false" cache="false">
+<!-- demo_p lightweight FIM demo, Stage 6 §6.8: Audit Report PDF. Tables and CSS 2.1 only (Visualforce PDF engine); styling as demo_p_EssPdf. -->
+<html>
+<head>
+<style type="text/css">
+    @page {
+        size: A4 portrait;
+        margin: 14mm 12mm 18mm 12mm;
+        @bottom-center {
+            content: "Confidential \2013  for internal use only.  \00B7  Demo";
+            font-family: Arial, sans-serif; font-size: 7.5pt; font-style: italic; color: #666666;
+        }
+    }
+    body { font-family: Arial, sans-serif; font-size: 9pt; color: #222222; }
+    table { width: 100%; border-collapse: collapse; }
+    td, th { vertical-align: top; }
+    .brand { font-size: 20pt; font-weight: bold; color: #333333; }
+    .title { font-size: 16pt; font-weight: bold; text-align: right; }
+    .auditno { text-align: right; font-weight: bold; padding-top: 8pt; }
+    .info { margin-top: 18pt; }
+    .info td { padding: 0 6pt 3pt 0; font-weight: bold; }
+    .info .lbl { padding-top: 8pt; }
+    .weak { color: #555555; }
+    .intro { font-size: 8pt; color: #555555; padding: 0 0 4pt 0; }
+    h2 { font-size: 11pt; font-weight: bold; margin: 20pt 0 6pt 0; padding-bottom: 3pt; border-bottom: 1px solid #bbbbbb; }
+    .grid th { font-size: 8pt; font-weight: bold; text-align: left; padding: 4pt 3pt; border-bottom: 1px solid #bbbbbb; }
+    .grid td { font-size: 8pt; padding: 6pt 3pt; border-bottom: 1px solid #dddddd; }
+    .num, .grid th.num { text-align: right; }
+    .expired { color: #b00020; font-weight: bold; }
+    .note { font-size: 7.5pt; color: #666666; padding-top: 3pt; }
+    .kv td { padding: 4pt 0; border-bottom: 1px solid #dddddd; }
+    .kv .k { font-weight: bold; }
+</style>
+</head>
+<body>
+<apex:outputPanel layout="none" rendered="{!NOT(found)}">
+    <p>This audit is not available.</p>
+</apex:outputPanel>
+<apex:outputPanel layout="none" rendered="{!found}">
+    <!-- header: company (no logo / address) | report title and audit number -->
+    <table>
+        <tr>
+            <td style="width: 50%"><div class="brand">{!company}</div></td>
+            <td style="width: 50%">
+                <div class="title">Audit Report</div>
+                <div class="auditno">Audit Number:<br/>{!auditNumber}</div>
+            </td>
+        </tr>
+    </table>
+
+    <!-- info grid: 3 columns, label row then value row -->
+    <table class="info">
+        <tr>
+            <td style="width: 40%" class="lbl">Account:</td>
+            <td style="width: 35%" class="lbl">Location:</td>
+            <td style="width: 25%" class="lbl">Audit type:</td>
+        </tr>
+        <tr>
+            <td>{!accountName}</td>
+            <td>{!locationName}</td>
+            <td>{!auditType}</td>
+        </tr>
+        <tr>
+            <td class="lbl">Status:</td>
+            <td class="lbl">Quarter:</td>
+            <td class="lbl">Submitted:</td>
+        </tr>
+        <tr>
+            <td>{!status}</td>
+            <td>{!quarter}</td>
+            <td>{!submittedOn}</td>
+        </tr>
+        <apex:outputPanel layout="none" rendered="{!reconciled}">
+            <tr>
+                <td class="lbl">Reconciled:</td>
+                <td></td>
+                <td></td>
+            </tr>
+            <tr>
+                <td>{!reconciledOn}</td>
+                <td></td>
+                <td></td>
+            </tr>
+        </apex:outputPanel>
+    </table>
+
+    <h2>Audit details</h2>
+    <table class="grid">
+        <tr>
+            <th style="width: 16%">Product Code</th>
+            <th style="width: 38%">Product</th>
+            <th style="width: 22%">Lot / Serial</th>
+            <th style="width: 14%">Expiry</th>
+            <th style="width: 10%" class="num">Qty</th>
+        </tr>
+        <apex:repeat value="{!details}" var="r">
+            <tr>
+                <td>{!r.productCode}</td>
+                <td>{!r.product}</td>
+                <td>{!r.lotOrSerial}</td>
+                <td>{!r.expiry}</td>
+                <td class="num">{!r.qty}</td>
+            </tr>
+        </apex:repeat>
+        <apex:outputPanel layout="none" rendered="{!details.size == 0}">
+            <tr><td colspan="5" class="weak">No items were counted.</td></tr>
+        </apex:outputPanel>
+    </table>
+
+    <h2>Scan vs system</h2>
+    <div class="intro">Counted units against the system stock at this location on {!countedAt}. Only the lines that differ are listed.<apex:outputPanel layout="none" rendered="{!showRecon}"> Recon is the office's reconciliation; Diff is after Recon.</apex:outputPanel></div>
+    <apex:outputPanel layout="none" rendered="{!allMatch}">
+        <div>Every line matches the system stock.</div>
+    </apex:outputPanel>
+    <apex:outputPanel layout="none" rendered="{!NOT(allMatch)}">
+        <table class="grid">
+            <tr>
+                <th style="width: 14%">Product Code</th>
+                <th style="width: 32%">Product</th>
+                <th style="width: 18%">Lot / Serial</th>
+                <th style="width: 9%" class="num">Expected</th>
+                <th style="width: 9%" class="num">Counted</th>
+                <apex:outputPanel layout="none" rendered="{!showRecon}"><th style="width: 9%" class="num">Recon</th></apex:outputPanel>
+                <th style="width: 9%" class="num">Diff (&#177;)</th>
+            </tr>
+            <apex:repeat value="{!diffs}" var="d">
+                <tr>
+                    <td>{!d.productCode}</td>
+                    <td>{!d.product}</td>
+                    <td>{!d.lotOrSerial}</td>
+                    <td class="num">{!d.expected}</td>
+                    <td class="num">{!d.counted}</td>
+                    <apex:outputPanel layout="none" rendered="{!showRecon}"><td class="num">{!d.recon}</td></apex:outputPanel>
+                    <td class="num">{!d.diff}</td>
+                </tr>
+            </apex:repeat>
+        </table>
+        <apex:outputPanel layout="none" rendered="{!showAccountedNote}">
+            <div class="note">Diff also counts units that were counted and then used on an ESS before the audit was submitted.</div>
+        </apex:outputPanel>
+    </apex:outputPanel>
+
+    <h2>Expiration</h2>
+    <apex:outputPanel layout="none" rendered="{!expiryRows.size == 0}">
+        <div class="weak">No item is expired or expires in the next {!expiringDays} days.</div>
+    </apex:outputPanel>
+    <apex:outputPanel layout="none" rendered="{!expiryRows.size > 0}">
+        <table class="grid">
+            <tr>
+                <th style="width: 16%">Product Code</th>
+                <th style="width: 34%">Product</th>
+                <th style="width: 18%">Lot / Serial</th>
+                <th style="width: 12%">Expiry</th>
+                <th style="width: 20%">Status</th>
+            </tr>
+            <apex:repeat value="{!expiryRows}" var="x">
+                <tr>
+                    <td>{!x.productCode}</td>
+                    <td>{!x.product}</td>
+                    <td>{!x.lotOrSerial}</td>
+                    <td>{!x.expiry}</td>
+                    <td><span class="{!IF(x.expired, 'expired', '')}">{!x.status}</span></td>
+                </tr>
+            </apex:repeat>
+        </table>
+    </apex:outputPanel>
+
+    <h2>{!company} Representative(s)</h2>
+    <table class="kv">
+        <tr><td><span class="k">Primary Owner:</span> {!primaryOwner}</td></tr>
+    </table>
+</apex:outputPanel>
+</body>
+</html>
+</apex:page>

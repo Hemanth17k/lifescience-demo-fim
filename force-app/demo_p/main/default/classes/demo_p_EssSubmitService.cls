@@ -106,17 +106,20 @@ public without sharing class demo_p_EssSubmitService {
             }
             upd.add(new Visit(Id = v.Id, demo_p_Submitted_On__c = System.now(), demo_p_Approval_Lines_Pending__c = p, demo_p_Approver__c = approver));
         }
-        // 7. one email per ESS to the approver; a failed email never stops the submit
+        // 7. one email per ESS to the approver; a failed email never stops the submit. A sent one is logged on the ESS's
+        //    Activity timeline (demo_p_EmailLog, never throws; a logging failure only adds a SAP panel line).
         if (!mails.isEmpty()) {
+            List<demo_p_EmailLog.Entry> logs = new List<demo_p_EmailLog.Entry>();
             try {
                 List<Messaging.SendEmailResult> res = Messaging.sendEmail(mails, false);
                 for (Integer i = 0; i < res.size(); i++) {
-                    if (res[i].isSuccess()) emailsSent++;
+                    if (res[i].isSuccess()) { emailsSent++; logs.add(new demo_p_EmailLog.Entry(mailVisit.get(i), mails[i])); }
                     else sap.get(mailVisit.get(i)).add('Approval email not sent (' + res[i].getErrors()[0].getMessage().left(80) + ')');
                 }
             } catch (Exception e) {
                 for (Id vId : mailVisit.values()) sap.get(vId).add('Approval email not sent (' + e.getMessage().left(80) + ')');
             }
+            demo_p_EmailLog.addNotes(sap, demo_p_EmailLog.log(logs));
         }
         for (Visit u : upd) u.demo_p_SAP_Log__c = demo_p_EssService.appendSap(visits.get(u.Id).demo_p_SAP_Log__c, sap.get(u.Id));
         demo_p_EssLock.withBypass(upd);

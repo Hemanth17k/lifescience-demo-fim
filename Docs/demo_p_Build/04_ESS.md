@@ -450,3 +450,21 @@ User decision: the ESS camera scan opens at 2x zoom, like the Audit's (`06_Audit
   - Validated with git HEAD's `demo_p_EssCreateController` (commit 91c9fd2, not in the org yet) and a Stage6Test copy without the Audit agent's `expiringDays` assert (it needs their `demo_p_AuditController`).
   - A dry run with `RunSpecifiedTests` (`0Afak00000wZ3hZCAS`) ran 0 tests, as validations do in this org.
   - So **tests and coverage are unverified** until the release runs our tests.
+
+## 4.14 Sent emails on the Activity timeline (2026-12-13, built, not deployed yet)
+
+The demo's emails go to users (user Ids), and Salesforce saves an email as an activity only when the target is a contact or lead. So after each **successful** send the email is logged by hand (`demo_p_EmailLog`, without sharing), for three emails:
+- the ESS approval email to the AD (`demo_p_EssSubmitService`, step 7; §5);
+- the ESS PDF email to the owner and co-owners (`demo_p_EssPdfJob`, §4.10), with the PDF;
+- the audit submit email (`demo_p_AuditPdfJob`, §6.8).
+
+What is written per email:
+- `EmailMessage`: Status 3 (Sent), outgoing, RelatedToId = the visit, subject, text body, from = the sending user, to = the recipients' addresses, sent now. Salesforce adds the Email **Task** behind it (TaskSubtype Email, Completed, WhatId = the visit), which is what the Activity timeline shows.
+- `EmailMessageRelation` rows: From = the sending user, To = each recipient user, so the timeline names them.
+- The ESS PDF: a file link to the EmailMessage is tried first. In this org another demo's trigger (`RosterEntitiesCreationTrigger`, on ContentDocumentLink) refuses every file link to an email that has no Case (ListException), so the PDF is attached as an **Attachment copy** on the logged email instead.
+
+Other demos' triggers on the way (checked with a rolled-back probe as admin): `SDO_Tool_SalesforceRewind_Task` and the managed `XOMTaskTrigger` accept the Email task; the EmailMessage insert works. A platform event published by the managed trigger can't be seen from outside and is not ruled out.
+
+Never fails the send or the job: a logging failure becomes a SAP panel line on the ESS ("Email not logged on the activity timeline (…)", "Logged email has no recipient links (…)", "PDF not attached to the logged email (…)"); for audits the line goes to the debug log. Apex runs in system mode, so no permission is needed.
+
+Tests: `demo_p_AuditPdfTest` (approval + PDF email logged on an ESS; the logger's direct and failure paths).

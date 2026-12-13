@@ -6,7 +6,8 @@
  *     must be committed before the render request can fetch it;
  *  1. renders page demo_p_EssPdf (renderAs pdf) for each visit, before any DML (getContentAsPDF counts as a callout);
  *  2. saves it as a ContentVersion with FirstPublishLocationId = the visit (Files on the Visit pages);
- *  3. emails it to the visit owner and the co-owners (demo_p_ESS_Co_Owner__c users);
+ *  3. emails it to the visit owner and the co-owners (demo_p_ESS_Co_Owner__c users) and logs the sent email, with the PDF,
+ *     on the visit's Activity timeline (demo_p_EmailLog: emails to users can't be saved as activities by sendEmail);
  *  4. writes one line per outcome to the visit's SAP panel text (demo_p_SAP_Log__c), e.g. a failed email.
  * Never throws: every existing test that submits inside startTest / stopTest runs this job.
  * Idempotent: a visit that already has an ESS PDF created at or after its demo_p_Submitted_On__c is skipped,
@@ -210,18 +211,30 @@ public without sharing class demo_p_EssPdfJob implements Queueable, Database.All
             mailCount.add(to.size());
         }
         if (mails.isEmpty()) return;
+        List<demo_p_EmailLog.Entry> logs = new List<demo_p_EmailLog.Entry>();
         try {
             List<Messaging.SendEmailResult> res = Messaging.sendEmail(mails, false);
             for (Integer i = 0; i < res.size(); i++) {
                 if (res[i].isSuccess()) {
                     emailsSent++;
                     notes.get(mailVisit[i]).add('ESS PDF emailed to ' + mailCount[i] + (mailCount[i] == 1 ? ' person' : ' people'));
+                    ContentVersion cv = saved.get(mailVisit[i]);
+                    logs.add(new demo_p_EmailLog.Entry(mailVisit[i], mails[i]).withFile(null, cv.PathOnClient, cv.VersionData));
                 } else {
                     notes.get(mailVisit[i]).add('ESS PDF email not sent (' + res[i].getErrors()[0].getMessage().left(80) + ')');
                 }
             }
         } catch (Exception e) {
             for (Id vId : mailVisit) notes.get(vId).add('ESS PDF email not sent (' + e.getMessage().left(80) + ')');
+        }
+        // the sent email on the ESS's Activity timeline, with the PDF (demo_p_EmailLog); failures only add a log line
+        if (!logs.isEmpty()) {
+            Map<Id, Id> docByCv = new Map<Id, Id>();
+            for (ContentVersion cv : [SELECT Id, ContentDocumentId FROM ContentVersion WHERE Id IN :new Map<Id, ContentVersion>(saved.values()).keySet()]) {
+                docByCv.put(cv.Id, cv.ContentDocumentId);
+            }
+            for (demo_p_EmailLog.Entry l : logs) l.contentDocumentId = docByCv.get(saved.get(l.relatedToId).Id);
+            demo_p_EmailLog.addNotes(notes, demo_p_EmailLog.log(logs));
         }
     }
 }

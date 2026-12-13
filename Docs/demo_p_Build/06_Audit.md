@@ -182,3 +182,45 @@ The first run after the deploy saved slowly (2.3 s, 7.4 s, 43.8 s; every call in
 - offline: rows from drafts, qty edit, delete, submit (one Visit draft after the scan drafts);
 - online: scan a batch (or delete a row) and close the screen at once; reopen and check every row was saved (or deleted);
 - after the Apex deploy: open an audit online once, then the Expiry window follows the setting.
+
+## 6.8 Audit Report PDF, email on submit, new version after reconcile (2026-12-13, built, not deployed yet)
+
+Layout follows a client's audit report (layout only: no name, logo, address or wording of theirs); brand "Demo", styled like the ESS PDF.
+
+**What the user sees**
+- On submit (online, or when an offline submit syncs) the audit gets a PDF in **Files**: `Audit-<number>_<location>_<yyyy-MM-dd>.pdf` (the Submitted On date).
+- The rep (audit owner) and the user who created the audit (Back Office; the admin for scenario audits) get one email, no attachment. Active users only, each once.
+  - Subject: `Audit <number> submitted — <location>`
+  - Body: `<rep> submitted audit <number> for <location> (<hospital>) on <Mon d, yyyy>.` / `Result: Completed — every line matches` or `Result: Discrepancy — n missing, n extra` / `Expiry: n expired, n expiring within 90 days` or `Expiry: none` / `The audit report PDF is saved in Files on the audit:` + `<org url>/<visit id>`. A trunk audit has no hospital in brackets.
+- The email is on the audit's **Activity** timeline (§4.14, `demo_p_EmailLog`).
+- When the office reconciles a Discrepancy (Run on the tally card: Discrepancy → Completed), the PDF is made again and saved as a **new version of the same file**: status Completed, the Recon column, Diff after Recon, and a *Reconciled:* date. No second email. An audit that is Completed at submit gets one PDF only.
+
+**PDF content (page `demo_p_AuditPdf`, controller `demo_p_AuditPdfController`)**
+- Header: "Demo" left; "Audit Report" and "Audit Number: <Visit Name>" right.
+- Info grid: Account (the hospital; "—" for a trunk), Location, Audit type | Status, Quarter (`2026-Q4`, from Submitted On), Submitted (MM/dd/yyyy) | Reconciled (only after a reconcile).
+- *Audit details*: the counted items, one row per product + lot / serial (unknown barcodes last, as "Unknown product" with the scanned code): Product Code, Product, Lot / Serial, Expiry, Qty.
+- *Scan vs system*: "Counted units against the system stock at this location on <date time>. Only the lines that differ are listed." Expected, Counted, (Recon), Diff (±), from the Tally rows (Diff = Scanned + Accounted + Recon − Expected). All lines match: "Every line matches the system stock." A note is added when units were used on an ESS between the count and the submit (Accounted).
+- *Expiration*: as the hub's Expiry tab: the location's stock at submit (Tally rows with Expected > 0) plus counted items with an expiry, one row per item, earliest expiry; Expired before the submit date, or "Expires within N days" (N = `demo_p_Settings__c.demo_p_Expiring_Days__c`, 90). None: "No item is expired or expires in the next 90 days."
+- *Demo Representative(s)*: Primary Owner.
+- Footer: "Confidential – for internal use only. · Demo".
+- The date of the count is the tally time (first Tally row); "Reconciled" is derived (Completed and any Recon ≠ 0; date = last Tally change), so no new field and no field permissions.
+
+**How it runs**
+- `demo_p_AuditHooks` (after update, same router as before): into Submitted from an open status → tally → `demo_p_AuditPdfJob.enqueueSubmitted`; Discrepancy → Completed → `enqueueReconciled`. An offline submit is the same Visit update when the draft syncs, so it is the same path. The job runs after the commit, as the user who saved (rep on submit, office user on reconcile).
+- `demo_p_AuditPdfJob` (Queueable, AllowsCallouts, without sharing): renders all PDFs first (`getContentAsPDF` counts as a callout), then saves:
+  - submit, no file for this submission yet → new ContentVersion, FirstPublishLocationId = the audit; then the email;
+  - reconcile, Completed, newest version doesn't show the current tally → new version (`ContentDocumentId`, ReasonForChange "Reconciled by the office: audit Completed"); if Salesforce refuses the version, the report is saved as a new file instead (note in the log);
+  - reconcile but the submit's file is missing → a new file, still no email.
+- **Office access to the file:** the Visit link gives other users Viewer only, and a new version needs Collaborator. So each new audit PDF gets a Collaborator link for every active holder of custom permission `demo_p_Recon` (today Jordan and the admin). Other users keep Viewer through the audit.
+- **Idempotent:** submit is skipped when the audit already has an audit PDF created at or after the tally snapshot (a resubmit makes new Tally rows, so it gets a new file); reconcile is skipped when the newest version's Description already carries the tally fingerprint (MD5 of status + every Tally row's figures).
+- **Never fails the submit or the reconcile**; enqueue never throws (dedupe per transaction, queueable limit checked). Audits have no SAP panel, so outcome lines ("Audit PDF saved to Files — …", "Audit PDF emailed to N people", "… not sent / not saved / not shared (reason)") go to the debug log only.
+
+**Classes / metadata:** `demo_p_AuditPdfController`, page `demo_p_AuditPdf`, `demo_p_AuditPdfJob`, `demo_p_EmailLog` (shared with the ESS emails), `demo_p_AuditHooks` (6 lines), test `demo_p_AuditPdfTest` (added to the tests list).
+
+**Needs before or with the release**
+- Page access: like `demo_p_EssPdf`, page `demo_p_AuditPdf` (and class `demo_p_AuditPdfController`) must be enabled in `demo_p_Base` and `demo_p_Admin_Setup`, or a rep's job may render the "Insufficient privileges" page into the PDF. Not added (no permission changes in this task); the patch is ready.
+- Deliverability: if email deliverability is off, the email is refused and only logged; the PDF is still saved.
+
+**Sample render (not the deployed page):** the page expanded by hand with the controller's numbers for audit 00001655 (reconciled) and 00001656 (completed at submit), read-only, rendered with `Blob.toPdf` (the same PDF engine). Matches the layout above; date/time in the running user's time zone.
+
+**Tests (`demo_p_AuditPdfTest`)**: submit (file title, owner, Collaborator for the office, email recipients / subject / body, page content, no second file); reconcile (same document, 2 versions, no new email, Reconciled on the page, idempotent); reconcile by a user without file access (version or fallback file); trunk audit with every line matching and no expiry (one PDF only); ESS approval and ESS PDF emails logged (EmailMessage, relations, Email task, PDF on the logged email); `demo_p_EmailLog` direct paths and failures; helpers and guards.

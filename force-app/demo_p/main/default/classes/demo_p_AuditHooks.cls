@@ -3,7 +3,8 @@
  *  - before insert: defaults (status New, WorkType, start time, Visitor = owner, type from the Location)
  *  - before update: rep lock + Submitted On stamp
  *  - after insert: bell to the assignee
- *  - after update: into Submitted -> tally (same path for an offline sync)
+ *  - after update: into Submitted -> tally (same path for an offline sync), then the audit report PDF job (§6.8);
+ *    Discrepancy -> Completed (the office reconciled) -> the PDF again as a new version, no email
  */
 public without sharing class demo_p_AuditHooks {
     public static void run(List<Visit> audits, Map<Id, Visit> olds) {
@@ -18,11 +19,16 @@ public without sharing class demo_p_AuditHooks {
         }
         if (Trigger.isAfter && Trigger.isInsert) bellAssigned(audits);
         if (Trigger.isAfter && Trigger.isUpdate) {
-            Set<Id> submitted = new Set<Id>();
+            Set<Id> submitted = new Set<Id>(), reconciled = new Set<Id>();
             for (Visit v : audits) {
                 if (v.demo_p_Audit_Status__c == 'Submitted' && demo_p_AuditLock.OPEN.contains(olds.get(v.Id).demo_p_Audit_Status__c)) submitted.add(v.Id);
+                if (v.demo_p_Audit_Status__c == 'Completed' && olds.get(v.Id).demo_p_Audit_Status__c == 'Discrepancy') reconciled.add(v.Id);
             }
-            if (!submitted.isEmpty()) demo_p_AuditTallyService.onSubmit(submitted);
+            if (!submitted.isEmpty()) {
+                demo_p_AuditTallyService.onSubmit(submitted);
+                demo_p_AuditPdfJob.enqueueSubmitted(submitted); // §6.8 audit report PDF + email, after the tally
+            }
+            if (!reconciled.isEmpty()) demo_p_AuditPdfJob.enqueueReconciled(reconciled); // office reconciled: new PDF version, no email
         }
     }
 

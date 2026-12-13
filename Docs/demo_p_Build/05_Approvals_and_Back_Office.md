@@ -91,3 +91,6 @@ ProductRequest (demo_p_Replenishment)  Submitted ──Ship──► In Progress
 | System Administrator | Field Inventory app visible; our ESS / Audit / Hospital / Location pages inside this app only; layouts for our record types. Partial profile: nothing else on the shared admin profile changes. | Asked by the user. |
 
 Checked in the browser (2026-12-11): TM submits 2 no-charge lines → AD card shows both → approve 1, reject 1 with comment → PR owned by TM, pending 0, SAP panel updates live; Back Office list view, action shows only valid steps, PO Pending; Ship then Receive of PR-0309 from the Back Office panel, the unit shows in Tara's My Inventory.
+
+### Approval email on the Activity timeline (2026-12-13, built, not deployed yet)
+A sent approval email is logged on the ESS's Activity timeline (EmailMessage + Email task, From the rep, To the AD); a logging failure is one SAP panel line and never stops the submit. See 04_ESS §4.14.
