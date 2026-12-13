@@ -168,7 +168,9 @@ permSet('demo_p_Recon', 'FIM Recon', {
 permSet('demo_p_Recon_Admin', 'FIM Recon Admin', { cperms: ['demo_p_Recon_Admin'], objs: { Visit: { c: 1, e: 1, va: 1 } } });
 
 // ---------- layouts ----------
-function layout(name, sections, actions, relatedLists) {
+// opts.relatedObjects: lookup fields shown as related-record cards (kept from edits made in the org).
+function layout(name, sections, actions, relatedLists, opts) {
+  opts = opts || {};
   let x = `${H}<Layout ${NS}>\n`;
   for (const [label, items] of sections) {
     const half = Math.ceil(items.length / 2);
@@ -198,12 +200,15 @@ ${(o.excludeButtons || []).map(b => `        <excludeButtons>${b}</excludeButton
     </relatedLists>
 `;
   }
+  for (const f of (opts.relatedObjects || [])) x += `    <relatedObjects>${f}</relatedObjects>\n`;
   x += '    <showEmailCheckbox>false</showEmailCheckbox>\n    <showHighlightsPanel>false</showHighlightsPanel>\n    <showInteractionLogPanel>false</showInteractionLogPanel>\n    <showRunAssignmentRulesCheckbox>false</showRunAssignmentRulesCheckbox>\n    <showSubmitAndAttachButton>false</showSubmitAndAttachButton>\n</Layout>\n';
   w(`layouts/${name}.layout-meta.xml`, x);
 }
 const E = 'Edit', R = 'Readonly', Q = 'Required';
 // Visit layouts deliberately omit standard Status (we use demo_p_ESS_Status__c / demo_p_Audit_Status__c) and the code-only fields
 // demo_p_Approval_Lines_Pending__c, demo_p_Approver__c, demo_p_Started_Offline__c, demo_p_Submitted_Offline__c (FLS stays; Apex/LWC use them).
+// PlannedVisitStartTime (set by our code) can't leave the Visit layouts: the deploy rejects it ("Layout must contain an item for
+// required layout field: PlannedVisitStartTime", dry run 2026-12-13). It is kept off our highlights panels and the phone viewer.
 const ESS_SECTIONS = [
   ['ESS', [['AccountId', E], ['demo_p_Visit_Date__c', Q], ['PlaceId', Q], ['PlannedVisitStartTime', Q], ['demo_p_ESS_Status__c', R], ['demo_p_Order__c', R], ['OwnerId', R],
     ['demo_p_Submitted_On__c', R]]],
@@ -229,7 +234,11 @@ layout('Visit-demo_p Audit Layout', [
 layout('Account-demo_p Hospital Layout', [['Hospital', [['Name', Q], ['demo_p_Hospital_Code__c', E], ['OwnerId', R], ['ParentId', E], ['Phone', E]]]], [['Edit', 'StandardButton']]);  // no New ESS action: reps use the New Form tab (an empty list would leave the org's old actions in place)
 const LOC_SECTIONS = [['Location', [['Name', Q], ['LocationType', Q], ['demo_p_Rep__c', E], ['demo_p_Account__c', E], ['IsInventoryLocation', E], ['demo_p_Is_Demo__c', R], ['ParentLocationId', E], ['OwnerId', R]]]];
 layout('Location-demo_p Location Layout', LOC_SECTIONS);
-layout('Location-demo_p Location Office Layout', LOC_SECTIONS, [['Location.demo_p_Create_Audit']]);
+// Create Audit is NOT on the layout any more: it is a dynamic action on demo_p_Location_Page (FIM app only), so it never shows on
+// other apps' Location pages. Edit stays explicit (an empty list would leave the org's old actions in place). Phones read actions
+// from this list (mobile dynamic actions are off for standard objects), so Create Audit is desktop-only.
+// relatedObjects ParentLocationId was added in the org; kept so a deploy does not drop it.
+layout('Location-demo_p Location Office Layout', LOC_SECTIONS, [['Edit', 'StandardButton']], null, { relatedObjects: ['ParentLocationId'] });
 layout('demo_p_Non_Serialized_Product__c-demo_p Stock Layout', [['Stock', [['Name', R], ['demo_p_Product__c', E], ['demo_p_Location__c', E], ['demo_p_Lot_Number__c', E], ['demo_p_Serial_Number__c', E],
   ['demo_p_Expiration_Date__c', E], ['demo_p_Quantity__c', E], ['demo_p_Expiry_Band__c', R], ['demo_p_Product_Item__c', R], ['OwnerId', R]]]]);
 layout('demo_p_Scan_Line__c-demo_p Audit Line Layout', [['Audit Line', [['Name', R], ['demo_p_Visit__c', E], ['demo_p_Row_Type__c', E], ['demo_p_Product__c', E], ['demo_p_Lot_Number__c', E],
@@ -384,7 +393,56 @@ ${dynamicHighlights({ fields: ['demo_p_Hospital_Code__c', 'OwnerId', 'Phone', 'P
 `);
 }
 hospitalPage();
-recordPage('demo_p_Location_Page', 'FIM Location', 'Location');
+// Location page (app default in the FIM app only, desktop + phone; see the app section).
+// Header: standard highlights panel (compact layout) with dynamic actions: Create Audit for Recon Admin only, and Edit.
+// On phones Location takes its actions from the layout (mobile dynamic actions are off for standard objects), where Create Audit
+// no longer is, so Create Audit is a desktop action.
+// Main: Inventory = standard Dynamic Related List on the stock rows (demo_p_Non_Serialized_Product__c.demo_p_Location__c; that is
+// where lots/serials, quantity and expiry live; ProductItem only holds per-product totals and SerializedProduct is unused), then
+// Audits = c:demo_p_locationAudits (audit Visits whose PlaceId is this Location). Visit has no standard related list on Location
+// (UI API: Places / VisitLocation "not currently supported"), so Audits can't be a standard related list.
+// Sidebar: record details.
+function locationPage() {
+  const prop = (k, v) => `                <componentInstanceProperties>
+                    <name>${k}</name>
+${v === undefined ? '' : Array.isArray(v) ? `                    <valueList>
+${v.map(([val, vis]) => `                        <valueListItems>
+                            <value>${esc(val)}</value>${visRule(vis, 28)}
+                        </valueListItems>
+`).join('')}                    </valueList>
+` : `                    <value>${esc(v)}</value>
+`}                </componentInstanceProperties>
+`;
+  const comp = (name, id, props) => `        <itemInstances>
+            <componentInstance>
+${(props || []).map(([k, v]) => prop(k, v)).join('')}                <componentName>${name}</componentName>
+                <identifier>${id}</identifier>
+            </componentInstance>
+        </itemInstances>
+`;
+  const reg = (name, items) => `    <flexiPageRegions>
+${items.join('')}        <name>${name}</name>
+        <type>Region</type>
+    </flexiPageRegions>
+`;
+  const STOCK_COLUMNS = ['demo_p_Product__c', 'demo_p_Lot_Number__c', 'demo_p_Serial_Number__c', 'demo_p_Quantity__c', 'demo_p_Expiration_Date__c', 'demo_p_Expiry_Band__c'];
+  w('flexipages/demo_p_Location_Page.flexipage-meta.xml', `${H}<FlexiPage ${NS}>
+${reg('header', [comp('force:highlightsPanel', 'force_highlightsPanel', [
+    ['actionNames', [['Location.demo_p_Create_Audit', 'cperm:demo_p_Recon_Admin'], ['Edit']]],
+    ['collapsed', 'false'], ['enableActionsConfiguration', 'true'], ['enableActionsInNative', 'false'], ['hideChatterActions', 'false'], ['numVisibleActions', '3']])])}${reg('main', [
+    comp('lst:dynamicRelatedList', 'demo_p_stockList', [['actionNames'], ['adminFilters'], ['maxRecordsToDisplay', '30'], ['parentFieldApiName', 'Location.Id'],
+      ['relatedListApiName', 'demo_p_Stock_Rows__r'], ['relatedListDisplayType', 'ADVGRID'], ['relatedListFieldAliases', STOCK_COLUMNS.map(c => [c])],
+      ['relatedListLabel', 'Inventory'], ['showActionBar', 'false'], ['sortFieldAlias', 'demo_p_Expiration_Date__c'], ['sortFieldOrder', 'Ascending']]),
+    comp('c:demo_p_locationAudits', 'c_demo_p_locationAudits')])}${reg('sidebar', [comp('force:detailPanel', 'force_detailPanel')])}    <masterLabel>FIM Location</masterLabel>
+    <sobjectType>Location</sobjectType>
+    <template>
+        <name>flexipage:recordHomeTemplateDesktop</name>
+    </template>
+    <type>RecordPage</type>
+</FlexiPage>
+`);
+}
+locationPage();
 // Visit sidebar: desktop gets Activity + Files; phones keep the standard related lists.
 const VISIT_DESKTOP_SIDEBAR = [
   { name: 'runtime_sales_activities:activityPanel', props: [['showLegacyActivityComposer', 'false']], vis: 'desktop' },
@@ -420,8 +478,9 @@ recordPage('demo_p_Visit_Audit_Page', 'FIM Audit', 'Visit', {
   main: [{ name: 'c:demo_p_openFormButton', id: 'demo_p_openAuditButton', props: [['formType', 'Audit']], vis: AUDIT_OPEN_VIS }, 'c:demo_p_auditTally'],
   sidebar: VISIT_DESKTOP_SIDEBAR,
   base: VISIT_BASE,
+  // No ESS Order (demo_p_Order__c) on audits; no Planned Start Time on any Visit page.
   highlights: {
-    fields: ['PlaceId', 'demo_p_Order__c', 'VisitTypeId', 'demo_p_Audit_Status__c'],
+    fields: ['PlaceId', 'VisitTypeId', 'demo_p_Audit_Status__c'],
     actions: [],
   },
 });
@@ -466,7 +525,6 @@ const ACCOUNT_PAGE_RTS = ['Account.demo_p_Hospital', 'Account.SDO_Account_Simple
 let overrides = '';
 for (const p of PROFILES) {
   for (const [page, obj, rtName, ff] of [...ACCOUNT_PAGE_RTS.flatMap(rt => [['demo_p_Account_Page', 'Account', rt, 'Large'], ['demo_p_Account_Page', 'Account', rt, 'Small']]),
-      ['demo_p_Location_Page', 'Location', null, 'Large'],
       ['demo_p_Visit_ESS_Page', 'Visit', 'Visit.demo_p_ESS', 'Large'], ['demo_p_Visit_ESS_Page', 'Visit', 'Visit.demo_p_ESS', 'Small'],
       ['demo_p_Visit_Audit_Page', 'Visit', 'Visit.demo_p_Audit', 'Large'], ['demo_p_Visit_Audit_Page', 'Visit', 'Visit.demo_p_Audit', 'Small'],
       ['demo_p_Order_ESS_Page', 'Order', 'Order.demo_p_ESS', 'Large'], ['demo_p_Order_ESS_Page', 'Order', 'Order.demo_p_ESS', 'Small']]) {
@@ -481,9 +539,24 @@ ${rtName ? `        <recordType>${rtName}</recordType>\n` : ''}        <type>Fle
 `;
   }
 }
-const APP_TABS = ['standard-Account', 'standard-Contact', 'standard-Visit', 'demo_p_Trunk_Inventory', 'demo_p_Hospital_Inventory', 'demo_p_New_ESS'];
+// Location: demo_p_Location_Page is the APP DEFAULT (desktop + phone) of this app only: every profile using the app gets it, no other
+// app or the org default is affected. (Until 2026-12-13 it was assigned per profile, desktop only.)
+// Note: leaving a profileActionOverride out of this file does NOT delete it in the org. To delete one, deploy a freshly retrieved app
+// file in which that entry has no <content> and <type>Default</type> (done for the 3 old Location entries, deploy 0Afak00000wZ2vBCAS).
+const APP_DEFAULTS = [['demo_p_Location_Page', 'Location', 'Large'], ['demo_p_Location_Page', 'Location', 'Small']];
+const appDefaults = APP_DEFAULTS.map(([page, obj, ff]) => `    <actionOverrides>
+        <actionName>View</actionName>
+        <content>${page}</content>
+        <formFactor>${ff}</formFactor>
+        <skipRecordTypeSelect>false</skipRecordTypeSelect>
+        <type>Flexipage</type>
+        <pageOrSobjectType>${obj}</pageOrSobjectType>
+    </actionOverrides>
+`).join('');
+// Locations tab: in the nav for everyone, but hidden on the demo_p Field User profile, so only Back Office and admins see it.
+const APP_TABS = ['standard-Account', 'standard-Contact', 'standard-Visit', 'standard-Location', 'demo_p_Trunk_Inventory', 'demo_p_Hospital_Inventory', 'demo_p_New_ESS'];
 w('applications/demo_p_Field_Inventory.app-meta.xml', `${H}<CustomApplication ${NS}>
-    <brand>
+${appDefaults}    <brand>
         <headerColor>#0B5CAB</headerColor>
         <shouldOverrideOrgTheme>false</shouldOverrideOrgTheme>
     </brand>
@@ -510,7 +583,7 @@ function profile(name, office) {
     </applicationVisibilities>
     <custom>true</custom>
     <description>${DESC}${office ? ' (back office)' : ' (TM, ATM, CS, AD)'}</description>
-${la('Account-demo_p Hospital Layout', 'Account.demo_p_Hospital')}${la('Account-Account Layout')}${la('Account-SDO - Account', 'Account.SDO_Account_Simple')}${la('Contact-SDO - Contact')}${la('Contact-SDO - Contact', 'Contact.SDO_Contact')}${la('Order-demo_p ESS Order Layout', 'Order.demo_p_ESS')}${la(office ? 'Location-demo_p Location Office Layout' : 'Location-demo_p Location Layout')}${la(office ? 'Visit-demo_p ESS Office Layout' : 'Visit-demo_p ESS Layout', 'Visit.demo_p_ESS')}${la(office ? 'ProductRequest-demo_p Replenishment Office Layout' : 'ProductRequest-demo_p Replenishment Layout', 'ProductRequest.demo_p_Replenishment')}${la('Visit-demo_p Audit Layout', 'Visit.demo_p_Audit')}${la('demo_p_Non_Serialized_Product__c-demo_p Stock Layout')}${la('demo_p_Scan_Line__c-demo_p Audit Line Layout')}${la('demo_p_ESS_Co_Owner__c-demo_p Co-Owner Layout')}${rtv('Account.demo_p_Hospital', true)}${rtv('Order.demo_p_ESS', true)}${rtv('Product2.demo_p_Device', true)}${rtv('ProductRequest.demo_p_Replenishment', true)}${rtv('ProductRequestLineItem.demo_p_Replenishment', true)}${rtv('Visit.demo_p_Audit', !!office)}${rtv('Visit.demo_p_ESS', !office)}${['standard-Contact', 'standard-Location', 'standard-Visit'].map(t => '    <tabVisibilities>\n        <tab>' + t + '</tab>\n        <visibility>DefaultOn</visibility>\n    </tabVisibilities>\n').join('')}    <userLicense>Salesforce</userLicense>
+${la('Account-demo_p Hospital Layout', 'Account.demo_p_Hospital')}${la('Account-Account Layout')}${la('Account-SDO - Account', 'Account.SDO_Account_Simple')}${la('Contact-SDO - Contact')}${la('Contact-SDO - Contact', 'Contact.SDO_Contact')}${la('Order-demo_p ESS Order Layout', 'Order.demo_p_ESS')}${la(office ? 'Location-demo_p Location Office Layout' : 'Location-demo_p Location Layout')}${la(office ? 'Visit-demo_p ESS Office Layout' : 'Visit-demo_p ESS Layout', 'Visit.demo_p_ESS')}${la(office ? 'ProductRequest-demo_p Replenishment Office Layout' : 'ProductRequest-demo_p Replenishment Layout', 'ProductRequest.demo_p_Replenishment')}${la('Visit-demo_p Audit Layout', 'Visit.demo_p_Audit')}${la('demo_p_Non_Serialized_Product__c-demo_p Stock Layout')}${la('demo_p_Scan_Line__c-demo_p Audit Line Layout')}${la('demo_p_ESS_Co_Owner__c-demo_p Co-Owner Layout')}${rtv('Account.demo_p_Hospital', true)}${rtv('Order.demo_p_ESS', true)}${rtv('Product2.demo_p_Device', true)}${rtv('ProductRequest.demo_p_Replenishment', true)}${rtv('ProductRequestLineItem.demo_p_Replenishment', true)}${rtv('Visit.demo_p_Audit', !!office)}${rtv('Visit.demo_p_ESS', !office)}${[['standard-Contact', 'DefaultOn'], ['standard-Location', office ? 'DefaultOn' : 'Hidden'], ['standard-Visit', 'DefaultOn']].map(([t, v]) => '    <tabVisibilities>\n        <tab>' + t + '</tab>\n        <visibility>' + v + '</visibility>\n    </tabVisibilities>\n').join('')}    <userLicense>Salesforce</userLicense>
     <userPermissions>
         <enabled>true</enabled>
         <name>LightningExperienceUser</name>

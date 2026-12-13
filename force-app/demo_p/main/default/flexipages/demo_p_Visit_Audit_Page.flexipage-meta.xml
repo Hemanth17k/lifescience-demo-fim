@@ -54,16 +54,6 @@
                     <name>uiBehavior</name>
                     <value>readonly</value>
                 </fieldInstanceProperties>
-                <fieldItem>Record.demo_p_Order__c</fieldItem>
-                <identifier>RecorddemopOrdercField</identifier>
-            </fieldInstance>
-        </itemInstances>
-        <itemInstances>
-            <fieldInstance>
-                <fieldInstanceProperties>
-                    <name>uiBehavior</name>
-                    <value>readonly</value>
-                </fieldInstanceProperties>
                 <fieldItem>Record.VisitTypeId</fieldItem>
                 <identifier>RecordVisitTypeIdField</identifier>
             </fieldInstance>

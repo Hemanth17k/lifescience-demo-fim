@@ -1,5 +1,21 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <CustomApplication xmlns="http://soap.sforce.com/2006/04/metadata">
+    <actionOverrides>
+        <actionName>View</actionName>
+        <content>demo_p_Location_Page</content>
+        <formFactor>Large</formFactor>
+        <skipRecordTypeSelect>false</skipRecordTypeSelect>
+        <type>Flexipage</type>
+        <pageOrSobjectType>Location</pageOrSobjectType>
+    </actionOverrides>
+    <actionOverrides>
+        <actionName>View</actionName>
+        <content>demo_p_Location_Page</content>
+        <formFactor>Small</formFactor>
+        <skipRecordTypeSelect>false</skipRecordTypeSelect>
+        <type>Flexipage</type>
+        <pageOrSobjectType>Location</pageOrSobjectType>
+    </actionOverrides>
     <brand>
         <headerColor>#0B5CAB</headerColor>
         <shouldOverrideOrgTheme>false</shouldOverrideOrgTheme>
@@ -49,14 +65,6 @@
     </profileActionOverrides>
     <profileActionOverrides>
         <actionName>View</actionName>
-        <content>demo_p_Location_Page</content>
-        <formFactor>Large</formFactor>
-        <pageOrSobjectType>Location</pageOrSobjectType>
-        <type>Flexipage</type>
-        <profile>demo_p Field User</profile>
-    </profileActionOverrides>
-    <profileActionOverrides>
-        <actionName>View</actionName>
         <content>demo_p_Visit_ESS_Page</content>
         <formFactor>Large</formFactor>
         <pageOrSobjectType>Visit</pageOrSobjectType>
@@ -147,14 +155,6 @@
     </profileActionOverrides>
     <profileActionOverrides>
         <actionName>View</actionName>
-        <content>demo_p_Location_Page</content>
-        <formFactor>Large</formFactor>
-        <pageOrSobjectType>Location</pageOrSobjectType>
-        <type>Flexipage</type>
-        <profile>demo_p Office User</profile>
-    </profileActionOverrides>
-    <profileActionOverrides>
-        <actionName>View</actionName>
         <content>demo_p_Visit_ESS_Page</content>
         <formFactor>Large</formFactor>
         <pageOrSobjectType>Visit</pageOrSobjectType>
@@ -240,14 +240,6 @@
         <formFactor>Small</formFactor>
         <pageOrSobjectType>Account</pageOrSobjectType>
         <recordType>Account.SDO_Account_Simple</recordType>
-        <type>Flexipage</type>
-        <profile>Admin</profile>
-    </profileActionOverrides>
-    <profileActionOverrides>
-        <actionName>View</actionName>
-        <content>demo_p_Location_Page</content>
-        <formFactor>Large</formFactor>
-        <pageOrSobjectType>Location</pageOrSobjectType>
         <type>Flexipage</type>
         <profile>Admin</profile>
     </profileActionOverrides>
@@ -308,6 +300,7 @@
     <tabs>standard-Account</tabs>
     <tabs>standard-Contact</tabs>
     <tabs>standard-Visit</tabs>
+    <tabs>standard-Location</tabs>
     <tabs>demo_p_Trunk_Inventory</tabs>
     <tabs>demo_p_Hospital_Inventory</tabs>
     <tabs>demo_p_New_ESS</tabs>

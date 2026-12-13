@@ -70,7 +70,6 @@
                                     <span class="slds-form-element__label">Date</span>
                                     <div class="slds-form-element__control"><div class="slds-form-element__static">
                                         <template lwc:if={visitDay}><lightning-formatted-date-time value={visitDay} year="numeric" month="short" day="2-digit" time-zone="UTC"></lightning-formatted-date-time></template>
-                                        <template lwc:elseif={visitDate}><lightning-formatted-date-time value={visitDate} year="numeric" month="short" day="2-digit" hour="2-digit" minute="2-digit"></lightning-formatted-date-time></template>
                                         <template lwc:else>—</template>
                                     </div></div>
                                 </div>

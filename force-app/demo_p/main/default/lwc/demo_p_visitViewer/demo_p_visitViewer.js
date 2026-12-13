@@ -21,7 +21,6 @@ const OPTIONAL_FIELDS = [
     'Visit.RecordType.DeveloperName',
     'Visit.Account.Name',
     'Visit.Place.Name',
-    'Visit.PlannedVisitStartTime',
     'Visit.demo_p_Visit_Date__c',
     'Visit.demo_p_ESS_Status__c',
     'Visit.demo_p_Visit_Type_Name__c',
@@ -96,12 +95,9 @@ export default class Demo_p_visitViewer extends LightningElement {
     get visitNumber() {
         return this.record?.data?.fields?.Name?.value || '—';
     }
-    /** ESS Visit Date (date only); older or uncached records fall back to the planned start datetime. */
+    /** ESS Visit Date (date only). Planned Start Time is not shown anywhere on our Visit pages (it stays a code-set field). */
     get visitDay() {
         return this.record?.data?.fields?.demo_p_Visit_Date__c?.value;
-    }
-    get visitDate() {
-        return this.record?.data?.fields?.PlannedVisitStartTime?.value;
     }
     get essStatus() {
         return this.record?.data?.fields?.demo_p_ESS_Status__c?.displayValue || this.record?.data?.fields?.demo_p_ESS_Status__c?.value || '—';

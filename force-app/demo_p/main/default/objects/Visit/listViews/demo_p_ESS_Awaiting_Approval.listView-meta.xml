@@ -2,12 +2,12 @@
 <ListView xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>demo_p_ESS_Awaiting_Approval</fullName>
     <columns>Name</columns>
+    <columns>RecordType</columns>
     <columns>Account</columns>
     <columns>demo_p_Visit_Date__c</columns>
-    <columns>PlaceId</columns>
     <columns>demo_p_ESS_Status__c</columns>
-    <columns>demo_p_Visit_Type_Name__c</columns>
-    <columns>Visitor</columns>
+    <columns>Owner</columns>
+    <columns>demo_p_Submitted_On__c</columns>
     <filterScope>Everything</filterScope>
     <filters>
         <field>RecordType</field>

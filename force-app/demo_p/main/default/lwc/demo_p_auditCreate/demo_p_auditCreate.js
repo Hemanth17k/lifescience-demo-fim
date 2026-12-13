@@ -46,8 +46,11 @@ export default class Demo_p_auditCreate extends NavigationMixin(LightningElement
         try {
             const id = await create({ locationId: this._recordId, dueDate: this.dueDate, assigneeId: this.assigneeId });
             this.toast('Audit created', 'The assignee has been notified.', 'success');
+            // Open the new audit Visit, then close the action (navigate first: once the action closes, this component is torn down).
+            if (id) {
+                this[NavigationMixin.Navigate]({ type: 'standard__recordPage', attributes: { recordId: id, objectApiName: 'Visit', actionName: 'view' } });
+            }
             this.close();
-            this[NavigationMixin.Navigate]({ type: 'standard__recordPage', attributes: { recordId: id, objectApiName: 'Visit', actionName: 'view' } });
         } catch (err) {
             this.toast('Could not create the audit', this.msg(err), 'error');
         } finally {
