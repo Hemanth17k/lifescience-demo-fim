@@ -92,9 +92,16 @@ function checkLayout(id) {
     }
   });
   // inline text that wraps inside nowrap chips or runs past its tile
-  f.querySelectorAll('.tile, .node, .chip, .card').forEach((el) => {
+  // text under the 26 px floor (the small footer .fine is allowed)
+  f.querySelectorAll('*').forEach((el) => {
+    if (el.closest('.fine')) return;
+    const own = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
+    const px = parseFloat(getComputedStyle(el).fontSize);
+    if (own && px < 26) out.push(`font ${px}px ${name(el)} '${el.textContent.trim().slice(0, 30)}'`);
+  });
+  f.querySelectorAll('.tile, .node, .chip, .card, .panel, .lane, .link').forEach((el) => {
     const r = el.getBoundingClientRect();
-    el.querySelectorAll('.tt, .td, .nt, .nd, .ctx, .ct, .cs, .stt').forEach((t) => {
+    el.querySelectorAll('.tt, .td, .nt, .nd, .ctx, .ct, .cs, .stt, .lbl, .who, .pt, .lc, .lt, .ls, .rt').forEach((t) => {
       const q = t.getBoundingClientRect();
       if (q.right > r.right + 0.5 || q.bottom > r.bottom + 0.5) out.push(`spill ${name(t)} "${t.textContent.trim().slice(0, 30)}"`);
     });
