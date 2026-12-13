@@ -637,14 +637,14 @@ async function build() {
       txt(s, [[{ t: cap, size: 12 }]], { x: x - 0.2, y: y + H + 0.12, w: map.w + 0.4, h: 0.3, color: C.grey, align: 'center', label: 'caption' });
     });
     const callouts = [
-      { n: 1, h: 'Message', t: 'The ESS is submitted; the PDF will be saved in Files and emailed.' },
+      { n: 1, h: 'Message', t: 'The ESS is submitted; the PDF will be saved in Files and emailed. Back Office gets an “ESS submitted” bell.' },
       { n: 2, h: 'Signed by', t: 'Who signed, their title and when.' },
-      { n: 3, h: 'Customer PDF', t: 'Saved in Files on the ESS a moment later and emailed to you and the co-owners; open it there when online.' },
+      { n: 3, h: 'Customer PDF', t: 'Saved in Files on the ESS a moment later. The email “ESS 00002343 submitted — Northgate General” brings it, attached, to you and the co-owners.' },
     ];
     const colX = 8.85, colW = 12.85 - colX;
     const tipTop = tipBox(s, 'A submitted ESS is locked; ask Back Office if something must change.', colX, colW);
     calloutList(s, callouts, colX, 1.32, colW, tipTop - 0.25);
-    s.addNotes('At submit Salesforce checks each line against the trunk, prices it and raises one replenishment request for both units. It also emails the PDF to Tara and Casey and notifies Back Office. Nothing is taken off a trunk in this demo.');
+    s.addNotes('At submit Salesforce checks each line against the trunk, prices it and raises one replenishment request for both units. The email “ESS 00002343 submitted — Northgate General”, with the PDF attached, goes to Tara and Casey, and Back Office gets an “ESS submitted” bell; the email is logged on the ESS activity timeline. Nothing is taken off a trunk in this demo.');
   }
 
   // 15
@@ -669,7 +669,7 @@ async function build() {
       { n: 1, h: 'Audit assigned', t: 'Back Office wants your trunk counted by the due date, here 12/20/2026.', box: [20, 470, 1260, 805], b: [1185, 795] },
       { n: 2, h: 'Older notifications', t: 'Audit messages from earlier demo runs; the newest is always on top.', box: [20, 830, 1260, 2565], b: [1185, 1400] },
     ],
-    tip: 'You are also notified when an Audit result is ready and when a replacement is received.',
+    tip: 'You also get an “Audit result” bell when a result changes, and “Replenishment received” when a replacement arrives.',
     notes: 'Notifications tell the rep when someone else has acted. Tapping one opens the record. Here Back Office has asked Tara to count the trunk, which the Counting an Audit section shows.',
   });
 
@@ -747,7 +747,7 @@ async function build() {
       { n: 2, h: 'Tracking Number', t: 'Digits only, for example 794600151213; optional.', box: [560, 610, 1284, 668], b: [1100, 610] },
       { n: 3, h: 'Ship', t: "The rep's My Delivery then shows Shipped with a Track link.", box: [1292, 597, 1359, 635], b: [1325, 664] },
     ],
-    tip: "Receive, later, adds the units to the rep's trunk and notifies the rep.",
+    tip: "Receive, later, adds the units to the rep's trunk; the rep gets a “Replenishment received” bell.",
     notes: 'Shipping is done inside the ESS Back Office action, so Back Office never needs the product request pages. The tracking number in this demo is a sample. Only digits are accepted; spaces are removed.',
   });
 
@@ -781,7 +781,7 @@ async function build() {
     callouts: [
       { n: 1, h: 'Assign to', t: "Defaults to the location's owner, here Tara Mendez.", box: [554, 482, 1366, 537], b: [1100, 482] },
       { n: 2, h: 'Due date', t: 'Defaults to seven days from today.', box: [554, 549, 1366, 605], b: [1100, 549] },
-      { n: 3, h: 'Create', t: 'Opens the new Audit; the rep gets a notification.', box: [1290, 633, 1366, 669], b: [1325, 702] },
+      { n: 3, h: 'Create', t: 'Opens the new Audit; the rep gets an “Audit assigned” bell.', box: [1290, 633, 1366, 669], b: [1325, 702] },
     ],
     tip: "If the location already has an open Audit, you're warned first.",
     notes: 'Create Audit on a trunk makes an Audit Trunk, and on a hospital consignment location an Audit Consignment; it is assigned by default to the location\'s owner and due in 7 days. In this run Jordan creates Audit Trunk 00002344 for Tara, due 12/20/2026, and Tara gets "Audit assigned" on the phone. The next section shows the count from Tara\'s side.',
@@ -856,10 +856,10 @@ async function build() {
     title: 'Step 5 · Submit the count', persona: TM, shot: 'P19', where: 'Open Audit → Submit',
     callouts: [
       { n: 1, h: 'Message', t: 'Tells you how many items differ.', box: [180, 1340, 1050, 1468], b: [1110, 1404] },
-      { n: 2, h: 'OK', t: "Submits the count; after this you can't add counts.", box: [676, 1534, 852, 1688], b: [920, 1611] },
+      { n: 2, h: 'OK', t: "Submits the count; after this you can't add counts. The result comes by email and as an “Audit result” bell.", box: [676, 1534, 852, 1688], b: [920, 1611] },
     ],
-    tip: 'A report PDF is saved on the Audit and emailed to you and Back Office.',
-    notes: 'At submit Salesforce snapshots the expected stock and builds the tally. Here two items differ, so the Audit becomes Discrepancy and Tara is notified. The report is saved in Files and one email goes to Tara and to Jordan, who created the Audit.',
+    tip: 'A report PDF is saved on the Audit; an email with the result goes to you and Back Office.',
+    notes: 'At submit Salesforce snapshots the expected stock and builds the tally. Here two items differ, so the Audit becomes Discrepancy and Tara gets an “Audit result” bell. The email “Audit 00002344 submitted — TM Trunk - Tara Mendez” goes to Tara and to Jordan, who created the Audit; it carries the result, here “Discrepancy — 1 missing, 1 extra”, and an expiry summary, has no attachment, and is logged on the Audit activity timeline. The Audit Report PDF stays in Files.',
   });
 
   // 32 ---------------------------------------------------------- back office: audit results
@@ -884,11 +884,11 @@ async function build() {
     callouts: [
       { n: 1, h: 'Recon', t: "+1 for the unit used on the ESS, −1 for the hospital's unit.", box: [[936, 448, 1186, 488], [936, 721, 1186, 761]], b: [1060, 420] },
       { n: 2, h: 'Diff', t: 'All zero.', box: [1214, 360, 1264, 818], b: [1290, 590] },
-      { n: 3, h: 'Status', t: 'Completed; the rep is notified.', box: [574, 214, 662, 262], b: [700, 238] },
+      { n: 3, h: 'Status', t: 'Completed; the rep gets an “Audit result” bell.', box: [574, 214, 662, 262], b: [700, 238] },
       { n: 4, h: 'Run', t: 'While you type Recon values it reads Save Recon & Run, which saves and recalculates in one click.', box: [1205, 308, 1265, 341], b: [1168, 324] },
     ],
-    tip: 'Recon only explains differences; it never changes stock.',
-    notes: 'The Diff updates while you type, and Save Recon & Run stores it. When every Diff is zero, the Audit is Completed and Tara gets "Audit result — Completed". The reasons are given in the narration; Recon itself stores numbers only.',
+    tip: 'Recon only explains differences: it never changes stock, and no second email is sent.',
+    notes: 'The Diff updates while you type, and Save Recon & Run stores it. When every Diff is zero, the Audit is Completed and Tara gets "Audit result — Completed" as a bell; a new Audit Report PDF version is saved, with no second email. The reasons are given in the narration; Recon itself stores numbers only.',
   });
 
   // 34
@@ -899,7 +899,7 @@ async function build() {
       { n: 2, h: 'Recon column', t: '+1 and −1, next to Expected and Counted.', box: [1255, 424, 1307, 682], b: [1225, 398] },
       { n: 3, h: 'Status', t: 'Stays Submitted; the Audit result is on the Audit record.', box: [610, 280, 684, 318], b: [722, 299] },
     ],
-    tip: 'The first version, made at submit, has no Recon column; both versions stay in Files.',
+    tip: 'Reconciling saves this version in Files with no second email; the first, made at submit, has no Recon column.',
     notes: 'Reconciling saves a new version of the same report, so the history is kept. No second email is sent. An Audit Trunk shows a dash for the account.',
   });
 
@@ -911,8 +911,8 @@ async function build() {
       { n: 2, h: 'Sent to SAP', t: 'Every Back Office step leaves a line. SAP posting is simulated.', box: [1296, 298, 1904, 500], b: [1580, 298] },
       { n: 3, h: 'Files', t: 'The customer PDF stays on the ESS.', box: [1300, 935, 1902, 1035], b: [1580, 935] },
     ],
-    tip: "Receive adds a new stock row per unit, with a new lot or serial, to the rep's trunk and notifies the rep.",
-    notes: "Jordan receives the request, which adds lot R261213011 and serial S261213012 to Tara's trunk and turns the My Delivery card to Delivered. Then Jordan closes the ESS. The Audit ran before the receive, so the new units were never part of its count.",
+    tip: "Receive adds a new stock row per unit, with a new lot or serial, to the rep's trunk; the rep gets a “Replenishment received” bell.",
+    notes: "Jordan receives the request, which adds lot R261213011 and serial S261213012 to Tara's trunk and turns the My Delivery card to Delivered; Tara gets a “Replenishment received” bell. Then Jordan closes the ESS. The Audit ran before the receive, so the new units were never part of its count.",
   });
 
   // 36 ---------------------------------------------------------- ATM and CS
