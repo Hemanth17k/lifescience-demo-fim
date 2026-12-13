@@ -4,9 +4,10 @@
  *
  *   node build_deck.js
  *
- * Dependencies are not installed in the repo. Set DECK_DEPS to a folder whose node_modules has
- * pptxgenjs, sharp, @napi-rs/canvas, jszip, react, react-dom and react-icons
- * (default: the session scratchpad deckbuild folder).
+ * Dependencies are not installed in the repo. Install them once, outside the repo or here:
+ *   npm install pptxgenjs@4 sharp @napi-rs/canvas jszip react react-dom react-icons
+ * and set DECK_DEPS to that folder (otherwise node_modules next to this script is used).
+ * Processed images go to DECK_WORK (default: a temp folder). REF_DECK points at the AgentRx deck.
  *
  * Slide spec: 03_Deck_Outline.md, corrected by 06_Run_Log.md and by what the shots really show.
  * Callout boxes are in source-image pixels (phone 1280 x 2856, desktop 1920 x 1080).
@@ -16,7 +17,8 @@
 const fs = require('fs');
 const path = require('path');
 
-const DEPS = process.env.DECK_DEPS || 'C:/Users/HemanthKoti/AppData/Local/Temp/claude/s/617614976520/scratchpad/deckbuild';
+const DEPS = [process.env.DECK_DEPS, __dirname, 'C:/Users/HemanthKoti/AppData/Local/Temp/claude/s/617614976520/scratchpad/deckbuild']
+  .filter(Boolean).find((d) => fs.existsSync(path.join(d, 'node_modules', 'pptxgenjs'))) || __dirname;
 const need = (m) => require(require.resolve(m, { paths: [DEPS] }));
 const PptxGenJS = need('pptxgenjs');
 const sharp = need('sharp');
@@ -31,7 +33,7 @@ const ART = path.resolve(__dirname, '..', '..');            // Docs/demo_p_Artif
 const SHOTS = path.join(ART, 'shots');
 const OUT_DIR = path.join(ART, 'out');
 const OUT_FILE = path.join(OUT_DIR, 'FIM_User_Guide_Accellor.pptx');
-const WORK = path.join(DEPS, 'work');                        // processed images (not in the repo)
+const WORK = process.env.DECK_WORK || path.join(require('os').tmpdir(), 'fim_deck_work');   // processed images (not in the repo)
 const REF_DECK = process.env.REF_DECK || 'C:/Users/HemanthKoti/Downloads/AgentRx-User-Guide-Accellor.pptx';
 const REF_MEDIA = 'C:/Users/HemanthKoti/AppData/Local/Temp/claude/s/617614976520/scratchpad/refreview/deck/x/ppt/media';
 
@@ -580,10 +582,10 @@ async function build() {
   stepPhone({
     title: 'Step 4 · Check each line', persona: TM, shot: 'P08', where: 'ESS → Add Products',
     callouts: [
-      { n: 1, h: 'From Tara Mendez', t: 'The lot is in your trunk.', box: [50, 2355, 430, 2425], b: [495, 2390] },
-      { n: 2, h: 'Not in TS Inventory', t: "No trunk has this lot or serial, for example a unit from the hospital's shelf; you pick the product when you add it.", box: [50, 1912, 440, 1984], b: [505, 1948] },
-      { n: 3, h: 'Reason for charge', t: 'Invoice at Best Price - Charge is the default; pick another per line if needed.', box: [50, 2005, 1232, 2180], b: [870, 2005] },
-      { n: 4, h: 'Delete', t: 'Removes a line added by mistake.', box: [1072, 1795, 1226, 1948], b: [1005, 1870] },
+      { n: 1, h: 'From Tara Mendez', t: 'The lot is in your trunk.', box: [50, 2355, 430, 2425], b: [720, 2390], lead: true },
+      { n: 2, h: 'Not in TS Inventory', t: "No trunk has this lot or serial, for example a unit from the hospital's shelf; you pick the product when you add it.", box: [50, 1912, 440, 1984], b: [770, 1948], lead: true },
+      { n: 3, h: 'Reason for charge', t: 'Invoice at Best Price - Charge is the default; pick another per line if needed.', box: [50, 2005, 1232, 2180], b: [1000, 2005] },
+      { n: 4, h: 'Delete', t: 'Removes a line added by mistake.', box: [1072, 1795, 1226, 1948], b: [1005, 1830] },
     ],
     tip: 'Lines appear at once and save in the background; wait for “Saving…” to clear.',
     notes: "This ESS has two units: Tara's microcatheter and a coil taken from the hospital's consignment shelf. The coil's serial isn't in any trunk, so Tara picked the product and the line is marked Not in TS Inventory. Both are charged at the best price.",
@@ -605,7 +607,7 @@ async function build() {
     title: 'Step 6 · Review the ESS', persona: TM, shot: 'P10', where: 'ESS → Submit',
     callouts: [
       { n: 1, h: 'Visit', t: 'Hospital, date, rep, co-owners, type and notes.', box: [25, 655, 1255, 1135], b: [1150, 655] },
-      { n: 2, h: 'Order', t: 'The order number back office will see, here 00000838.', box: [250, 962, 460, 1018], b: [1190, 990], lead: true },
+      { n: 2, h: 'Order', t: 'The ESS order back office will see, here 00000838; the ESS itself is 00002343.', box: [250, 962, 460, 1018], b: [1190, 990], lead: true },
       { n: 3, h: 'Lines', t: 'Each unit with its lot or serial, where it came from, its reason and price.', box: [25, 1255, 1255, 2025], b: [760, 1255] },
       { n: 4, h: 'Total charge', t: 'Here $1,350.00: $450 for the microcatheter and $900 for the coil.', box: [25, 2080, 1255, 2165], b: [760, 2080] },
     ],
@@ -821,7 +823,7 @@ async function build() {
   stepPhone({
     title: 'Step 2 · Count every unit', persona: TM, shot: 'P16', where: 'Open Audit → Scan',
     callouts: [
-      { n: 1, h: 'Scan (13)', t: 'Units counted so far.', box: [62, 712, 392, 818], b: [440, 765] },
+      { n: 1, h: 'Scan (13)', t: 'Units counted so far.', box: [62, 712, 392, 818], b: [425, 765] },
       { n: 2, h: 'Add', t: 'Type each lot or serial number, then Enter or Count it.', box: [30, 905, 300, 1045], b: [40, 905] },
       { n: 3, h: 'Scan', t: 'On a real phone, tap Scan and point at each label instead.', box: [310, 905, 1250, 1045], b: [1150, 905] },
       { n: 4, h: 'Quantity', t: 'For a lot, type how many units you counted.', box: [832, 2325, 1072, 2478], b: [790, 2325] },
@@ -892,7 +894,7 @@ async function build() {
       { n: 1, h: 'Recon', t: "+1 for the unit used on the ESS, −1 for the hospital's unit.", box: [[936, 448, 1186, 488], [936, 721, 1186, 761]], b: [1060, 420] },
       { n: 2, h: 'Diff', t: 'All zero.', box: [1214, 360, 1264, 818], b: [1290, 590] },
       { n: 3, h: 'Status', t: 'Completed; the rep is notified.', box: [574, 214, 662, 262], b: [700, 238] },
-      { n: 4, h: 'Save Recon & Run', t: 'While you type, this button reads Save Recon & Run: it saves and recalculates in one click. Afterwards it shows Run again.', box: [1205, 308, 1265, 341], b: [1168, 324] },
+      { n: 4, h: 'Run', t: 'While you type Recon values it reads Save Recon & Run, which saves and recalculates in one click.', box: [1205, 308, 1265, 341], b: [1168, 324] },
     ],
     tip: 'Recon only explains differences; it never changes stock.',
     notes: 'The Diff updates while you type, and Save Recon & Run stores it. When every Diff is zero, the audit is Completed and Tara gets "Audit result — Completed". The reasons are given in the narration; Recon itself stores numbers only.',
@@ -904,7 +906,7 @@ async function build() {
     callouts: [
       { n: 1, h: 'Reconciled', t: 'The date back office reconciled.', box: [610, 328, 692, 366], b: [730, 347] },
       { n: 2, h: 'Recon column', t: '+1 and −1, next to Expected and Counted.', box: [1255, 424, 1307, 682], b: [1225, 398] },
-      { n: 3, h: 'Status', t: 'Stays Submitted; the result is on the record and in the email.', box: [610, 280, 684, 318], b: [722, 299] },
+      { n: 3, h: 'Status', t: 'Stays Submitted; the audit result is on the audit record.', box: [610, 280, 684, 318], b: [722, 299] },
     ],
     tip: 'The first version, made at submit, has no Recon column; both versions stay in Files.',
     notes: 'Reconciling saves a new version of the same report, so the history is kept. No second email is sent. A trunk audit shows a dash for the account.',
