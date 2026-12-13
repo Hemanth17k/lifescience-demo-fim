@@ -1,0 +1,30 @@
+<template>
+    <lightning-card title={title} icon-name="standard:team_member">
+        <template if:true={hasRows}>
+            <table class="slds-table slds-table_bordered slds-table_cell-buffer">
+                <thead>
+                    <tr class="slds-line-height_reset">
+                        <th scope="col"><div class="slds-truncate" title="Team Member">Team Member</div></th>
+                        <th scope="col"><div class="slds-truncate" title="Role">Role</div></th>
+                        <th scope="col"><div class="slds-truncate" title="Account Access">Account Access</div></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <template for:each={rows} for:item="r">
+                        <tr key={r.id}>
+                            <td><div class="slds-truncate" title={r.name}>{r.name}</div></td>
+                            <td><div class="slds-truncate" title={r.role}>{r.role}</div></td>
+                            <td><div class="slds-truncate" title={r.access}>{r.access}</div></td>
+                        </tr>
+                    </template>
+                </tbody>
+            </table>
+        </template>
+        <template if:true={showEmpty}>
+            <p class="slds-p-horizontal_small slds-text-color_weak">No team members on this account.</p>
+        </template>
+        <template if:true={failed}>
+            <p class="slds-p-horizontal_small slds-text-color_error">The account team couldn't be loaded.</p>
+        </template>
+    </lightning-card>
+</template>
