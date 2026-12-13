@@ -166,12 +166,12 @@ private class demo_p_EssPdfTest {
     static void leftoverSignatureRemovedByTheNextRun() {
         User tm = u('dptm'), cs = u('dpcs');
         Id visitId = signedSubmittedEss(tm, cs);
-        Test.startTest(); // own limits for the job runs
         System.runAs(tm) { demo_p_EssPdfJob.run(new Set<Id>{ visitId }); } // the PDF, then the signature is removed
         System.assertEquals(1, pdfs(visitId).size());
         System.assertEquals(0, files(visitId, 'png').size());
 
         // the signature comes back (a clean-up that failed): the next run, which finds the PDF, removes it
+        Test.startTest(); // own limits from here
         demo_p_EssLock.withBypass(new List<Visit>{ new Visit(Id = visitId, demo_p_Signature__c = PNG) });
         System.runAs(tm) { demo_p_EssPdfJob.saveSignatures(new Set<Id>{ visitId }); }
         System.assertEquals(1, files(visitId, 'png').size());
