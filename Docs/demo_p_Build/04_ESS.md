@@ -384,3 +384,7 @@ Komaci: still the same 2 pre-existing wire-config findings, none new. Non-wire w
 - Text check: every required label and value is present; none of Sold-To, TS Location, Item Number, Procedure Date, Goods total, demo_p, UNKNOWN, Not in TS, order number, raw barcode or notes appears.
 - Signature image 360×77 (Great Vibes). Signature file `069ak00000Ujxx7AAB`.
 - The billing address is blank because the Lakeside account has none in the org. The address code is covered by `demo_p_EssPdfTest`.
+
+## 4.12 Camera starts at 2x (2026-12-13)
+
+User decision: the ESS camera scan opens at 2x zoom, like the Audit's (`06_Audit.md` §6.7). `demo_p_scanLib.scanWithCamera` now sends `initialZoomFactor: 2` (`CAMERA_ZOOM`) with the existing options (XLARGE, scan line, multi-scan, all barcode types). The property is declared in Salesforce's `@salesforce/lightning-types` `BarcodeScannerOptions`: default 1.0, clamped to the camera's range, and pinch-to-zoom still works. No ESS bundle changed; scanLib was deployed with the audit work (`0Afak00000wYzKbCAK`). Phone check: the scanner opens magnified and still reads the scan sheet.
