@@ -178,8 +178,8 @@ table.mx th.fld { background: var(--teal); }
 .nw { white-space: nowrap; }
 
 /* ---------- overview page ---------- */
-.ov { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 14px 16px; height: 482px; }
-.card { background: var(--card); border-radius: 8px; padding: 14px 18px 10px; border-top: 5px solid var(--navy); }
+.ov { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 10px 16px; height: 482px; }
+.card { background: var(--card); border-radius: 8px; padding: 14px 18px 8px; border-top: 5px solid var(--navy); }
 .card.c-rep { border-top-color: var(--teal); }
 .card.c-bo { border-top-color: var(--purple); }
 .card .ch { display: flex; align-items: center; gap: 11px; margin-bottom: 9px; }

@@ -33,7 +33,7 @@
           <li>One line per unit, typed or scanned by lot or serial number</li>
           <li>Each line priced by its <b>reason for charge</b></li>
           <li><b>Signed by the customer</b> on the phone, then submitted</li>
-          <li><b>ESS PDF</b> saved in Files and emailed to the rep and <span class="nw">co-owners</span></li>
+          <li><b>At submit:</b> ESS PDF emailed to the rep and <span class="nw">co-owners</span>; bell to <span class="nw">Back Office</span></li>
           <li><b>Replenishment:</b> a replacement goes back to the unit’s trunk</li>
           <li>Each step is logged in <b>Sent to SAP</b> (SAP posting simulated in this demo)</li>
         </ul>
@@ -49,7 +49,7 @@
           <li>The rep counts on the phone: scan or type, quantity per lot</li>
           <li>The <b>tally</b> lists missing, extra and expired items</li>
           <li><b>Recon</b> explains each difference; <span class="nw">an Audit</span> never changes stock</li>
-          <li><b>Audit Report PDF</b> saved in Files and emailed; saved again after Recon</li>
+          <li><b>At submit:</b> result emailed to the rep and <span class="nw">Back Office</span>; <b>Audit Report PDF</b> in Files, new version after Recon</li>
         </ul>
       </div>
       <div class="card c-rep">
@@ -61,7 +61,7 @@
           <li><b>New ESS:</b> add lines, choose replenishment, sign and submit</li>
           <li><b>My Delivery:</b> track each replacement, Requested → Shipped → Delivered</li>
           <li>Open and count the <b>Audits assigned</b> to them</li>
-          <li><b>Bell notifications:</b> Audit assigned, Audit result, replenishment received</li>
+          <li><b>Bell notifications:</b> Audit assigned, Audit result, replenishment received; <b>emails</b> at ESS and Audit submit</li>
         </ul>
       </div>
       <div class="card c-bo">
@@ -115,7 +115,7 @@
     <ol class="notes">
       <li>Diff = Scanned + Accounted + Recon − Expected. Expected is the stock at submit. Accounted only applies to ESSs submitted.</li>
       <li>Because an ESS takes no stock, a unit used on an ESS shows as missing until <span class="nw">Back Office</span> reconciles it (Recon). Recon explains a difference; it never changes stock.</li>
-      <li>The report is emailed once, at submit. After Recon it is saved again as a new version of the same file.</li>
+      <li>The result is emailed once, at submit; the PDF stays in Files. After Recon the PDF is saved again as a new version of the same file.</li>
     </ol>
     <div class="run"><span class="rh">IN THE DEMO RUN</span><b>Audit 00002344</b> on TM Trunk - Tara Mendez · <b>13</b> units counted, <b>13</b> expected · 1 missing (Microcatheter 021, used on the ESS) · 1 extra (Aspiration Catheter 6F from the Northgate consignment) · 1 expired (Guide Sheath 8F) · Discrepancy, then Recon <b>+1 / −1</b> → <b>Completed</b>; the report is saved again as version 2.</div>
   </div>
