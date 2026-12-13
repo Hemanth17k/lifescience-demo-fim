@@ -56,7 +56,7 @@ Sign-off in **3 batches**: A = Stages 1–3, B = 4–6, C = 7–9.
 | 1 | `01_Foundation.md` | Visit RTs, WorkTypes, data model, settings, switch, guards in other demos' triggers | 0.9 h |
 | 2 | `02_Security_and_Account_Sharing.md` | Personas, 2 profiles, roles, permission sets, app, 5 users, account-team access | 0.6 h |
 | 3 | `03_Inventory.md` | 3 trunks + 3 hospitals' stock, ownership, sharing, My Inventory / Hospital Inventory screens, silent refresh | 0.75 h |
-| 4 | `04_ESS.md` | ESS create (online), co-owners + "Stock from", one Hub for online and offline, scan, lines, replenish, submit, stock use, SAP panel, lock | 1.5 h |
+| 4 | `04_ESS.md` | ESS create (online), co-owners + "Stock from", one Hub for online and offline, scan, lines, replenish, submit, In TS check (no stock use since 2026-12-13, §4.16), SAP panel, lock | 1.5 h |
 | 5 | `05_Approvals_and_Back_Office.md` | Per-line AD approval + email, back-office statuses, discard, ship/receive | 0.9 h |
 | 6 | `06_Audit.md` | Audit count, submit, tally (Scanned/Expected/Accounted/Recon/Diff), Run button, create button | 0.9 h |
 | 7 | `07_Offline.md` | Briefcase (incl. co-owned ESS), refresh rules, phone test for TM, ATM, CS | 0.9 h |
@@ -174,7 +174,7 @@ The 4 office permission sets stay separate, so a second office user could be spl
 **In:**
 - Account access through account teams
 - 3 trunks + hospital stock with ownership, sharing and expiry bands
-- ESS (create online; co-owners; "Stock from" per line; fill and submit online or offline; scan / catalogue / manual; reason for charge; replenish; stock use at submit; SAP panel; lock)
+- ESS (create online; co-owners; "Stock from" per line; fill and submit online or offline; scan / catalogue / manual; reason for charge; replenish; In TS check at submit (no stock use since 2026-12-13, 04 §4.16); SAP panel; lock)
 - Per-line AD approval + email
 - Back-office statuses, discard, ship / receive
 - Audit (count, submit, tally, Run, Recon edit, create button, overdue)

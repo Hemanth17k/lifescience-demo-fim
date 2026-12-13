@@ -9,7 +9,7 @@ TM, ATM and CS can, with the phone in airplane mode:
 - work an ESS created earlier online, through to Submit
 - count an audit, through to Submit
 
-On reconnect, drafts sync and the **same server logic** runs: stock use, approvals and email, replenishment, SAP panel, tally.
+On reconnect, drafts sync and the **same server logic** runs: the In TS check (no stock is taken since 2026-12-13, 04 §4.16), approvals and email, replenishment, SAP panel, tally.
 
 ## 7.2 How it works
 
