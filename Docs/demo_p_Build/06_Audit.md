@@ -128,19 +128,26 @@ Checked in the browser (2026-12-11): Jordan creates a Northgate audit → Tara g
 - **Add** opens one *Lot / Serial number* box ("Type or scan, then Enter"). It is matched against the Location's **expected stock** (primed `getAuditScope`), not trunks: serial first, then lot (`findStockByCode` over the stock rows). Found → a row for that stock's product, with its expiry. A GS1 barcode typed or wedge-scanned is handled like a camera scan (capture method Scanner). A catalogue number or bare GTIN names the product and asks for its lot / serial. Not found → *Pick the product* → the row is marked **Not in this location's stock**. Typed rows have capture method Manual.
 - Removed: the "Scan or type a barcode" input and the "Add by hand" form (the Add box covers both, as on the ESS).
 - The camera scan keeps multi-scan, XLARGE, the scan line and all barcode types. A camera barcode that matches no product still becomes an *Unknown barcode* row (first 40 characters).
-- **Counted** list, newest first, styled like the ESS lines: name; catalogue number · Lot / SN · Exp date; *Not in this location's stock* when the item isn't in the stock; a qty box for lot rows (serial rows show Qty 1); delete; *Saving…*; *Not saved: …* with **Retry** / **Remove**. An inline note replaces the per-scan toast ("Counted …", "… again: n units of this lot", "Already counted: … Not added.").
+- **Counted** list, newest first, styled like the ESS lines: name; catalogue number · Lot / SN · Exp date; *Not in this location's stock* when the item isn't in the stock; a qty box for lot rows (serial rows show Qty 1); delete; *Saving…*; *Not saved: …* with **Retry** / **Remove**. An inline note replaces the per-scan toast ("Counted …", "… again: n units of this lot", "Already counted: … Not added."). An unknown barcode gets no note (user feedback, 2026-12-13): its row shows in the list and under EXTRA.
 
 **Faster adds (cause and fix).**
 - **Cause.** `handleAddScan` set the busy spinner, awaited `createRecord`, then `getScans` (Apex), then `refreshApex(getAuditScope)`, once per scan. A row showed only when `getScans` returned. A multi-scan batch fired all of that in parallel per code. In the offline-enabled mobile app `createRecord` can resolve with a local draft before the upload; the following `getScans` then returned the server set without the row, and `freshScans` *replaced* the wire copy that had the draft (the same hiding as ESS before §4.8).
 - **Fix (LWC only), the ESS Hub pattern (`04_ESS.md` §4.8).** A session overlay keyed by `demo_p_Client_Key__c` holds pending adds, qty edits (coalesced 400 ms) and deletes, so the screen changes at once. A serial background queue writes through LDS (`createRecord` / `updateRecord` / `deleteRecord`; offline the same calls make drafts, in order). Rows shown = the `getScans` copy + wire records with LDS draft metadata + the overlay; tally rows are left out. One `getScans` reconciles after the queue drains; there is no per-scan `refreshApex` of the scope. The duplicate-serial check moved to the hub, so it also covers a multi-scan batch. Retry first checks the server for the client key; a create refused by the client-key dedupe ("already on the audit") counts as saved. Offline, the first scan still queues New → In Progress + Started Offline (online the scan-line trigger does it).
-- **Submit** (Discrepancy tab, after its confirm dialog) flushes qty edits, waits for the queue, stops with a toast if a scan didn't save, then makes one `updateRecord` on the Visit, as before.
+- **Submit** (after its confirm dialog) flushes qty edits, waits for the queue, stops with a toast if a scan didn't save, then makes one `updateRecord` on the Visit, as before.
+
+**Submit on every tab (user feedback, 2026-12-13).** One full-width **Submit** button in the hub, under the three panels, so it is at the bottom of Scan, Discrepancy and Expiry. It is the same button on each tab, with the same behaviour:
+- the confirm dialog as before (header "Submit audit"; "n items differ … Submit anyway?" or "Everything matches …", worded from the Discrepancy figures);
+- disabled when the audit is not editable;
+- the queue wait and the failed-scan stop above.
+
+The Discrepancy tab no longer has its own button.
 
 **Discrepancy tab (`demo_p_auditReview`, replaces "Review & Submit").** A preview against the primed stock (the server tally at submit is what counts), worked out by `c/demo_p_auditLib.buildDiscrepancy`:
 - "Counted n · Expected n" (units); "✓ n match(es)", "−n missing", "+n extra" (matched items, missing units, extra units).
 - **MISSING** and **EXTRA** rows: name, the difference on the right (red / amber), "catalogue number · Lot or SN", "Expected n · Counted n". Unknown barcodes are under EXTRA as *Unknown product* with the scanned code, last.
 - The EXTRA heading reads "(not in this location's stock)" as drawn. If an extra row is an over-count of a stocked item, it reads "(not in, or more than, this location's stock)".
 - **MATCHED (n)** is collapsed; tap to expand.
-- **Submit audit** (full width): the same confirm dialog and editable rule as before.
+- Then the hub's **Submit** (see above).
 
 **Expiry tab (`demo_p_auditExpiry`, new).** `c/demo_p_auditLib.buildExpiry`:
 - Items = the Location's expected stock (qty from stock) plus counted items with an expiry that aren't in it (qty = units counted). One per product + lot / serial; the earliest expiry if rows differ.
@@ -171,6 +178,7 @@ The first run after the deploy saved slowly (2.3 s, 7.4 s, 43.8 s; every call in
 **Deploys (Demo, 2026-12-13), LWC only, NoTestRun, kill switch untouched (ON):**
 - `0Afak00000wYzKbCAK`: scanLib, auditLib (new), auditExpiry (new), auditReview, auditScan, auditHub.
 - `0Afak00000wZ2f3CAC`: auditScan + auditHub layout fix (the row text column computed `flex: 0 1 0%` from `slds-has-flexi-truncate` and got 0 px at phone width; now plain flex; tab labels stay on one line). Deployed from a metadata folder with only those two bundles, because another stage's half-written `demo_p_AuditPdfTest.cls-meta.xml` stops a source deploy.
+- `0Afak00000wZDFVCA4`: auditHub + auditReview (Submit on every tab; no unknown-barcode note). Metadata folder, as above. Komaci findings unchanged (auditHub 35, auditReview 1; wire-config 2/2). Checked at phone width (throwaway audit 00002046, deleted afterwards): Submit visible and enabled under each tab, labelled "Submit"; no note after an unknown GS1; the unknown under EXTRA; 3 adds shown within 147 ms, saved by 2.3 s and still there after a reopen.
 - Before each deploy, the org copies were retrieved and matched the repo.
 
 **Phone-width screenshots (390 px desktop Lightning, not the app):** Scan, Discrepancy (+ Matched expanded), Expiry (+ OK expanded); see the hand-over notes.
@@ -180,6 +188,7 @@ The first run after the deploy saved slowly (2.3 s, 7.4 s, 43.8 s; every call in
 - before testing offline: open Open Audit online once (or re-prime), so the two new modules (auditLib, auditExpiry) are cached;
 - a multi-scan batch: all rows show when the scanner closes, then *Saving…* clears;
 - offline: rows from drafts, qty edit, delete, submit (one Visit draft after the scan drafts);
+- Submit from the Scan and Expiry tabs: the same confirm dialog, then the audit is Submitted;
 - online: scan a batch (or delete a row) and close the screen at once; reopen and check every row was saved (or deleted);
 - after the Apex deploy: open an audit online once, then the Expiry window follows the setting.
 
