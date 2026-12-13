@@ -8,10 +8,15 @@
  *  2. saves it as a ContentVersion with FirstPublishLocationId = the visit (Files on the Visit pages);
  *  3. emails it to the visit owner and the co-owners (demo_p_ESS_Co_Owner__c users) and logs the sent email, with the PDF,
  *     on the visit's Activity timeline (demo_p_EmailLog: emails to users can't be saved as activities by sendEmail);
- *  4. writes one line per outcome to the visit's SAP panel text (demo_p_SAP_Log__c), e.g. a failed email.
+ *  4. once the visit has the PDF of this submission, deletes the signature file(s) ("Signature_ESS-<number>.png") and
+ *     clears demo_p_Signature__c (user request 2026-12-13: the signature image is kept in the PDF only). Signed By,
+ *     Signer Title and Signed On stay, so the screens and a later render still show who signed. A failed PDF keeps the
+ *     signature, so a retry can still render it;
+ *  5. writes one line per outcome to the visit's SAP panel text (demo_p_SAP_Log__c), e.g. a failed email.
  * Never throws: every existing test that submits inside startTest / stopTest runs this job.
  * Idempotent: a visit that already has an ESS PDF created at or after its demo_p_Submitted_On__c is skipped,
- * so a second run makes nothing; a resubmit (new Submitted On) gets a new PDF.
+ * so a second run makes nothing (except removing a signature left over from a failed clean-up); a resubmit
+ * (new Submitted On) gets a new PDF.
  */
 public without sharing class demo_p_EssPdfJob implements Queueable, Database.AllowsCallouts {
     public static final String TITLE_PREFIX = 'ESS-';
@@ -19,6 +24,7 @@ public without sharing class demo_p_EssPdfJob implements Queueable, Database.All
     @TestVisible static Set<Id> enqueued = new Set<Id>();  // per transaction: a trigger re-fire doesn't queue a second job
     @TestVisible static Integer emailsSent = 0;
     @TestVisible static Integer pdfsSaved = 0;
+    @TestVisible static Boolean failRenderForTest = false;
 
     final Set<Id> visitIds;
     public demo_p_EssPdfJob(Set<Id> visitIds) { this.visitIds = new Set<Id>(visitIds); }
@@ -72,7 +78,8 @@ public without sharing class demo_p_EssPdfJob implements Queueable, Database.All
 
     public static void run(Set<Id> ids) {
         Map<Id, Visit> visits = new Map<Id, Visit>([SELECT Id, Name, OwnerId, Owner.Name, Account.Name, demo_p_Visit_Date__c,
-                                                           demo_p_Submitted_On__c, demo_p_ESS_Status__c, demo_p_SAP_Log__c, RecordTypeId
+                                                           demo_p_Submitted_On__c, demo_p_ESS_Status__c, demo_p_SAP_Log__c, RecordTypeId,
+                                                           demo_p_Signature__c
                                                     FROM Visit WHERE Id IN :ids]);
         Map<Id, List<String>> notes = new Map<Id, List<String>>();
         Set<Id> existing = withCurrentPdf(visits.values());
@@ -87,7 +94,7 @@ public without sharing class demo_p_EssPdfJob implements Queueable, Database.All
                 notes.get(v.Id).add('ESS PDF not created (' + e.getMessage().left(80) + ')');
             }
         }
-        if (pdfs.isEmpty() && !hasNotes(notes)) return;
+        if (pdfs.isEmpty() && !hasNotes(notes) && existing.isEmpty()) return;
 
         // 2. save to the visit's Files
         List<ContentVersion> cvs = new List<ContentVersion>();
@@ -115,16 +122,47 @@ public without sharing class demo_p_EssPdfJob implements Queueable, Database.All
         // 3. email the PDF to the owner and the co-owners; deliverability may be off, so failures are only logged
         if (!saved.isEmpty()) emailPdfs(visits, saved, notes);
 
-        // 4. outcome lines on the SAP panel (the visit is locked for reps after submit, hence the bypass)
+        // 4. the PDF of this submission exists (saved now, or by an earlier run): remove the signature image
+        Set<Id> withPdf = new Set<Id>(saved.keySet());
+        for (Id vId : existing) if (demo_p_Config.isEssVisit(visits.get(vId)) && !demo_p_EssService.OPEN.contains(visits.get(vId).demo_p_ESS_Status__c)) withPdf.add(vId);
+        deleteSignatureFiles(withPdf, notes);
+
+        // 5. outcome lines on the SAP panel and the cleared signature PNG (the visit is locked for reps after submit, hence the bypass)
         List<Visit> upd = new List<Visit>();
         for (Visit v : visits.values()) {
-            if (notes.get(v.Id).isEmpty()) continue;
-            upd.add(new Visit(Id = v.Id, demo_p_SAP_Log__c = demo_p_EssService.appendSap(v.demo_p_SAP_Log__c, notes.get(v.Id))));
+            Boolean clearSig = withPdf.contains(v.Id) && v.demo_p_Signature__c != null;
+            if (notes.get(v.Id).isEmpty() && !clearSig) continue;
+            Visit u = new Visit(Id = v.Id);
+            if (!notes.get(v.Id).isEmpty()) u.demo_p_SAP_Log__c = demo_p_EssService.appendSap(v.demo_p_SAP_Log__c, notes.get(v.Id));
+            if (clearSig) u.demo_p_Signature__c = null;
+            upd.add(u);
         }
         try {
             demo_p_EssLock.withBypass(upd);
         } catch (Exception e) {
             System.debug(LoggingLevel.WARN, 'demo_p ESS PDF log not written: ' + e.getMessage() + ' ' + notes);
+        }
+    }
+
+    /** Deletes the signature PNG files on these visits (they are in the PDF now). A failure is a SAP line; never throws. */
+    @TestVisible static void deleteSignatureFiles(Set<Id> visitIds, Map<Id, List<String>> notes) {
+        if (visitIds.isEmpty()) return;
+        try {
+            Map<Id, Id> visitByDoc = new Map<Id, Id>();
+            for (ContentDocumentLink l : [SELECT ContentDocumentId, LinkedEntityId, ContentDocument.Title, ContentDocument.FileExtension
+                                          FROM ContentDocumentLink WHERE LinkedEntityId IN :visitIds]) {
+                if (l.ContentDocument.Title != null && l.ContentDocument.Title.startsWith(SIG_TITLE_PREFIX) && l.ContentDocument.FileExtension == 'png') {
+                    visitByDoc.put(l.ContentDocumentId, l.LinkedEntityId);
+                }
+            }
+            if (visitByDoc.isEmpty()) return;
+            List<Id> docs = new List<Id>(visitByDoc.keySet());
+            List<Database.DeleteResult> res = Database.delete(docs, false);
+            for (Integer i = 0; i < res.size(); i++) {
+                if (!res[i].isSuccess()) notes.get(visitByDoc.get(docs[i])).add('Signature file not deleted (' + res[i].getErrors()[0].getMessage().left(80) + ')');
+            }
+        } catch (Exception e) {
+            for (Id vId : visitIds) notes.get(vId).add('Signature file not deleted (' + e.getMessage().left(80) + ')');
         }
     }
 
@@ -135,6 +173,7 @@ public without sharing class demo_p_EssPdfJob implements Queueable, Database.All
 
     /** getContent* returns no real PDF in tests. */
     @TestVisible static Blob render(Id visitId) {
+        if (Test.isRunningTest() && failRenderForTest) throw new demo_p_Config.DemoException('render failed (test)');
         if (Test.isRunningTest()) return Blob.valueOf('%PDF-1.4 demo_p test');
         PageReference p = Page.demo_p_EssPdf;
         p.getParameters().put('id', visitId);

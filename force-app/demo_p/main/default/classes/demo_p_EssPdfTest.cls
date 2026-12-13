@@ -71,17 +71,25 @@ private class demo_p_EssPdfTest {
         System.assert(v.demo_p_SAP_Log__c.contains('ESS PDF saved to Files'), v.demo_p_SAP_Log__c);
         System.assert(v.demo_p_SAP_Log__c.contains('ESS PDF emailed to 2 people') || v.demo_p_SAP_Log__c.contains('ESS PDF email not sent'), v.demo_p_SAP_Log__c);
 
-        // the signature PNG became a file on the visit in the submit transaction; the page links it (data: URIs don't render in PDFs)
-        List<ContentDocumentLink> sigs = files(visitId, 'png');
-        System.assertEquals(1, sigs.size(), 'one signature file');
-        System.assertEquals('Signature_ESS-' + v.Name, sigs[0].ContentDocument.Title);
-        System.assertEquals(tm.Id, [SELECT CreatedById FROM ContentVersion WHERE ContentDocumentId = :sigs[0].ContentDocumentId].CreatedById);
+        // the signature PNG was a file on the visit for the PDF (data: URIs don't render in PDFs); once the PDF is saved the
+        // file is deleted and the PNG cleared, the signer's name, title and date stay
+        System.assertEquals(0, files(visitId, 'png').size(), 'signature file deleted after the PDF');
+        Visit sv = [SELECT demo_p_Signature__c, demo_p_Signed_By__c, demo_p_Signer_Title__c, demo_p_Signed_On__c FROM Visit WHERE Id = :visitId];
+        System.assertEquals(null, sv.demo_p_Signature__c, 'signature PNG cleared');
+        System.assertEquals('Dr. Jane Roe', sv.demo_p_Signed_By__c);
+        System.assertEquals('Head of Cath Lab', sv.demo_p_Signer_Title__c);
+        System.assertNotEquals(null, sv.demo_p_Signed_On__c);
+        System.assert(!v.demo_p_SAP_Log__c.contains('Signature file not deleted'), v.demo_p_SAP_Log__c);
         Test.setCurrentPage(Page.demo_p_EssPdf);
         ApexPages.currentPage().getParameters().put('id', visitId);
         System.runAs(tm) {
             demo_p_EssPdfController c = new demo_p_EssPdfController();
-            System.assert(c.signed);
-            System.assert(c.signatureSrc != null && c.signatureSrc.startsWith(SIG_URL + '068'), c.signatureSrc);
+            System.assert(c.signed, 'a later render still shows who signed');
+            System.assertEquals('Dr. Jane Roe', c.signerName);
+            System.assertEquals('Head of Cath Lab', c.signerTitle);
+            System.assertEquals(null, c.signatureSrc, 'no image');
+            demo_p_EssController.Context ctx = demo_p_EssController.getEssContext(visitId);
+            System.assertEquals('Dr. Jane Roe', ctx.signedBy, 'the Submit tab reads "Signed by ..."');
         }
 
         // View PDF lookup (online, as the rep)
@@ -101,6 +109,62 @@ private class demo_p_EssPdfTest {
         System.assertEquals(null, demo_p_EssPdfController.signatureVersionId(visitId, System.now().addHours(1)), 'an older signature file is not used');
         demo_p_EssPdfJob.run(new Set<Id>{ visitId });
         System.assertEquals(2, pdfs(visitId).size(), 'resubmit gets a new PDF');
+    }
+
+    /** The signature is removed only after the PDF exists: a failed PDF keeps it for the retry. */
+    @IsTest
+    static void signatureKeptWhenThePdfFailsAndRemovedAfterTheRetry() {
+        User tm = u('dptm'), cs = u('dpcs');
+        Id visitId = openEss(tm, cs);
+        System.runAs(tm) { // the submit saves the signature file; its queued job doesn't run outside start / stop test
+            update new Visit(Id = visitId, demo_p_ESS_Status__c = 'Submitted', demo_p_Submitted_Offline__c = false, demo_p_Signature__c = PNG,
+                             demo_p_Signed_By__c = 'Dr. Jane Roe', demo_p_Signer_Title__c = 'Head of Cath Lab', demo_p_Signed_On__c = System.now());
+        }
+        System.assertEquals(1, files(visitId, 'png').size());
+        demo_p_EssPdfJob.failRenderForTest = true;
+        System.runAs(tm) { demo_p_EssPdfJob.run(new Set<Id>{ visitId }); } // the job, with a failing render
+        Visit v = [SELECT demo_p_Signature__c, demo_p_SAP_Log__c FROM Visit WHERE Id = :visitId];
+        System.assertEquals(0, pdfs(visitId).size());
+        System.assert(v.demo_p_SAP_Log__c.contains('ESS PDF not created'), v.demo_p_SAP_Log__c);
+        System.assertEquals(PNG, v.demo_p_Signature__c, 'no PDF: the signature stays');
+        System.assertEquals(1, files(visitId, 'png').size(), 'and its file');
+
+        // the retry renders it, then removes it; a third run changes nothing
+        demo_p_EssPdfJob.failRenderForTest = false;
+        System.runAs(tm) { demo_p_EssPdfJob.run(new Set<Id>{ visitId }); }
+        System.assertEquals(1, pdfs(visitId).size());
+        System.assertEquals(0, files(visitId, 'png').size());
+        System.assertEquals(null, [SELECT demo_p_Signature__c FROM Visit WHERE Id = :visitId].demo_p_Signature__c);
+        System.runAs(tm) { demo_p_EssPdfJob.run(new Set<Id>{ visitId }); }
+        System.assertEquals(1, pdfs(visitId).size());
+
+        // a signature left over from a failed clean-up is removed by the next run (the PDF already exists)
+        demo_p_EssLock.withBypass(new List<Visit>{ new Visit(Id = visitId, demo_p_Signature__c = PNG) });
+        System.runAs(tm) { demo_p_EssPdfJob.saveSignatures(new Set<Id>{ visitId }); }
+        System.assertEquals(1, files(visitId, 'png').size());
+        System.runAs(tm) { demo_p_EssPdfJob.run(new Set<Id>{ visitId }); }
+        System.assertEquals(0, files(visitId, 'png').size());
+        Visit after = [SELECT demo_p_Signature__c, demo_p_Signed_By__c, demo_p_SAP_Log__c FROM Visit WHERE Id = :visitId];
+        System.assertEquals(null, after.demo_p_Signature__c);
+        System.assertEquals('Dr. Jane Roe', after.demo_p_Signed_By__c);
+        System.assertEquals(1, pdfs(visitId).size(), 'still one PDF');
+
+        // a delete that fails is a SAP line, never an exception
+        Map<Id, List<String>> notes = new Map<Id, List<String>>{ visitId => new List<String>() };
+        demo_p_EssPdfJob.deleteSignatureFiles(new Set<Id>(), notes);
+        demo_p_EssPdfJob.deleteSignatureFiles(new Set<Id>{ visitId }, notes);
+        System.assert(notes.get(visitId).isEmpty(), notes);
+        // a signature file the rep can't delete (another user's): a SAP line, never an exception
+        Boolean csFile = true;
+        try {
+            System.runAs(cs) {
+                insert new ContentVersion(Title = 'Signature_ESS-x', PathOnClient = 'Signature_ESS-x.png', VersionData = Blob.valueOf('x'), FirstPublishLocationId = visitId);
+            }
+        } catch (Exception e) { csFile = false; }
+        System.runAs(tm) { demo_p_EssPdfJob.deleteSignatureFiles(new Set<Id>{ visitId }, notes); }
+        Integer left = files(visitId, 'png').size();
+        System.assert(!csFile || left == 0 || (left == 1 && notes.get(visitId).size() == 1 && notes.get(visitId)[0].startsWith('Signature file not deleted')),
+            left + ' ' + notes);
     }
 
     @IsTest

@@ -11,6 +11,8 @@
  * left out of the total (with a note under it).
  * Signature image: the PDF engine does not render data: URIs (any size shows a 48x48 broken-image icon), so the page links
  * the PNG file that demo_p_EssPdfJob.saveSignatures put on the visit in the submit transaction (download URL).
+ * Once the PDF is saved, demo_p_EssPdfJob deletes that file and clears demo_p_Signature__c (2026-12-13); name, title and
+ * date stay, so a later render still shows "signed by" (without the image), never "Not signed".
  */
 public with sharing class demo_p_EssPdfController {
     public static final String PNG_PREFIX = 'data:image/png;base64,';
@@ -128,13 +130,16 @@ public with sharing class demo_p_EssPdfController {
         rows.addAll(unknownRows); // known products first, in product-name order
         goodsTotal = money(total);
 
-        // facility signature: only all three parts together (the Submit tab enforces it); the field holds a PNG data URL,
-        // the image comes from the signature file of this submission (no <img> when there's none: never a broken icon)
-        if (String.isNotBlank(v.demo_p_Signed_By__c) && String.isNotBlank(v.demo_p_Signature__c) && v.demo_p_Signature__c.startsWith(PNG_PREFIX)) {
+        // facility signature: the Submit tab saves name, title, date and the PNG (a data URL) together. Signed = a signer name:
+        // the PNG is cleared once the PDF is saved (demo_p_EssPdfJob), and a later render shows the signer without the image.
+        // The image comes from the signature file of this submission (no <img> when there's none: never a broken icon).
+        if (String.isNotBlank(v.demo_p_Signed_By__c)) {
             signed = true;
             signerName = v.demo_p_Signed_By__c;
             signerTitle = String.isBlank(v.demo_p_Signer_Title__c) ? '-' : v.demo_p_Signer_Title__c;
             signedOn = v.demo_p_Signed_On__c == null ? '-' : v.demo_p_Signed_On__c.format('yyyy-MM-dd, h:mm a z');
+        }
+        if (signed && String.isNotBlank(v.demo_p_Signature__c) && v.demo_p_Signature__c.startsWith(PNG_PREFIX)) {
             Id versionId = signatureVersionId(v.Id, v.demo_p_Submitted_On__c);
             signatureSrc = versionId == null ? null : SIG_URL + versionId;
             List<Integer> wh = pngSize(v.demo_p_Signature__c.substring(PNG_PREFIX.length()));

@@ -170,37 +170,32 @@ private class demo_p_AuditPdfTest {
             System.assertEquals('Northgate General', c.accountName);
             System.assertEquals('Consignment - Northgate General', c.locationName);
             System.assertEquals('Consignment', c.auditType);
-            System.assertEquals('Discrepancy', c.status);
+            System.assertEquals('Submitted', c.status, 'the PDF shows Submitted; the result is in the email');
+            System.assertEquals('Discrepancy', c.auditStatus);
             System.assert(Pattern.matches('\\d{4}-Q[1-4]', c.quarter), c.quarter);
             System.assert(Pattern.matches('\\d{2}/\\d{2}/\\d{4}', c.submittedOn), c.submittedOn);
             System.assert(!c.reconciled);
             System.assertEquals(tm.Name, c.primaryOwner);
 
-            // Audit details: counted items per product + lot / serial, unknown barcodes last
-            System.assertEquals(5, c.details.size(), 'two scans of one lot are one row');
+            // Audit details: stock at submit and counted items together (missing and extra both show), unknown barcodes last
+            System.assertEquals(5, c.details.size(), 'LASP2408, SNCOIL0003, LMC2313 (stock), LGS9999 (extra), RAWCODE123 (unknown)');
             Map<String, demo_p_AuditPdfController.DetailRow> det = new Map<String, demo_p_AuditPdfController.DetailRow>();
             for (demo_p_AuditPdfController.DetailRow r : c.details) det.put(r.lotOrSerial, r);
-            System.assertEquals(2, det.get('LGS9999').qty);
+            System.assertEquals(2, det.get('LASP2408').expected, 'missing: 2 expected');
+            System.assertEquals(1, det.get('LASP2408').counted, '1 counted');
+            System.assertEquals(0, det.get('LGS9999').expected, 'extra: not in stock');
+            System.assertEquals(2, det.get('LGS9999').counted, 'two scans of one lot are one row');
             System.assertEquals('DP-GS8F', det.get('LGS9999').productCode);
-            System.assertEquals(demo_p_AuditPdfController.day(Date.today().addDays(30)), det.get('LGS9999').expiry);
-            System.assertEquals(1, det.get('SNCOIL0003').qty);
-            System.assertEquals('Unknown product', c.details[4].product);
+            System.assertEquals(1, det.get('SNCOIL0003').expected);
+            System.assertEquals(1, det.get('SNCOIL0003').counted);
+            System.assertEquals(det.get('LMC2313').expected, det.get('LMC2313').counted);
+            System.assertEquals('', det.get('LASP2408').recon, 'no Recon before the office reconciles');
+            System.assert(!c.showRecon);
+            System.assertEquals('Unknown product', c.details[4].product, 'unknown barcodes last');
             System.assertEquals('RAWCODE123', c.details[4].lotOrSerial, 'the scanned code');
             System.assertEquals('', c.details[4].productCode);
-
-            // Scan vs system: only the lines that differ
-            System.assert(!c.allMatch);
-            System.assert(!c.showRecon);
-            System.assertEquals(3, c.diffs.size());
-            Map<String, demo_p_AuditPdfController.DiffRow> d = new Map<String, demo_p_AuditPdfController.DiffRow>();
-            for (demo_p_AuditPdfController.DiffRow r : c.diffs) d.put(r.lotOrSerial, r);
-            System.assertEquals(2, d.get('LASP2408').expected);
-            System.assertEquals(1, d.get('LASP2408').counted);
-            System.assertEquals('-1', d.get('LASP2408').diff);
-            System.assertEquals(0, d.get('LGS9999').expected);
-            System.assertEquals('+2', d.get('LGS9999').diff);
-            System.assertEquals('Unknown product', c.diffs[2].product, 'unknown barcodes last');
-            System.assertEquals('+1', d.get('RAWCODE123').diff);
+            System.assertEquals(0, c.details[4].expected);
+            System.assertEquals(1, c.details[4].counted);
             System.assertEquals(1, c.missingUnits);
             System.assertEquals(3, c.extraUnits);
 
@@ -250,20 +245,21 @@ private class demo_p_AuditPdfTest {
 
         System.runAs(bo) {
             demo_p_AuditPdfController c = page(visitId);
-            System.assertEquals('Completed', c.status);
+            System.assertEquals('Submitted', c.status, 'still Submitted after the reconcile');
+            System.assertEquals('Completed', c.auditStatus);
             System.assert(c.reconciled);
             System.assert(Pattern.matches('\\d{2}/\\d{2}/\\d{4}', c.reconciledOn), c.reconciledOn);
-            System.assert(c.showRecon, 'Recon column');
-            System.assertEquals(3, c.diffs.size(), 'the lines that differed, with the office\'s Recon');
-            Map<String, demo_p_AuditPdfController.DiffRow> d = new Map<String, demo_p_AuditPdfController.DiffRow>();
-            for (demo_p_AuditPdfController.DiffRow r : c.diffs) {
-                d.put(r.lotOrSerial, r);
-                System.assertEquals('0', r.diff, 'final numbers');
-            }
+            System.assert(c.showRecon, 'Recon column after Counted');
+            System.assertEquals(5, c.details.size(), 'the same rows as at submit');
+            Map<String, demo_p_AuditPdfController.DetailRow> d = new Map<String, demo_p_AuditPdfController.DetailRow>();
+            for (demo_p_AuditPdfController.DetailRow r : c.details) d.put(r.lotOrSerial, r);
             System.assertEquals('+1', d.get('LASP2408').recon);
+            System.assertEquals(2, d.get('LASP2408').expected, 'Expected and Counted stay as counted');
+            System.assertEquals(1, d.get('LASP2408').counted);
             System.assertEquals('-2', d.get('LGS9999').recon);
             System.assertEquals('-1', d.get('RAWCODE123').recon);
-            System.assertEquals(0, c.missingUnits + c.extraUnits);
+            System.assertEquals('', d.get('SNCOIL0003').recon, 'blank where the office changed nothing');
+            System.assertEquals(0, c.missingUnits + c.extraUnits, 'final numbers');
         }
 
         // idempotent: the same reconciled state makes no third version
@@ -308,10 +304,12 @@ private class demo_p_AuditPdfTest {
         System.assert(!c.hasAccount);
         System.assertEquals('CS Trunk - Casey Shah', c.locationName);
         System.assertEquals('Trunk', c.auditType);
-        System.assertEquals('Completed', c.status);
-        System.assert(c.allMatch, 'Every line matches the system stock.');
-        System.assertEquals(0, c.diffs.size());
-        System.assertEquals(3, c.details.size());
+        System.assertEquals('Submitted', c.status);
+        System.assertEquals('Completed', c.auditStatus);
+        System.assertEquals(3, c.details.size(), 'the trunk stock, every row counted');
+        for (demo_p_AuditPdfController.DetailRow r : c.details) System.assertEquals(r.expected, r.counted, r.lotOrSerial);
+        System.assert(!c.showRecon);
+        System.assertEquals(0, c.missingUnits + c.extraUnits);
         System.assertEquals(0, c.expiryRows.size(), 'No item is expired or expires in the next 90 days.');
         System.assertEquals(90, c.expiringDays);
         System.assert(!c.reconciled, 'completed at submit: nothing to reconcile');
@@ -470,7 +468,8 @@ private class demo_p_AuditPdfTest {
         demo_p_AuditPdfController c = new demo_p_AuditPdfController(open);
         System.assert(c.found);
         System.assertEquals('—', c.submittedOn);
-        System.assertEquals(0, c.details.size());
+        System.assertEquals('New', c.status, 'not submitted: the record status');
+        System.assertEquals(0, c.details.size(), 'no tally before submit');
         System.assert(demo_p_AuditPdfJob.body(c).contains('\nResult: New\n'), demo_p_AuditPdfJob.body(c));
 
         // queued once per transaction and kind (submit / reconcile)

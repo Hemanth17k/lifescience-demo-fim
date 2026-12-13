@@ -468,3 +468,19 @@ Other demos' triggers on the way (checked with a rolled-back probe as admin): `S
 Never fails the send or the job: a logging failure becomes a SAP panel line on the ESS ("Email not logged on the activity timeline (…)", "Logged email has no recipient links (…)", "PDF not attached to the logged email (…)"); for audits the line goes to the debug log. Apex runs in system mode, so no permission is needed.
 
 Tests: `demo_p_AuditPdfTest` (approval + PDF email logged on an ESS; the logger's direct and failure paths).
+
+## 4.15 Signature image removed after the PDF (2026-12-13, built, not deployed yet)
+
+User request: the ESS signature is deleted once the PDF is made. `demo_p_EssPdfJob`, after the PDF of this submission is saved:
+- deletes the signature file(s) on the visit (`Signature_ESS-<number>.png`, the ContentDocument);
+- clears `demo_p_Signature__c` (the PNG data URL), in the same bypassed Visit update as the SAP lines (the ESS is locked after submit);
+- keeps `demo_p_Signed_By__c`, `demo_p_Signer_Title__c`, `demo_p_Signed_On__c`.
+
+Only after the PDF exists: when the render or the save fails, the signature stays, so a retry can still put it in the PDF. Idempotent: a later run for the same submission makes no second PDF, and removes a signature left over from a failed clean-up. A failed delete is a SAP line ("Signature file not deleted (…)"); it never fails the job.
+
+What a submitted ESS shows afterwards:
+- Submit tab (phone, read-only): "Signed by <name>, <title>, <date>" from the three kept fields; unchanged (it never read the image).
+- Desktop page: Signed By, Signer Title, Signed On fields; the signature field is not on the page or the layouts.
+- ESS PDF (`demo_p_EssPdfController`): *signed* now means a signer name; the image only shows while the PNG and its file exist. A later render shows name, title and date without the image, never "Not signed".
+
+Tests: `demo_p_EssPdfTest` (signature removed after the PDF; kept when the render fails, removed by the retry; leftover removed by the next run; a delete that fails is a note).

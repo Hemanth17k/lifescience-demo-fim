@@ -9,7 +9,7 @@
  *  3. emails the rep (audit owner) and the user who created the audit (Back Office; the admin for scenario audits),
  *     active users only, no attachment, and logs the email on the audit's Activity timeline (demo_p_EmailLog).
  * It is queued again when the office reconciles a Discrepancy (Discrepancy -> Completed, the Run on the tally card), as
- * the office user: the PDF is rendered again and saved as a NEW VERSION of the same file (final numbers, Recon column,
+ * the office user: the PDF is rendered again and saved as a NEW VERSION of the same file (status still Submitted, Recon column,
  * Reconciled date); no email. An audit that is Completed at submit gets one PDF only.
  * Outcome lines go to the debug log: audits have no SAP panel. Never throws.
  * Idempotent:
@@ -321,9 +321,9 @@ public without sharing class demo_p_AuditPdfJob implements Queueable, Database.A
     }
 
     @TestVisible static String body(demo_p_AuditPdfController c) {
-        String result = c.status == 'Completed' ? 'Completed — every line matches'
-            : c.status == 'Discrepancy' ? 'Discrepancy — ' + c.missingUnits + ' missing, ' + c.extraUnits + ' extra'
-            : c.status;
+        String result = c.auditStatus == 'Completed' ? 'Completed — every line matches'
+            : c.auditStatus == 'Discrepancy' ? 'Discrepancy — ' + c.missingUnits + ' missing, ' + c.extraUnits + ' extra'
+            : c.auditStatus;
         String expiry = c.expiredCount + c.expiringCount == 0 ? 'none'
             : c.expiredCount + ' expired, ' + c.expiringCount + ' expiring within ' + c.expiringDays + ' days';
         return String.join(new List<String>{

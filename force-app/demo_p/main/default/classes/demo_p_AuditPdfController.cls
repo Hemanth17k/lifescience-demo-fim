@@ -6,9 +6,12 @@
  * read the audit; its scan and tally rows and the owner's name are then read without sharing (as demo_p_AuditTallyController).
  * Everything comes from the audit's own rows (the submit snapshot), never from live stock, so a regenerated version only
  * differs by what the office reconciled:
- *  - Audit details: the Scan rows per item (product + serial, or product + lot), quantities summed; unknown barcodes last.
- *  - Scan vs system: the Tally rows that differ (Scanned + Accounted - Expected <> 0, or a Recon). Diff is the final
- *    demo_p_Diff__c (Scanned + Accounted + Recon - Expected); a Recon column once the office has reconciled.
+ *  - Status: "Submitted" for a submitted audit (also after the office's reconcile; the result is in the email and on the
+ *    record); auditStatus keeps the record's status (Completed / Discrepancy) for the email.
+ *  - Audit details: one row per Tally row, i.e. the Location's stock at submit and the counted items together (missing and
+ *    extra items both show): Expected, Counted (units scanned), and Recon once the office has reconciled; unknown barcodes
+ *    last as "Unknown product" with the scanned code. Missing / extra units (for the email) are the final differences
+ *    (Scanned + Accounted + Recon - Expected).
  *  - Expiration: as the hub's Expiry tab (c/demo_p_auditLib.buildExpiry): the Location's stock at submit (Tally rows with
  *    Expected > 0) plus counted items with an expiry, one row per item, earliest expiry; window
  *    demo_p_Config.expiringDays(); measured from the submit date, so a regenerated version keeps the same rows.
@@ -19,25 +22,15 @@ public with sharing class demo_p_AuditPdfController {
     public static final String COMPANY_NAME = 'Demo';
     public static final String UNKNOWN_NAME = 'Unknown product';
     public static final String NONE = '—';
+    static final Set<String> SUBMITTED = new Set<String>{ 'Submitted', 'Discrepancy', 'Completed' }; // shown as Submitted
 
     public class DetailRow {
         public String productCode { get; set; }
         public String product { get; set; }
         public String lotOrSerial { get; set; }
-        public String expiry { get; set; }
-        public Integer qty { get; set; }
-        Boolean unknown = false;
-        Date expiryDate;
-    }
-    public class DiffRow {
-        public String productCode { get; set; }
-        public String product { get; set; }
-        public String lotOrSerial { get; set; }
         public Integer expected { get; set; }
         public Integer counted { get; set; }
-        public String recon { get; set; }
-        public String diff { get; set; }
-        public Integer diffValue { get; set; }
+        public String recon { get; set; } // "+1" / "-2"; blank when the office changed nothing on the row
         Boolean unknown = false;
     }
     public class ExpiryRow {
@@ -58,17 +51,15 @@ public with sharing class demo_p_AuditPdfController {
     public Boolean hasAccount { get; private set; }
     public String locationName { get; private set; }
     public String auditType { get; private set; }
-    public String status { get; private set; }
+    public String status { get; private set; }          // shown on the PDF: "Submitted" once submitted
+    public String auditStatus { get; private set; }     // the record's status (Completed / Discrepancy / ...), for the email
     public String quarter { get; private set; }
     public String submittedOn { get; private set; }
     public String submittedDay { get; private set; }     // "Dec 13, 2026" (email)
-    public String countedAt { get; private set; }        // "12/13/2026 3:19 PM" (Scan vs system intro)
     public Boolean reconciled { get; private set; }
     public String reconciledOn { get; private set; }
     public String primaryOwner { get; private set; }
     public List<DetailRow> details { get; private set; }
-    public List<DiffRow> diffs { get; private set; }
-    public Boolean allMatch { get { return diffs.isEmpty(); } }
     public Boolean showRecon { get; private set; }
     public Boolean showAccountedNote { get; private set; }
     public Integer missingUnits { get; private set; }
@@ -104,7 +95,6 @@ public with sharing class demo_p_AuditPdfController {
         expiringCount = 0;
         expiringDays = demo_p_Config.expiringDays();
         details = new List<DetailRow>();
-        diffs = new List<DiffRow>();
         expiryRows = new List<ExpiryRow>();
     }
 
@@ -121,11 +111,11 @@ public with sharing class demo_p_AuditPdfController {
         accountName = hasAccount ? v.Account.Name : NONE;
         locationName = v.Place == null ? NONE : v.Place.Name;
         auditType = String.isBlank(v.demo_p_Audit_Type__c) ? NONE : v.demo_p_Audit_Type__c;
-        status = v.demo_p_Audit_Status__c;
+        auditStatus = v.demo_p_Audit_Status__c;
+        status = SUBMITTED.contains(auditStatus) ? 'Submitted' : auditStatus;
         Datetime sub = v.demo_p_Submitted_On__c;
         submittedOn = sub == null ? NONE : sub.format('MM/dd/yyyy');
         submittedDay = sub == null ? NONE : sub.format('MMM d, yyyy');
-        countedAt = sub == null ? NONE : sub.format('MM/dd/yyyy h:mm a');
         quarter = sub == null ? NONE : sub.format('yyyy') + '-Q' + ((Integer.valueOf(sub.format('M')) - 1) / 3 + 1);
         Date ref = sub == null ? Date.today() : sub.date();
 
@@ -133,8 +123,7 @@ public with sharing class demo_p_AuditPdfController {
         primaryOwner = rows.userName(v.OwnerId);
         List<demo_p_Scan_Line__c> scans = rows.scans(v.Id);
         List<demo_p_Scan_Line__c> tally = rows.tally(v.Id);
-        buildDetails(scans);
-        buildDiffs(tally);
+        buildDetails(tally);
         buildExpiry(tally, scans, ref);
 
         Boolean anyRecon = false;
@@ -143,60 +132,34 @@ public with sharing class demo_p_AuditPdfController {
             if (nz(t.demo_p_Recon__c) != 0) anyRecon = true;
             if (lastRun == null || t.LastModifiedDate > lastRun) lastRun = t.LastModifiedDate;
         }
-        reconciled = status == 'Completed' && anyRecon;
+        reconciled = auditStatus == 'Completed' && anyRecon;
         reconciledOn = reconciled && lastRun != null ? lastRun.format('MM/dd/yyyy') : null;
+        showRecon = reconciled; // the Recon column is on the regenerated (reconciled) version only
     }
 
-    /** Counted items: Scan rows summed per item key. */
-    void buildDetails(List<demo_p_Scan_Line__c> scans) {
-        Map<String, DetailRow> byKey = new Map<String, DetailRow>();
-        List<DetailRow> known = new List<DetailRow>(), unknown = new List<DetailRow>();
-        for (demo_p_Scan_Line__c s : scans) {
-            String k = demo_p_AuditTallyService.keyOf(s.demo_p_Product__c, s.demo_p_Lot_Number__c, s.demo_p_Serial_Number__c);
-            DetailRow r = byKey.get(k);
-            if (r == null) {
-                r = new DetailRow();
-                r.unknown = s.demo_p_Product__c == null;
-                r.productCode = r.unknown ? '' : s.demo_p_Product__r.demo_p_Catalog_Number__c;
-                r.product = r.unknown ? UNKNOWN_NAME : s.demo_p_Product__r.Name;
-                r.lotOrSerial = ident(s.demo_p_Lot_Number__c, s.demo_p_Serial_Number__c);
-                r.qty = 0;
-                byKey.put(k, r);
-                if (r.unknown) unknown.add(r); else known.add(r);
-            }
-            r.qty += (s.demo_p_Quantity__c == null ? 1 : s.demo_p_Quantity__c.intValue());
-            r.expiryDate = earliest(r.expiryDate, s.demo_p_Expiration_Date__c);
-        }
-        for (DetailRow r : known) r.expiry = day(r.expiryDate);
-        for (DetailRow r : unknown) r.expiry = day(r.expiryDate);
-        details.addAll(known);   // Scan rows come ordered by product name, lot, serial
-        details.addAll(unknown); // unmatched barcodes last
-    }
-
-    /** Tally rows that differ from the system stock (or were reconciled). */
-    void buildDiffs(List<demo_p_Scan_Line__c> tally) {
-        List<DiffRow> unknown = new List<DiffRow>();
+    /**
+     * Audit details: every Tally row (stock at submit + counted items: one row per item key), unknown barcodes last.
+     * Also the final missing / extra units for the email (Scanned + Accounted + Recon - Expected).
+     */
+    void buildDetails(List<demo_p_Scan_Line__c> tally) {
+        List<DetailRow> unknown = new List<DetailRow>();
         for (demo_p_Scan_Line__c t : tally) {
             Integer ex = nz(t.demo_p_Expected__c), sc = nz(t.demo_p_Scanned__c), acc = nz(t.demo_p_Accounted__c), rec = nz(t.demo_p_Recon__c);
-            Integer before = sc + acc - ex, fin = before + rec;
-            if (before == 0 && rec == 0) continue;
-            DiffRow r = new DiffRow();
+            Integer fin = sc + acc + rec - ex;
+            DetailRow r = new DetailRow();
             r.unknown = t.demo_p_Product__c == null;
             r.productCode = r.unknown ? '' : t.demo_p_Product__r.demo_p_Catalog_Number__c;
             r.product = r.unknown ? UNKNOWN_NAME : t.demo_p_Product__r.Name;
             r.lotOrSerial = ident(t.demo_p_Lot_Number__c, t.demo_p_Serial_Number__c);
             r.expected = ex;
             r.counted = sc;
-            r.recon = signed(rec);
-            r.diffValue = fin;
-            r.diff = signed(fin);
-            if (rec != 0) showRecon = true;
+            r.recon = rec == 0 ? '' : signed(rec);
             if (acc != 0) showAccountedNote = true;
             if (fin < 0) missingUnits -= fin;
             if (fin > 0) extraUnits += fin;
-            if (r.unknown) unknown.add(r); else diffs.add(r);
+            if (r.unknown) unknown.add(r); else details.add(r); // Tally rows come ordered by product name, serial, lot
         }
-        diffs.addAll(unknown);
+        details.addAll(unknown);
     }
 
     /** Expired / expiring items, as the hub's Expiry tab (stock at submit + counted items with an expiry). */
