@@ -109,7 +109,7 @@
         </apex:outputPanel>
     </table>
     <apex:outputPanel layout="none" rendered="{!showRecon || showAccountedNote}">
-        <div class="note"><apex:outputPanel layout="none" rendered="{!showRecon}">Recon: the office's reconciliation. </apex:outputPanel><apex:outputPanel layout="none" rendered="{!showAccountedNote}">Some counted units were used on an ESS before the audit was submitted; they are not a difference.</apex:outputPanel></div>
+        <div class="note"><apex:outputPanel layout="none" rendered="{!showRecon}">Recon: the office's reconciliation. </apex:outputPanel><apex:outputPanel layout="none" rendered="{!showAccountedNote}">Accounted: counted units used on an ESS submitted before 13 Dec 2026 (older ESSs still took trunk stock); they are not a difference.</apex:outputPanel></div>
     </apex:outputPanel>
 
     <h2>Expiration</h2>
