@@ -31,6 +31,7 @@
         <div class="cd">The record of the units used in one hospital case, made on the rep’s phone.</div>
         <ul>
           <li>One line per unit, typed or scanned by lot or serial number</li>
+          <li><b>Co-owners:</b> colleagues on the case whose trunk stock can be used</li>
           <li>Each line priced by its <b>reason for charge</b></li>
           <li><b>Signed by the customer</b> on the phone, then submitted</li>
           <li><b>At submit:</b> ESS PDF emailed to the rep and <span class="nw">co-owners</span>; bell to <span class="nw">Back Office</span></li>
@@ -96,7 +97,7 @@
   </div>
   <div class="body" style="top:148px"><div id="dg1"></div></div>
   <div class="body" style="top:702px">
-    <div class="run"><span class="rh">IN THE DEMO RUN</span><b>ESS 00002343</b> at Northgate General · 2 units: one from Tara Mendez’s trunk, one from the hospital’s shelf (Not in TS Inventory) · total charge <b>$1,350.00</b> · 1 replenishment request (<b>PR-0621</b>) with 2 units · sample tracking number <b>794600151213</b>.</div>
+    <div class="run"><span class="rh">IN THE DEMO RUN</span><b>ESS 00002343</b> at Northgate General · 2 units: one from Tara Mendez’s trunk, one with no stock record in Salesforce (Not in TS Inventory, still charged) · total charge <b>$1,350.00</b> · 1 replenishment request (<b>PR-0621</b>) with 2 units · sample tracking number <b>794600151213</b>.</div>
   </div>
   <div class="foot"><span>Field Inventory flow diagrams</span><span>2</span></div>
 </section>
@@ -136,7 +137,7 @@
     <ol class="notes">
       <li>Associate TM: on the team at Lakeside Medical Center and the three shared accounts. Clinical Specialist: on the team at Northgate General and the three shared accounts. Each sees the TM’s trunk read-only; they don’t see each other’s trunk, because trunk sharing comes only from the three FIM hospital teams.</li>
       <li>Take a rep off a hospital team and that hospital, its consignment stock and the TM’s trunk disappear for them at once.</li>
-      <li>Co-owners of an ESS get read access to it and its PDF; only the creator adds lines.</li>
+      <li>Co-owners of an ESS get read access to it and its PDF; only the creator adds lines, which can use the co-owners’ trunk stock.</li>
       <li><span class="nw">Back Office</span> reads every Field Inventory record (dashed line) and changes them only through the <span class="nw">Back Office</span> action, Create Audit and Recon. Discard ESS is for <span class="nw">Back Office</span> admins.</li>
       <li>The admin (system administrator) sets up users, teams and data in the demo; they have no daily task, so the map draws no access lines for them.</li>
     </ol>
