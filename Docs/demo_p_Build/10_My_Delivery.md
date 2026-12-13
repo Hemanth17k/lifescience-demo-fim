@@ -88,7 +88,7 @@ The phone is the main screen. Approved mockup:
 
 ## 10.5 Refresh and offline
 
-- The card list comes from the cacheable wire, so the **last list loaded online** shows offline (§7.3). It isn't in the briefcase: the tab must be opened online once.
+- **Offline is not required** (user decision, 2026-12-13): My Delivery is an online-only tab and isn't in the briefcase. If the phone happens to have a cached list, it may still show offline, but nothing depends on that.
 - Opening the tab online refreshes once in the background (`demo_p_refreshLib.refreshSilently`, i.e. `refreshApex`). It refreshes again when the network comes back.
 - **⟳** (top right) refreshes online. Offline it does nothing and shows: "You're offline. Refresh works when you're back online."
 - If the server call fails and nothing is cached: "Your deliveries couldn't be loaded right now." The demo cards still show.
@@ -124,8 +124,7 @@ The phone is the main screen. Approved mockup:
 4. Submit an ESS with one replenish line from Tara's trunk. Tap ⟳: a **Requested** card for today shows at the top, with the product and "× 1".
 5. As **dpbo**: on that ESS, Back Office → type a tracking number → **Ship**. On the phone, ⟳: the card shows **Shipped** today with that tracking number and Track.
 6. As dpbo: **Receive**. On the phone, ⟳: **Delivered** today.
-7. Airplane mode. Reopen My Delivery: the same cards show. Tap ⟳: the offline note shows and there is no error.
-   - The tab opening offline at all (as a tab, not a quick action) is **not verified**. The mobile app runs LWCs offline mainly as quick actions (§7.9). If the tab doesn't open offline, note it here.
+7. (No offline check: My Delivery is online-only, §10.5.)
 8. Co-owner case: CS's ESS uses a unit of Tara's stock (*Stock from: Tara*). After submit, Tara's My Delivery shows the request and Casey's doesn't.
 9. Desktop (admin): the tab is in the app nav and works the same.
 10. As **dpad** and **dpbo**: *My Delivery* is not in the Field Inventory nav (they get no tab setting; a profile default could still show it).
