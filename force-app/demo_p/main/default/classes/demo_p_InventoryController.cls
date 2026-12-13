@@ -58,18 +58,35 @@ public with sharing class demo_p_InventoryController {
         return res;
     }
 
-    /** Hospitals the user can see, each with its consignment stock. */
+    /**
+     * Hospitals the user can see, each with its consignment stock, sorted by hospital name:
+     *  - every demo_p_Hospital account (an empty entry when none of its consignment is visible);
+     *  - non-Hospital accounts with a team row in our roles whose consignment the user can see (the shared base-demo
+     *    accounts, 2026-12-13). Those are listed only through their consignment, never as empty entries.
+     */
     @AuraEnabled(cacheable=true)
     public static Result getHospitals() {
-        Map<Id, Account> hospitals = new Map<Id, Account>([SELECT Id, Name FROM Account WHERE RecordType.DeveloperName = 'demo_p_Hospital' ORDER BY Name]);
-        List<Schema.Location> locs = hospitals.isEmpty() ? new List<Schema.Location>()
-            : [SELECT Id, Name, OwnerId, Owner.Name, demo_p_Account__c, demo_p_Account__r.Name FROM Location
-               WHERE demo_p_Is_Demo__c = true AND LocationType = 'CONSIGN' AND demo_p_Account__c IN :hospitals.keySet()];
+        List<Schema.Location> consigns = [SELECT Id, Name, OwnerId, Owner.Name, demo_p_Account__c, demo_p_Account__r.Name FROM Location
+                                          WHERE demo_p_Is_Demo__c = true AND LocationType = 'CONSIGN' AND demo_p_Account__c != null
+                                          ORDER BY demo_p_Account__r.Name, Name];
+        Set<Id> consignAccounts = new Set<Id>();
+        for (Schema.Location l : consigns) consignAccounts.add(l.demo_p_Account__c);
+        Set<Id> teamAccounts = new Set<Id>();
+        if (!consignAccounts.isEmpty()) {
+            for (AccountTeamMember m : [SELECT AccountId FROM AccountTeamMember WHERE AccountId IN :consignAccounts
+                                        AND TeamMemberRole IN :demo_p_InventoryService.TEAM_ROLES]) {
+                teamAccounts.add(m.AccountId);
+            }
+        }
+        Map<Id, Account> hospitals = new Map<Id, Account>([SELECT Id, Name, RecordType.DeveloperName FROM Account
+                                                           WHERE RecordType.DeveloperName = 'demo_p_Hospital' OR Id IN :teamAccounts ORDER BY Name]);
+        List<Schema.Location> locs = new List<Schema.Location>();
+        for (Schema.Location l : consigns) if (hospitals.containsKey(l.demo_p_Account__c)) locs.add(l);
         Result res = build(locs);
         Set<Id> withStock = new Set<Id>();
         for (Place p : res.places) withStock.add(p.accountId);
         for (Account a : hospitals.values()) {
-            if (withStock.contains(a.Id)) continue;
+            if (withStock.contains(a.Id) || a.RecordType == null || a.RecordType.DeveloperName != 'demo_p_Hospital') continue;
             Place p = new Place();
             p.accountId = a.Id; p.accountName = a.Name; p.name = a.Name; p.isMine = false;
             res.places.add(p);

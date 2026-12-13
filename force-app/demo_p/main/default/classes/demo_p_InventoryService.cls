@@ -1,6 +1,9 @@
 /**
  * demo_p lightweight FIM demo, Stage 3: ownership and quantities for trunks and hospital stock.
- *  - TRUNK is owned by demo_p_Rep__c; CONSIGN by the hospital's owner. Both are inventory locations.
+ *  - TRUNK is owned by demo_p_Rep__c; CONSIGN by the hospital's owner (the TM). Both are inventory locations.
+ *  - CONSIGN on a non-Hospital account (the shared base-demo accounts, 2026-12-13): owned by the account's active TM team
+ *    member; with no TM row, the account owner as before. The owner is set when the Location is saved; later team changes
+ *    don't move it.
  *  - ProductItems and Non Serialized Product rows follow their Location's owner.
  *  - A ProductItem is created the first time stock of a product lands at a Location.
  *  - ProductItem.QuantityOnHand = sum of the stock rows' quantity (rows with quantity > 0).
@@ -8,18 +11,38 @@
 public without sharing class demo_p_InventoryService {
     public static final String TRUNK = 'TRUNK';
     public static final String CONSIGN = 'CONSIGN';
+    /** Our account-team roles. A non-Hospital account with a team row in one of them holds consignment stock like a hospital. */
+    public static final Set<String> TEAM_ROLES = new Set<String>{ 'TM', 'ATM', 'CS', 'AD' };
 
     // ---------- Location ----------
     public static void beforeLocationSave(List<Schema.Location> locs) {
         Set<Id> accountIds = new Set<Id>();
         for (Schema.Location l : locs) if (l.LocationType == CONSIGN && l.demo_p_Account__c != null) accountIds.add(l.demo_p_Account__c);
         Map<Id, Account> accounts = accountIds.isEmpty() ? new Map<Id, Account>()
-            : new Map<Id, Account>([SELECT Id, OwnerId FROM Account WHERE Id IN :accountIds]);
+            : new Map<Id, Account>([SELECT Id, OwnerId, RecordTypeId FROM Account WHERE Id IN :accountIds]);
+        Map<Id, Id> teamTm = teamTms(accounts.values());
         for (Schema.Location l : locs) {
             if (l.LocationType == TRUNK || l.LocationType == CONSIGN) l.IsInventoryLocation = true;
             if (l.LocationType == TRUNK && l.demo_p_Rep__c != null) l.OwnerId = l.demo_p_Rep__c;
-            if (l.LocationType == CONSIGN && accounts.containsKey(l.demo_p_Account__c)) l.OwnerId = accounts.get(l.demo_p_Account__c).OwnerId;
+            if (l.LocationType == CONSIGN && accounts.containsKey(l.demo_p_Account__c)) {
+                Id acc = l.demo_p_Account__c;
+                l.OwnerId = teamTm.containsKey(acc) ? teamTm.get(acc) : accounts.get(acc).OwnerId;
+            }
         }
+    }
+
+    /** Non-Hospital accounts -> their active TM team member (oldest row). Hospital accounts are left out: their owner is the TM. */
+    static Map<Id, Id> teamTms(List<Account> accounts) {
+        Id hospitalRt = demo_p_Config.rtId('Account', 'demo_p_Hospital');
+        Set<Id> others = new Set<Id>();
+        for (Account a : accounts) if (a.RecordTypeId == null || a.RecordTypeId != hospitalRt) others.add(a.Id);
+        Map<Id, Id> res = new Map<Id, Id>();
+        if (others.isEmpty()) return res;
+        for (AccountTeamMember m : [SELECT AccountId, UserId FROM AccountTeamMember WHERE AccountId IN :others AND TeamMemberRole = 'TM'
+                                    AND User.IsActive = true ORDER BY CreatedDate, Id]) {
+            if (!res.containsKey(m.AccountId)) res.put(m.AccountId, m.UserId);
+        }
+        return res;
     }
 
     /** After a Location owner change, children follow. */

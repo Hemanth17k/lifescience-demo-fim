@@ -1,8 +1,10 @@
 /**
  * demo_p lightweight FIM demo, Stage 3: Read sharing of trunks and hospital stock through hospital account teams.
  *  - CONSIGN (+ ProductItems + stock rows): Read to every team member of its hospital, except the owner.
- *  - TRUNK   (+ children): Read to everyone who shares at least one hospital with the trunk's owner
- *    (team member or hospital owner), except the owner.
+ *    On a non-Hospital account (the shared base-demo accounts, 2026-12-13): Read to its active team members in our roles
+ *    (demo_p_InventoryService.TEAM_ROLES), except the owner. The account's own owner (another demo's user) gets nothing.
+ *  - TRUNK   (+ children): Read to everyone who shares at least one demo_p_Hospital account with the trunk's owner
+ *    (team member or hospital owner), except the owner. Non-Hospital accounts never share trunks.
  * Synchronous, Manual row cause, recomputed from scratch for the given Locations (tiny data).
  */
 public without sharing class demo_p_InventorySharingService {
@@ -30,11 +32,27 @@ public without sharing class demo_p_InventorySharingService {
             add(hospitalsOf, m.UserId, m.AccountId);
         }
 
+        // CONSIGN on non-Hospital accounts: team rows in our roles only; kept out of hospitalsOf, so no trunk sharing through them
+        Set<Id> otherAccounts = new Set<Id>();
+        for (Schema.Location l : locs) {
+            if (l.LocationType == demo_p_InventoryService.CONSIGN && l.demo_p_Account__c != null && !hospitalIds.contains(l.demo_p_Account__c)) {
+                otherAccounts.add(l.demo_p_Account__c);
+            }
+        }
+        Map<Id, Set<Id>> teamOfOther = new Map<Id, Set<Id>>();
+        if (!otherAccounts.isEmpty()) {
+            for (AccountTeamMember m : [SELECT AccountId, UserId FROM AccountTeamMember WHERE AccountId IN :otherAccounts
+                                        AND TeamMemberRole IN :demo_p_InventoryService.TEAM_ROLES AND User.IsActive = true]) {
+                add(teamOfOther, m.AccountId, m.UserId);
+            }
+        }
+
         Map<Id, Set<Id>> readers = new Map<Id, Set<Id>>(); // locationId -> users
         for (Schema.Location l : locs) {
             Set<Id> r = new Set<Id>();
-            if (l.LocationType == demo_p_InventoryService.CONSIGN && teamOf.containsKey(l.demo_p_Account__c)) {
-                r.addAll(teamOf.get(l.demo_p_Account__c));
+            if (l.LocationType == demo_p_InventoryService.CONSIGN) {
+                if (teamOf.containsKey(l.demo_p_Account__c)) r.addAll(teamOf.get(l.demo_p_Account__c));
+                else if (teamOfOther.containsKey(l.demo_p_Account__c)) r.addAll(teamOfOther.get(l.demo_p_Account__c));
             } else if (l.LocationType == demo_p_InventoryService.TRUNK && hospitalsOf.containsKey(l.OwnerId)) {
                 for (Id h : hospitalsOf.get(l.OwnerId)) r.addAll(teamOf.get(h));
             }
@@ -76,6 +94,16 @@ public without sharing class demo_p_InventorySharingService {
         Set<Id> ids = new Set<Id>();
         for (Schema.Location l : [SELECT Id FROM Location WHERE demo_p_Is_Demo__c = true AND
                                   ((LocationType = 'CONSIGN' AND demo_p_Account__c IN :accountIds) OR (LocationType = 'TRUNK' AND OwnerId IN :people))]) {
+            ids.add(l.Id);
+        }
+        return ids;
+    }
+
+    /** Our CONSIGN Locations on these accounts. For non-Hospital accounts a team change affects only these, never trunks. */
+    public static Set<Id> consignmentsAt(Set<Id> accountIds) {
+        Set<Id> ids = new Set<Id>();
+        if (accountIds == null || accountIds.isEmpty()) return ids;
+        for (Schema.Location l : [SELECT Id FROM Location WHERE demo_p_Is_Demo__c = true AND LocationType = 'CONSIGN' AND demo_p_Account__c IN :accountIds]) {
             ids.add(l.Id);
         }
         return ids;

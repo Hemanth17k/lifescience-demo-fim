@@ -44,12 +44,18 @@ The New ESS hospital picker lists **6 accounts**: our 3 hospitals plus 3 account
 - **Co-owner rule** (`demo_p_EssSharingService.candidates`):
   - Candidates are the team rows with roles `TM` / `ATM` / `CS`.
   - The account owner counts as `TM` **only on `demo_p_Hospital` accounts**, so another demo's owner is never offered as a co-owner and is rejected if added.
-- **Unchanged, by design:** trunk and consignment sharing (Stage 3, `demo_p_InventorySharingService`) still comes only from `demo_p_Hospital` teams.
+- **Consignment stock on the shared accounts** (option (b), approved 2026-12-13). The code is committed but **not deployed yet**; it ships with the next combined Apex release. Stage 3 §3.2 has the detail:
+  - A `CONSIGN` on such an account is owned by its `TM` team row (Tara), not by the account owner.
+  - It is shared Read with the account's team rows in our roles (`TM` / `ATM` / `CS` / `AD`).
+  - The Hospital Inventory tab lists it.
+  - The 3 Locations and their stock are created after the release by `demo_p_deploy/consign_shared_accounts.apex` (Stage 8 §8.2).
+- **Unchanged, by design:** trunk sharing (Stage 3, `demo_p_InventorySharingService`) still comes only from `demo_p_Hospital` teams.
   - Rows on the shared accounts share no trunks, so the demo moment above still works.
   - Consequence: Alex (ATM on B only) and Casey (CS on A only) may co-own each other's ESS on a shared account, yet neither sees the other's trunk. The creator can then only take stock from their own trunk; units from the co-owner's trunk show as *Not in TS Inventory* and are replenished to the creator's trunk.
   - Tara's trunk is visible to both of them, and both of theirs are visible to her, through our hospitals.
 - **Elsewhere:**
-  - Hospital Inventory tab and hospital summary: `demo_p_Hospital` only. The shared accounts have no consignment and simply aren't listed.
+  - Hospital Inventory tab: `demo_p_Hospital` accounts, plus a shared account once its consignment exists and the user can see it (see above).
+  - Hospital summary: counts consignment stock by account, so it needs no record-type change.
   - Account record page: `demo_p_Account_Page`, which is already assigned for `SDO_Account_Simple`.
   - Offline: the Account viewer works for any record type.
   - ESS PDF: prints the account's billing address. These accounts have one; our hospitals don't.
