@@ -547,12 +547,12 @@ async function build() {
     callouts: [
       { n: 1, h: 'Hospital', t: "Pick the hospital; you see the hospitals where you're on the team.", box: [25, 615, 1255, 800], b: [1150, 615] },
       { n: 2, h: 'Date', t: 'Today is filled in; change it for an earlier case.', box: [25, 840, 1255, 1060], b: [1150, 840] },
-      { n: 3, h: 'Co-owners (optional)', t: 'Tick a colleague from the hospital team to share the ESS read-only.', box: [25, 1110, 520, 1295], b: [585, 1202] },
+      { n: 3, h: 'Co-owners (optional)', t: 'Tick colleagues on the case: units from their trunks can go on this ESS; they get read access and the PDF.', box: [25, 1110, 520, 1295], b: [585, 1202] },
       { n: 4, h: 'Type', t: 'A short label for the case, here Cath Labs Neuro Case(demo). Notes, below, is for anything Back Office should know.', box: [25, 1385, 1255, 1595], b: [1150, 1385] },
       { n: 5, h: 'Create ESS', t: 'Needs signal; after that you can add lines offline.', box: [305, 2262, 665, 2410], b: [730, 2336] },
     ],
     tip: 'After Create ESS, “Visit is scheduled” shows the ESS number; tap Open.',
-    notes: 'Here Tara picks Northgate General and adds Casey Shah, the Clinical Specialist on the case, as co-owner. Co-owners can read the ESS and get its PDF by email. The ESS number in this run is 00002343; Patient Details stays blank because the demo uses synthetic data only.',
+    notes: 'Here Tara picks Northgate General and adds Casey Shah, the Clinical Specialist on the case, as co-owner, so units from Casey’s trunk can be used on this ESS. Co-owners can also read the ESS and get its PDF by email. The ESS number in this run is 00002343; Patient Details stays blank because the demo uses synthetic data only.',
   });
 
   // 9
@@ -574,12 +574,12 @@ async function build() {
     title: 'Step 4 · Check each line', persona: TM, shot: 'P08', where: 'ESS → Add Products',
     callouts: [
       { n: 1, h: 'From Tara Mendez', t: 'The lot is in your trunk.', box: [50, 2355, 430, 2425], b: [720, 2390], lead: true },
-      { n: 2, h: 'Not in TS Inventory', t: "No trunk has this lot or serial, for example a unit from the hospital's shelf; you pick the product when you add it.", box: [50, 1912, 440, 1984], b: [770, 1948], lead: true },
+      { n: 2, h: 'Not in TS Inventory', t: "Salesforce has no stock record of this lot or serial; you pick the product and can still charge it.", box: [50, 1912, 440, 1984], b: [770, 1948], lead: true },
       { n: 3, h: 'Reason for charge', t: 'Invoice at Best Price - Charge is the default; pick another per line if needed.', box: [50, 2005, 1232, 2180], b: [1000, 2005] },
       { n: 4, h: 'Delete', t: 'Removes a line added by mistake.', box: [1072, 1795, 1226, 1948], b: [1005, 1830] },
     ],
     tip: 'Lines appear at once and save in the background; wait for “Saving…” to clear.',
-    notes: "This ESS has two units: Tara's microcatheter and a coil taken from the hospital's consignment shelf. The coil's serial isn't in any trunk, so Tara picked the product and the line is marked Not in TS Inventory. Both are charged at the best price.",
+    notes: "This ESS has two units: Tara's microcatheter and a coil that Salesforce has no stock record of, so Tara picked the product and the line is marked Not in TS Inventory. That line can still be charged, and both lines are charged at the best price.",
   });
 
   // 11
@@ -923,7 +923,7 @@ async function build() {
     txt(s, [[{ t: 'Same screens for every rep', size: 12 }]], { x: 0.35, y: 6.45, w: map.w + 1.0, h: 0.3, color: C.grey, align: 'center' });
     const cards = [
       ['atm', 'Associate TM (Alex Turner)', 'Own trunk. On the team at Lakeside Medical Center and the three shared accounts. Sees Tara’s trunk read-only.'],
-      ['cs', 'Clinical Specialist (Casey Shah)', 'Own trunk. On the team at Northgate General and the three shared accounts. Sees Tara’s trunk read-only; co-owner of this run’s ESS.'],
+      ['cs', 'Clinical Specialist (Casey Shah)', 'Own trunk. On the team at Northgate General and the three shared accounts. Sees Tara’s trunk read-only. Co-owns this run’s ESS, so their stock can go on it.'],
       ['eyeoff', 'What’s different', "The ATM and the CS don't see each other's trunk. Take a rep off a hospital team and that hospital, its stock and the TM's trunk disappear for them at once."],
     ];
     cards.forEach(([ic, h, t], i) => {
@@ -962,7 +962,7 @@ async function build() {
     const words = [
       ['ESS', 'Electronic sticker sheet: the record of units used in one case.'],
       ['Trunk (TS)', 'The stock a rep carries; "TS" means trunk stock.'],
-      ['Not in TS Inventory', "The unit's lot or serial isn't in the trunk it came from."],
+      ['Not in TS Inventory', 'Salesforce has no stock record of this lot or serial; the line can still be charged.'],
       ['Consignment', 'Stock kept at the hospital.'],
       ['Lot / serial', 'A lot covers many units; a serial is one unit.'],
       ['Reason for charge', 'Why a unit is charged or free, such as Invoice at Best Price - Charge.'],
