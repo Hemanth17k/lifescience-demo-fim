@@ -130,14 +130,18 @@ private class demo_p_EssPdfTest {
         System.assertEquals(1, files(visitId, 'png').size(), 'and its file');
 
         // the retry renders it, then removes it (hard delete: also out of the Recycle Bin); a third run changes nothing
+        // (in tests a purged file still shows with ALL ROWS, so the purge is checked through emptyRecycleBin's result;
+        // in the org, ALL ROWS finds no Signature_ESS file after the purge)
         Id sigDoc = files(visitId, 'png')[0].ContentDocumentId;
+        Integer purged = demo_p_EssPdfJob.signaturesPurged;
         demo_p_EssPdfJob.failRenderForTest = false;
         System.runAs(tm) { demo_p_EssPdfJob.run(new Set<Id>{ visitId }); }
         System.assertEquals(1, pdfs(visitId).size());
         System.assertEquals(0, files(visitId, 'png').size());
         String sapNow = [SELECT demo_p_SAP_Log__c FROM Visit WHERE Id = :visitId].demo_p_SAP_Log__c;
-        System.assert([SELECT COUNT() FROM ContentDocument WHERE Id = :sigDoc ALL ROWS] == 0 || sapNow.contains('not removed from the Recycle Bin'),
-            'hard delete attempted: ' + sapNow);
+        System.assert(!sapNow.contains('Signature file not'), sapNow);
+        System.assertEquals(0, [SELECT COUNT() FROM ContentDocument WHERE Id = :sigDoc AND IsDeleted = false ALL ROWS], 'deleted');
+        System.assertEquals(purged + 1, demo_p_EssPdfJob.signaturesPurged, 'and purged from the Recycle Bin: ' + sapNow);
         System.assertEquals(null, [SELECT demo_p_Signature__c FROM Visit WHERE Id = :visitId].demo_p_Signature__c);
         System.runAs(tm) { demo_p_EssPdfJob.run(new Set<Id>{ visitId }); }
         System.assertEquals(1, pdfs(visitId).size());
@@ -182,6 +186,7 @@ private class demo_p_EssPdfTest {
         }
         System.assertEquals(1, files(visitId, 'png').size());
         Id sigDoc = files(visitId, 'png')[0].ContentDocumentId;
+        Integer purged = demo_p_EssPdfJob.signaturesPurged;
         // an unrelated edit after submit keeps it
         demo_p_EssLock.withBypass(new List<Visit>{ new Visit(Id = visitId, demo_p_ESS_Status__c = 'PO Pending') });
         System.assertEquals('Dr. Jane Roe', [SELECT demo_p_Signed_By__c FROM Visit WHERE Id = :visitId].demo_p_Signed_By__c);
@@ -193,7 +198,8 @@ private class demo_p_EssPdfTest {
         System.assertEquals(null, v.demo_p_Signer_Title__c);
         System.assertEquals(null, v.demo_p_Signed_On__c);
         System.assertEquals(0, files(visitId, 'png').size(), 'the leftover signature file is deleted');
-        System.assertEquals(0, [SELECT COUNT() FROM ContentDocument WHERE Id = :sigDoc ALL ROWS], 'and out of the Recycle Bin');
+        System.assertEquals(0, [SELECT COUNT() FROM ContentDocument WHERE Id = :sigDoc AND IsDeleted = false ALL ROWS], 'deleted');
+        System.assertEquals(purged + 1, demo_p_EssPdfJob.signaturesPurged, 'and purged from the Recycle Bin (as the admin who reopened)');
         Test.setCurrentPage(Page.demo_p_EssPdf);
         ApexPages.currentPage().getParameters().put('id', visitId);
         System.runAs(tm) { System.assert(!new demo_p_EssPdfController().signed, 'Not signed unless the rep signs again'); }

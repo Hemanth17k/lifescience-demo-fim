@@ -25,6 +25,7 @@ public without sharing class demo_p_EssPdfJob implements Queueable, Database.All
     @TestVisible static Integer emailsSent = 0;
     @TestVisible static Integer pdfsSaved = 0;
     @TestVisible static Boolean failRenderForTest = false;
+    @TestVisible static Integer signaturesPurged = 0; // emptyRecycleBin successes (tests can't see the purge: ALL ROWS still returns the row)
 
     final Set<Id> visitIds;
     public demo_p_EssPdfJob(Set<Id> visitIds) { this.visitIds = new Set<Id>(visitIds); }
@@ -210,7 +211,8 @@ public without sharing class demo_p_EssPdfJob implements Queueable, Database.All
         try {
             List<Database.EmptyRecycleBinResult> res = Database.emptyRecycleBin(docs);
             for (Integer i = 0; i < res.size(); i++) {
-                if (!res[i].isSuccess()) notes.get(visitByDoc.get(docs[i])).add('Signature file not removed from the Recycle Bin (' + res[i].getErrors()[0].getMessage().left(80) + ')');
+                if (res[i].isSuccess()) signaturesPurged++;
+                else notes.get(visitByDoc.get(docs[i])).add('Signature file not removed from the Recycle Bin (' + res[i].getErrors()[0].getMessage().left(80) + ')');
             }
         } catch (Exception e) {
             Set<Id> vIds = new Set<Id>();

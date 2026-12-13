@@ -218,20 +218,27 @@ private class demo_p_AuditPdfTest {
         System.assertEquals(mails, logged(visitId).size(), 'no second email');
     }
 
+    /**
+     * Governor limits: creating the audit runs the other demos' Visit flows (about 45 SOQL in the test's own context), so
+     * the submit, both jobs and the checks run between startTest and stopTest, in limits of their own. In the org each
+     * job is a transaction of its own: the reconcile job is 5 SOQL + 1 DML (measured, test run of 2026-12-13).
+     */
     @IsTest
     static void reconcileSavesNewVersionWithoutEmail() {
         User tm = u('dptm'), bo = u('dpbo');
         Id visitId = northgateCounted(tm, bo);
-        System.runAs(tm) { update new Visit(Id = visitId, demo_p_Audit_Status__c = 'Submitted'); } // the queued job doesn't run here
+        Test.startTest();
+        System.runAs(tm) { update new Visit(Id = visitId, demo_p_Audit_Status__c = 'Submitted'); }
         System.assertEquals('Discrepancy', status(visitId));
         System.runAs(tm) { demo_p_AuditPdfJob.run(new Set<Id>{ visitId }, new Set<Id>()); } // the submit job, as the rep
         System.assertEquals(1, pdfs(visitId).size());
         Id docId = pdfs(visitId)[0].ContentDocumentId;
         Integer mails = logged(visitId).size();
 
-        Test.startTest();
-        reconcileNorthgate(bo, visitId); // Discrepancy -> Completed
-        Test.stopTest(); // the reconcile job runs as the office user
+        reconcileNorthgate(bo, visitId); // Discrepancy -> Completed (queues the reconcile job)
+        Integer q0 = Limits.getQueries();
+        System.runAs(bo) { demo_p_AuditPdfJob.run(new Set<Id>(), new Set<Id>{ visitId }); } // the reconcile job, as the office user
+        System.debug(LoggingLevel.INFO, 'demo_p reconcile job SOQL: ' + (Limits.getQueries() - q0));
 
         System.assertEquals('Completed', status(visitId));
         List<ContentDocumentLink> files = pdfs(visitId);
@@ -261,11 +268,30 @@ private class demo_p_AuditPdfTest {
             System.assertEquals('', d.get('SNCOIL0003').recon, 'blank where the office changed nothing');
             System.assertEquals(0, c.missingUnits + c.extraUnits, 'final numbers');
         }
+        Test.stopTest(); // the queued copies run: the submit job and the reconcile job find their work done
 
-        // idempotent: the same reconciled state makes no third version
-        System.runAs(bo) { demo_p_AuditPdfJob.run(new Set<Id>(), new Set<Id>{ visitId }); }
+        // idempotent: the same reconciled state makes no third version, the queued copies made nothing either
         System.assertEquals(2, versions(docId));
         System.assertEquals(1, pdfs(visitId).size());
+        System.assertEquals(mails, logged(visitId).size());
+    }
+
+    @IsTest
+    static void reconcileByUserWithoutFileAccessKeepsTheReport() {
+        User tm = u('dptm'), bo = u('dpbo'), ad = u('dpad');
+        Id visitId = northgateCounted(tm, bo);
+        Test.startTest(); // own limits for the submit, the jobs and the reconcile (see reconcileSavesNewVersionWithoutEmail)
+        System.runAs(tm) { update new Visit(Id = visitId, demo_p_Audit_Status__c = 'Submitted'); }
+        System.runAs(tm) { demo_p_AuditPdfJob.run(new Set<Id>{ visitId }, new Set<Id>()); }
+        Id docId = pdfs(visitId)[0].ContentDocumentId;
+        reconcileNorthgate(bo, visitId);
+        // the AD sees the TM's audit (role hierarchy) but is only a Viewer of the file: a new version, or a file of its own
+        System.runAs(ad) { demo_p_AuditPdfJob.run(new Set<Id>(), new Set<Id>{ visitId }); }
+        Integer v = versions(docId), f = pdfs(visitId).size();
+        System.assert((v == 2 && f == 1) || (v == 1 && f == 2), 'versions ' + v + ', files ' + f + ': ' + demo_p_AuditPdfJob.lastNotes);
+        Test.stopTest(); // the queued copies (submit as the rep, reconcile as the office) find the report up to date
+        System.assertEquals(v, versions(docId));
+        System.assertEquals(f, pdfs(visitId).size());
     }
 
     @IsTest
