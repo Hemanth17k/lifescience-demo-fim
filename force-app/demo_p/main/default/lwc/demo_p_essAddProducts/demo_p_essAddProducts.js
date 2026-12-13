@@ -3,12 +3,15 @@
  * - Scan: phone camera, multi-scan (c/demo_p_scanLib). Every scan becomes one line at once; the hub saves it in the background.
  * - Add: a Lot / Serial input. Found in a primed trunk (mine or a co-owner's) -> line for that stock's product.
  *   Not found -> pick the product from the primed catalogue -> line marked "Not in TS Inventory".
+ *   "In TS Inventory" (2026-12-13, user decision) = the lot / serial is present in the trunk at all, any quantity (a used-up
+ *   row with quantity 0 too). A line takes no unit from the trunk and links no stock row (demo_p_Stock__c stays empty); it
+ *   only records the trunk it is from (demo_p_Stock_Owner__c), where its replenishment goes.
  *   A full barcode typed or wedge-scanned into the same input is handled like a camera scan.
  * Duplicate rules (same serial blocked, same lot warned) are checked by the hub, which sees lines of the same scan batch.
  * No server calls here: everything matches the primed getEssContext data, so it works offline.
  */
 import { LightningElement, api } from 'lwc';
-import { resolveScan, parseGs1, findStockInTrunks, findStockByCode, newKey, cameraAvailable, scanWithCamera } from 'c/demo_p_scanLib';
+import { resolveScan, parseGs1, findStockInTrunks, findTrunkStockByCode, newKey, cameraAvailable, scanWithCamera } from 'c/demo_p_scanLib';
 
 const DEFAULT_REASON = 'Invoice at Best Price - Charge';
 
@@ -90,7 +93,7 @@ export default class Demo_p_essAddProducts extends LightningElement {
             this.focusManual();
             return;
         }
-        const hit = findStockByCode(this.trunks, raw, this.owner);
+        const hit = findTrunkStockByCode(this.trunks, raw, this.owner);
         const product = hit ? this.catalog.find((c) => c.productId === hit.row.productId) : null;
         if (product) {
             this.addLine(product, hit.isSerial ? null : hit.row.lotNumber, hit.isSerial ? hit.row.serialNumber : null, hit.row.expirationDate, hit);
@@ -151,7 +154,10 @@ export default class Demo_p_essAddProducts extends LightningElement {
         this.addLine(r.product, lot, serial, r.expiry, findStockInTrunks(this.trunks, r.product.productId, lot, serial, this.owner));
     }
 
-    /** hit = { row, trunk } from a primed trunk, or null (line marked Not in TS Inventory; still replenished, to the stock owner's trunk). */
+    /**
+     * hit = { row, trunk } from a primed trunk (any quantity), or null (line marked Not in TS Inventory; still replenished, to the
+     * stock owner's trunk). No demo_p_Stock__c (2026-12-13): a line no longer links or takes a stock row.
+     */
     addLine(product, lot, serial, expiry, hit, isUnknown = false) {
         if (!this.editable) return;
         const fields = {
@@ -160,8 +166,7 @@ export default class Demo_p_essAddProducts extends LightningElement {
             demo_p_Lot_Number__c: lot,
             demo_p_Serial_Number__c: serial,
             demo_p_Expiration_Date__c: expiry || (hit ? hit.row.expirationDate : null),
-            demo_p_Stock__c: hit ? hit.row.id : null,
-            // the trunk the unit was found in: the submit rechecks and replenishes that trunk
+            // the trunk the unit was found in: the submit checks the lot / serial is there (In TS) and replenishes that trunk
             demo_p_Stock_Owner__c: hit ? hit.trunk.ownerId : this.owner,
             demo_p_Reason__c: DEFAULT_REASON,
             demo_p_Replenish__c: !isUnknown, // every real product replenishes by default; unmatched barcodes never

@@ -36,15 +36,15 @@ Per-line approval runs alongside (Stage 5): Visit.demo_p_Approval_Lines_Pending_
 2. **Hub** (`demo_p_essHub`; Visit quick action *Open ESS* + on the ESS record page): tabs **Add Products**, **Replenishment**, **Submit** (renamed 2026-12-12; see §4.8; plain tab bar without the blue box, §4.9). When the status isn't `New`/`Incomplete` it's read-only. It refreshes silently on open (Stage 7 §7.3), on reconnect and on a page refresh. Since §4.10 the header is the card title only: no "updated" time / refresh icon, no hospital + status line.
 3. **Add Products** (`demo_p_essAddProducts`), as built 2026-12-12 (§4.8):
    - **Capture**: one main **Scan** button (camera, `getBarcodeScanner`, multi-scan, phone) and a small **Add** button to its left for a **Lot / Serial number** input. The input also takes a full barcode (Bluetooth wedge or keyboard + Enter).
-   - **Add by lot / serial**: looked up in the primed trunks (mine first, then co-owners'), product unknown. Found → line for that stock row's product, stock owner = the trunk it was found in. Not found → pick the product from the primed catalogue → line labelled **Not in TS Inventory**. A catalogue number typed there asks for the lot / serial of that product.
+   - **Add by lot / serial**: looked up in the primed trunks (mine first, then co-owners'), product unknown. Found (any quantity, a used-up row too; §4.16) → line for that stock row's product, stock owner = the trunk it was found in. Not found → pick the product from the primed catalogue → line labelled **Not in TS Inventory**. A catalogue number typed there asks for the lot / serial of that product.
    - The added lines are listed on this tab (newest first): reason for charge, delete, quantity 1 each, and where the unit came from: **From &lt;trunk owner&gt;** (the ESS owner or a co-owner), or **Not in TS Inventory** (§4.9).
    - **"Stock from"** selector at the top of the screen (D23): *My trunk* (default) or a co-owner's trunk. Each new line records `demo_p_Stock_Owner__c`. Only the **creator** adds lines; co-owners see the Hub read-only.
-   - **GS1 parse** (`demo_p_scanLib.parseGs1`): 01 GTIN, 10 lot, 17 expiry, 21 serial. GTINs are compared in their 14-digit form, and the check digit must be right (§4.9). Product by GTIN, catalogue number or bare GTIN (EAN / UPC / ITF-14) from the primed catalogue. Stock match in the primed rows of **the selected trunk**.
+   - **GS1 parse** (`demo_p_scanLib.parseGs1`): 01 GTIN, 10 lot, 17 expiry, 21 serial. GTINs are compared in their 14-digit form, and the check digit must be right (§4.9). Product by GTIN, catalogue number or bare GTIN (EAN / UPC / ITF-14) from the primed catalogue. Stock match in the primed rows of **the selected trunk** first, then the co-owners' trunks; any quantity since 2026-12-13 (§4.16).
    - **Unknown barcode**: line on the `UNKNOWN` product with the raw text in the lot field (D12). It is not listed on Replenishment (§4.9).
    - **Duplicates** (checked by the Hub at once, including within one multi-scan batch): same serial → *Already on this ESS*, not added; same product + lot → *Same lot again* warning, added.
    - Each unit is one `OrderItem` via `createRecord`:
      - `OrderId`, `PricebookEntryId`, `Quantity = 1`, `UnitPrice` = list price
-     - lot / serial / expiry, `demo_p_Stock__c` if matched
+     - lot / serial / expiry, `demo_p_Stock_Owner__c` (the trunk the unit is from); no `demo_p_Stock__c` since 2026-12-13 (§4.16; before, the matched stock row)
      - reason `Invoice at Best Price - Charge`, `demo_p_Client_Key__c` (UUID)
    - On the first line the Hub sets `Incomplete` and `demo_p_Started_Offline__c = !navigator.onLine`.
 4. **Replenishment** (`demo_p_essLines`, repurposed 2026-12-12): one row per product with a − / + counter = units to replenish, plus one **Replenish** toggle (replaced *Replenish all* / *Replenish none*, §4.9). `UNKNOWN` lines are not listed.
@@ -54,8 +54,8 @@ Per-line approval runs alongside (Stage 5): Visit.demo_p_Approval_Lines_Pending_
 5. **Submit** (`demo_p_essReview`, rebuilt in §4.10): VISIT block, all products grouped by product with prices, TOTAL CHARGE, an optional **authorization signature** (full name, title, signature drawn or typed; any one filled makes all three required). **Submit** is always enabled: it validates the signature, silently waits for the Hub's background saves, is blocked (toast) while a line failed to save, then makes **one** `updateRecord` on the Visit: status `Submitted`, `demo_p_Submitted_Offline__c = !navigator.onLine` and the signature fields (one offline draft).
 6. **Server: `demo_p_EssSubmitService.submit(visitIds)`.** Called by `demo_p_VisitTrigger` when the status becomes `Submitted` from `New`/`Incomplete`. It runs in one transaction:
    1. Stamp `demo_p_Submitted_On__c`.
-   2. **Stock recheck**: per line, find a row in **the trunk of `demo_p_Stock_Owner__c`** with the same product + lot/serial and quantity > 0. Found: link `demo_p_Stock__c`. Not found: `demo_p_Not_In_Stock__c = true`; replenish stays as the rep set it (§4.11; it was switched off before, D12), except on the `UNKNOWN` product (always off). Such lines are requested for the trunk of their stock owner, which defaults to the visit owner (the rep).
-   3. **Consume** (D10): each linked row quantity − 1, in whichever trunk it sits. The service is `without sharing`, because the creator only has Read on a co-owner's trunk. ProductItem follows.
+   2. **In TS check** (since 2026-12-13, §4.16): per line, does **the trunk of `demo_p_Stock_Owner__c`** have a row with the same product + lot/serial, **whatever its quantity** (0 too)? Every line of a present lot passes (no capacity). Yes: `demo_p_Not_In_Stock__c = false`. No: `demo_p_Not_In_Stock__c = true` (*Not in TS Inventory*); replenish stays as the rep set it (§4.11; it was switched off before, D12), except on the `UNKNOWN` product (always off). Such lines are requested for the trunk of their stock owner, which defaults to the visit owner (the rep). The submit never writes `demo_p_Stock__c`. *Until 2026-12-13 this was a stock recheck: a row with quantity > 0, one unit per line, linked on `demo_p_Stock__c`.*
+   3. ~~**Consume** (D10): each linked row quantity − 1, in whichever trunk it sits.~~ **No consume since 2026-12-13** (user decision, §4.16): no trunk quantity changes at submit, and nothing is given back on reopen or Discard. The service stays `without sharing`: it reads a co-owner's trunk rows and writes the locked lines.
    4. **Price**: no-charge reasons → `UnitPrice = 0`.
    5. **Approval split** (D13): replenish lines with an approval reason → `demo_p_Approval_Status__c = Pending`; others → `Not Required`.
       - `Visit.demo_p_Approval_Lines_Pending__c` = count of Pending lines.
@@ -104,7 +104,7 @@ As TM, create an ESS and add 1 line. CPQ, Billing and Vlocity triggers and Billi
 - [ ] Scan 2 known units + 1 unknown: 3 lines, `Incomplete`. Same serial again is blocked.
 - [ ] One line `Evaluation - No Charge` + replenish, one `Invoice…` + replenish.
 - [ ] Submit:
-  - known rows −1
+  - trunk quantities unchanged (§4.16; before 2026-12-13: known rows −1)
   - unknown line marked *Not in trunk*, not replenished
   - no-charge line price 0 and `Pending`
   - AD gets one email
@@ -116,7 +116,7 @@ As TM, create an ESS and add 1 line. CPQ, Billing and Vlocity triggers and Billi
 - [ ] TM creates an ESS at A with co-owner CS:
   - CS sees it read-only and can't add lines.
   - TM adds one unit with *Stock from: CS trunk*.
-  - At submit the CS trunk row drops by 1, and its replacement PR has the **CS** trunk as destination.
+  - At submit the line is In TS (its lot is in the CS trunk) and the CS trunk row is unchanged (§4.16; it dropped by 1 before 2026-12-13). Its replacement PR has the **CS** trunk as destination.
 - [ ] The co-owner picker offers only A's team field reps (CS). The AD is not offered because they aren't a field rep.
 
 ## 4.7 As built (deployed to Demo 2026-12-11)
@@ -491,3 +491,52 @@ Line approval / rejection does not reopen an ESS (it changes lines only), and Ba
 **Backfill (after the release):** `demo_p_deploy/purge_old_signatures.apex`, `DRY_RUN = true` by default. For every submitted ESS that already has the PDF of its current submission it hard-deletes the `Signature_ESS-*.png` file(s) and clears `demo_p_Signature__c` (Signed By / Title / On stay); it prints the plan, and with `DRY_RUN = false` what it did. ESSs without their PDF are left alone.
 
 Tests: `demo_p_EssPdfTest` (signature removed after the PDF and purged from the Recycle Bin: checked through `emptyRecycleBin`'s result, because in tests a purged file still shows with ALL ROWS; in the org the backfill run of 2026-12-13 left 0 rows with ALL ROWS; kept when the render fails, removed by the retry; leftover removed by the next run; a delete that fails is a note; reopen clears the four fields and deletes the leftover file, and the page then says Not signed).
+
+## 4.16 "In TS Inventory" means present; ESS lines take no stock (2026-12-13, user decision, built, not deployed yet)
+
+**Decision (user, 2026-12-13).** "Not in TS Inventory" shows only when the lot / serial is not in the stock owner's trunk at all. An ESS line no longer takes a unit from a trunk stock row: no trunk quantity goes down, and no line links to a stock row. The user accepted the consequence: trunk counts never go down from ESS use, so audits may show used units as missing.
+
+**The rule.** A line is *In TS Inventory* when the trunk of its stock owner (`demo_p_Stock_Owner__c`) has any stock row for the same product + serial (or, without a serial, lot), whatever its quantity, 0 included. Case is ignored. There is no capacity rule: every line of a present lot is In TS, so 2 lines of a qty-1 lot are both In TS. Otherwise the line is *Not in TS Inventory*. `demo_p_Stock_Owner__c` stays: it is the trunk the unit is "from", and its replenishment goes there.
+
+| Where | Before | Now |
+|---|---|---|
+| `demo_p_EssController.getEssContext` | Trunk rows with quantity > 0 | Every trunk row, quantity 0 too, so the phone decides from the primed rows, also offline. Signature and wire unchanged. |
+| `demo_p_scanLib` | `findStockInTrunks` / `findStockByCode` needed quantity > 0 | ESS: `findStockInTrunks` (any quantity now) and the new `findTrunkStockByCode` (manual add, any quantity). The preferred owner's trunk first, then co-owners'. The Audit's `matchStock` and `findStockByCode` are unchanged (quantity left only). |
+| `demo_p_essAddProducts` | Set `demo_p_Stock__c` to the matched row | No `demo_p_Stock__c`. `demo_p_Stock_Owner__c` as before: the trunk the lot / serial was found in, else the *Stock from* trunk (default the rep). |
+| `demo_p_essHub` (labels while open) | Capacity: trunk quantity per owner + product + lot / serial, one unit per line in line order, and the stored flag | Presence: the keys of all primed rows of the stock owner's trunk. The stored flag isn't used while open (a reopened ESS's old flag would be stale); a submitted ESS still shows the server's flag. |
+| `demo_p_EssSubmitService` | Recheck rows with quantity > 0, link `demo_p_Stock__c`, quantity − 1 | Presence check; sets `demo_p_Not_In_Stock__c` only. No stock update, and it never writes `demo_p_Stock__c`. The `UNKNOWN` replenish-off rule is unchanged. |
+| `demo_p_EssBackOfficeController` (Discard) | "Stock taken from trunks is NOT put back"; SAP `ESS discarded — stock not restored` | "Trunk stock is not changed"; SAP `ESS discarded — trunk stock unchanged` |
+
+**Existing data is left alone.** The field `demo_p_Stock__c` stays. Lines submitted before keep their link, and their stock rows keep the lower quantity (nothing is restored). If an old ESS is reopened and submitted again, the link stays and no second unit is taken (before, a resubmit took another unit). The submit doesn't clear `demo_p_Stock__c`: a line made by a phone still running the old screen (cached bundle, or an offline draft from before the release) can arrive with a link and keeps it.
+
+**Other uses checked**
+- **Replenishment** (`demo_p_ReplenishmentService.raise`) uses `demo_p_Stock_Owner__c` only: unchanged. **Receive still adds one new stock row per unit** to the trunk, and the used unit was never taken off, so each replenished ESS unit now raises the trunk's on-hand by one (before: −1 at submit, +1 at receive). Open decision.
+- **Reopen / Discard**: nothing gives units back. That was already so, and now nothing is taken.
+- **Audit Accounted** (`demo_p_AuditTallyService`, code unchanged) counts ESS lines through the stock link, so only lines from before 2026-12-13 count; for newer ESS use Accounted is 0.
+  - A unit counted and then used on an ESS stays in Expected: Diff 0, as before.
+  - A unit used on an ESS **before** it was counted stays in Expected but isn't scanned: **Diff −1** (missing). Before, the −1 at submit lowered Expected and it balanced. Back Office reconciles it with Recon.
+  - A line that arrives with a stale link (old phone screen) could let Accounted hide a real over-count of that item. This is rare.
+- **Trunk preference**: a used-up (qty 0) row in the preferred trunk now wins over live stock in a co-owner's trunk. The line is then "From" the preferred owner and is replenished there; before, the co-owner's row with stock won.
+- **Not affected** (they use `demo_p_Stock_Owner__c` only, or not ESS stock):
+  - the ESS PDF (TS Owner);
+  - the approval screen (*from … trunk*);
+  - the co-owner removal check (`demo_p_EssSharingService`);
+  - the hospital summary (consignment stock only);
+  - the inventory lists and the ProductItem roll-up (quantity > 0, as before).
+- **Offline**: no new wire and no template change. A phone whose cached `getEssContext` was primed before the release has no qty-0 rows, so it may label such a line *Not in TS Inventory* until the context refreshes (open online, or the next priming). The server decides at submit.
+- **Scan sheet tooling** (`demo_p_deploy/scan_sheets`): the used-up trunk row test now expects In TS for the ESS and still no match for the Audit; the README is updated. If the committed PDF has that test, it shows the old expectation until the sheet is regenerated.
+
+**Tests**
+- `demo_p_EssTest.tmSubmitsEssWithCoOwnerStock`: quantities stay 3 / 1 / 2. The three trunk lines are In TS (own and co-owner trunk), with no stock link.
+- New, `demo_p_EssTest.inTsMeansPresentAndNothingIsTaken`:
+  - In TS: a qty-0 lot, a qty-0 serial, and both lines of a qty-1 lot.
+  - Not in TS: an absent lot, the same lot of another product, and a lot that is only in another rep's trunk (CS) while the stock owner is the rep.
+  - `getEssContext` returns the qty-0 rows; quantities are unchanged; `demo_p_Stock__c` is null; stock owner and replenish are kept.
+- New, `demo_p_EssTest.resubmitKeepsOldLinksAndTakesNothing`: an old line (link and −1 simulated) keeps its link through reopen and resubmit; the quantity isn't taken again or restored.
+- `demo_p_Stage6Test`:
+  - `trunkAuditAccountsForEssUse` became `trunkAuditAccountsForOldEssUse` (old link and −1 simulated: Accounted −1, Diff 0, Completed);
+  - new `trunkAuditWithEssUseTakesNothing` (counted then used: Expected 1, Accounted 0, Diff 0; used before the count: Diff −1, Discrepancy).
+- `demo_p_Stage5Test.discardClearsPendingLines`: the new SAP text.
+- The `demo_p_scanLib` helpers were checked with node against the real file: the Audit helpers still skip qty-0 rows, and the ESS helpers find them, preferred trunk first.
+
+**Release (not deployed).** Paths in `release2/paths_nots.txt` (session scratchpad): 6 Apex classes and 3 LWC bundles (`demo_p_scanLib`, `demo_p_essAddProducts`, `demo_p_essHub`). Check-only validation `0Afak00000wZWekCAG` succeeded; it only proves compilation, because a validation runs 0 tests in this org. It needs the kill-switch release with our tests.

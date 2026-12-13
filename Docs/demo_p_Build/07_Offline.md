@@ -85,14 +85,14 @@ Assigned to group `demo_p_Field_Offline` (TM, ATM, CS).
 5. Audit: Start, scan 3, review, Submit.
 6. Airplane mode off; drafts sync.
 7. Desktop checks:
-   - ESS `Submitted Offline`, unknown line marked, stock −1, AD email, SAP panel.
+   - ESS `Submitted Offline`, unknown line marked, trunk stock unchanged (since 2026-12-13, 04 §4.16; was −1), AD email, SAP panel.
    - Audit tally built; rep gets the result bell.
 
 ## 7.7 Acceptance
 
 - [ ] §7.6 passes for one rep end to end. TM, ATM and CS each open their own **and shared** trunks offline.
 - [ ] Co-owner CS opens the TM's ESS offline, read-only.
-- [ ] TM, offline, adds a unit with *Stock from: CS trunk*. After sync the CS trunk row has dropped by 1.
+- [ ] TM, offline, adds a unit with *Stock from: CS trunk*. After sync the line is In TS and its replenishment goes to the CS trunk; the CS trunk row is unchanged (since 2026-12-13, 04 §4.16; it dropped by 1 before).
 - [ ] Editing a submitted ESS line offline is rejected on sync with the lock message (deliberate test).
 - [ ] Change a quantity on desktop; with network, opening My Inventory on the phone shows it (*Updated*).
 - [ ] Airplane mode: *Saved data*, no error. Bad network: no error, data stays.
@@ -114,7 +114,7 @@ Assigned to group `demo_p_Field_Offline` (TM, ATM, CS).
 3. Airplane mode on → My Inventory shows *Saved data*, no error.
 4. ESS: scan/type 2 units (one unknown), set one line to *Demo In Field (Non-sterile use)* + Replenish, Submit → "will submit when you are back online".
 5. Audit: scan 3, Review, Submit.
-6. Airplane mode off → drafts sync. Desktop: ESS *Submitted Offline*, stock −1, AD email, SAP panel; audit tally built, result bell.
+6. Airplane mode off → drafts sync. Desktop: ESS *Submitted Offline*, trunk stock unchanged (04 §4.16), AD email, SAP panel; audit tally built, result bell.
 
 ## 7.9 Change 2026-12-12: lean briefcase, priming by the quick-action LWCs
 

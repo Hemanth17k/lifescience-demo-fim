@@ -101,7 +101,7 @@ const STOCK_FIELDS = `Id, demo_p_Location__c, demo_p_Product__c, demo_p_Product_
 const stock = query(`SELECT ${STOCK_FIELDS} FROM demo_p_Non_Serialized_Product__c WHERE demo_p_Location__c IN (${ids(locIds)})
     AND demo_p_Quantity__c > 0 AND demo_p_Product__r.RecordType.DeveloperName = 'demo_p_Device'
     ORDER BY demo_p_Product__r.Name, demo_p_Expiration_Date__c, demo_p_Lot_Number__c, demo_p_Serial_Number__c`);
-// used-up trunk stock (qty 0): a handy "not in this trunk" test
+// used-up trunk stock (qty 0): In TS Inventory for the ESS since 2026-12-13 (any quantity), not expected stock for an Audit
 const usedUp = trunks.length ? query(`SELECT ${STOCK_FIELDS} FROM demo_p_Non_Serialized_Product__c WHERE demo_p_Location__c IN (${ids(trunks.map((t) => t.Id))})
     AND demo_p_Quantity__c <= 0 AND demo_p_Product__r.RecordType.DeveloperName = 'demo_p_Device' ORDER BY demo_p_Product__r.Name LIMIT 1`) : [];
 
@@ -142,7 +142,7 @@ function lineOf(s) {
 const sections = [];
 for (const t of trunks) {
     sections.push({ kind: 'trunk', title: `Trunk stock – ${user.Name}`, location: t, lines: stock.filter((s) => s.demo_p_Location__c === t.Id).map(lineOf),
-        note: `Scan in the ESS > Add Products. Valid lines are added "From ${user.Name}" and linked to this trunk stock for replenishment. Expired lines: the ESS takes the expiry from the barcode but does not warn today; the Audit tally marks them (expired).` });
+        note: `Scan in the ESS > Add Products. Valid lines are added "From ${user.Name}" (In TS Inventory) and replenished to this trunk; nothing is taken from the trunk (2026-12-13). Expired lines: the ESS takes the expiry from the barcode but does not warn today; the Audit tally marks them (expired).` });
 }
 for (const c of consigns) {
     sections.push({ kind: 'consign', title: `Hospital consignment – ${hospitalName(c)}`, location: c, lines: stock.filter((s) => s.demo_p_Location__c === c.Id).map(lineOf),
@@ -162,12 +162,12 @@ if (trunkStock.length) {
 if (usedUp.length) {
     const u = lineOf(usedUp[0]);
     tests.push({ label: `Used-up trunk stock (${u.name}, ${u.serial ? 'SN ' + u.serial : 'Lot ' + u.lot}, qty 0)`, hri: u.hri, symbology: 'gs1-128',
-        expect: 'Product found but no quantity left in the trunk: added with the label "Not in TS Inventory", not replenished.', check: 'nostock', productId: u.productId });
+        expect: 'ESS: the lot / serial is in the trunk, so the line is In TS Inventory ("From <rep>") although none is left (any quantity counts since 2026-12-13). Audit: not expected stock (quantity 0), so it counts as extra.', check: 'nostock', productId: u.productId });
 }
 
 // ---------- validation against the real demo_p_scanLib.js ----------
 const LIB = path.join(__dirname, '..', '..', 'force-app', 'demo_p', 'main', 'default', 'lwc', 'demo_p_scanLib', 'demo_p_scanLib.js');
-const libSrc = fs.readFileSync(LIB, 'utf8').replace(/^import .*$/m, '').replace(/^export /gm, '') + '\n;({ parseGs1, resolveScan, matchStock, gtinValid });';
+const libSrc = fs.readFileSync(LIB, 'utf8').replace(/^import .*$/m, '').replace(/^export /gm, '') + '\n;({ parseGs1, resolveScan, matchStock, findStockInTrunks, gtinValid });';
 const lib = vm.runInNewContext(libSrc, { window: {} });
 const toEssRows = (rows) => rows.map((r) => ({ id: r.Id, productId: r.demo_p_Product__c, lotNumber: r.demo_p_Lot_Number__c, serialNumber: r.demo_p_Serial_Number__c,
     expirationDate: r.demo_p_Expiration_Date__c, quantity: r.demo_p_Quantity__c }));
@@ -221,7 +221,9 @@ for (const t of tests) {
         checked++;
         const ok = t.check === 'unknown' ? s.unknown
             : t.check === 'catalog' ? !s.unknown && s.product.productId === t.productId && !s.lot && !s.serial
-            : !s.unknown && s.product.productId === t.productId && !s.stock;
+            // used-up row: no Audit match (matchStock, quantity left only), but In TS for the ESS (findStockInTrunks, any quantity)
+            : !s.unknown && s.product.productId === t.productId && !s.stock
+              && !!lib.findStockInTrunks([{ ownerId: null, rows: toEssRows(usedUp) }], s.product.productId, s.lot, s.serial, null);
         if (!ok) errors.push(`Test "${t.label}": ${JSON.stringify(raw)} did not give the expected result (${t.check})`);
     }
 }

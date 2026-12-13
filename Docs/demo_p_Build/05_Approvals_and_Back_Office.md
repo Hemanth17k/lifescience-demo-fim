@@ -39,7 +39,7 @@ No approval process, no approval object, no orchestration: fields on the line + 
 | Mark PO Pending | `Submitted` | Status → `PO Pending`; SAP panel `PO requested` |
 | Mark PO Processed | `PO Pending` | Status → `PO Processed`; SAP panel `PO processed (simulated SAP confirmation)` |
 | Close ESS | `PO Processed` | Status → `ESS Closed` |
-| Discard (`$Permission.demo_p_Admin`) | Any status | Status → `Discard`; pending lines → `Not Required`; stock is **not** restored (said on the screen) **(assumed)** |
+| Discard (`$Permission.demo_p_Admin`) | Any status | Status → `Discard`; pending lines → `Not Required`; trunk stock is not changed (said on the screen). Since 2026-12-13 an ESS takes no stock (ESS §4.16); units taken by older ESSs are not put back **(assumed)** |
 
 Moving to PO Pending while lines still wait for the AD is allowed (D25), because approval only affects replenishment.
 
@@ -84,7 +84,7 @@ ProductRequest (demo_p_Replenishment)  Submitted ──Ship──► In Progress
 | Office-only actions | Office profile gets `Visit-demo_p ESS Office Layout` and `ProductRequest-demo_p Replenishment Office Layout` (with the actions); reps get the same layouts without them. The controllers also refuse anyone without `demo_p_Back_Office`. | Reps never see buttons they can't use. |
 | Who decides | The visit's approver, Back Office, or any `demo_p_Approver` (AD) who can see the ESS (role hierarchy). Lines can be decided only after submit and before close. | |
 | Replenishment owner | Requests are owned by the destination trunk's rep (also at submit). | An AD-raised or co-owner-trunk request stays visible to that rep. |
-| SAP panel extras | `ESS closed by back office`, `ESS discarded — stock not restored`. | Every status move leaves a trace. |
+| SAP panel extras | `ESS closed by back office`, `ESS discarded — trunk stock unchanged` (was `— stock not restored` until 2026-12-13). | Every status move leaves a trace. |
 | List views | 6 ESS (2 My ESS + 4 back office) and 2 replenishment (Open, In transit), shared with the demo_p roles only. | Other demos' users don't see them. |
 | Page refresh | The decision card and both actions send a page refresh; the ESS hub listens (`lightning/refresh`, registered on `this.template.host`). | Badges and the SAP panel update without a reload. |
 | Ship / Receive | Inside the ESS **Back Office** action: it lists the ESS's replenishment requests with Ship / Receive (`actOnRequest`). No Product Request tab; Jordan never needs the Product Request page. | The Product Request UI needs the Field Service Access user permission; we don't add Field Service permissions. |

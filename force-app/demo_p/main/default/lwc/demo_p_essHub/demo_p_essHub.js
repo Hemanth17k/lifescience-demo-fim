@@ -258,13 +258,10 @@ export default class Demo_p_essHub extends LightningElement {
             src.push({ key: p.key, id: p.id, state: p.state, error: p.error, note: p.note,
                 value: (k) => (k === 'Product2Id' ? p.productId : (p.fields[k] === undefined ? null : p.fields[k])) });
         }
-        // what the submit's stock recheck will find: rows of the stock owner's trunk, one unit per line, in line order
-        const capacity = new Map();
-        for (const t of ctx.trunks) for (const s of t.rows) {
-            const k = stockKey(t.ownerId, s.productId, s.lotNumber, s.serialNumber);
-            capacity.set(k, (capacity.get(k) || 0) + (Number(s.quantity) || 0));
-        }
-        const used = new Map();
+        // what the submit's "In TS" check will find (2026-12-13, user decision): the stock owner's trunk has a row for the
+        // product + lot / serial, whatever its quantity (0 too). No capacity: every line of a present lot is In TS.
+        const present = new Set();
+        for (const t of ctx.trunks) for (const s of t.rows) present.add(stockKey(t.ownerId, s.productId, s.lotNumber, s.serialNumber));
         const open = this.isOpen;
         const out = [];
         for (const s of src) {
@@ -276,13 +273,8 @@ export default class Demo_p_essHub extends LightningElement {
             const owner = v('demo_p_Stock_Owner__c') || ctx.ownerId;
             const trunk = trunkByOwner.get(owner);
             const lot = v('demo_p_Lot_Number__c'), serial = v('demo_p_Serial_Number__c');
-            let inTrunk;
-            if (!open) inTrunk = !v('demo_p_Not_In_Stock__c'); // submitted: the server's answer
-            else {
-                const k = stockKey(owner, productId, lot, serial);
-                inTrunk = !v('demo_p_Not_In_Stock__c') && (used.get(k) || 0) < (capacity.get(k) || 0);
-                if (inTrunk) used.set(k, (used.get(k) || 0) + 1);
-            }
+            // submitted: the server's answer; open: the primed trunk rows (a reopened ESS's old flag is not used, the resubmit redoes it)
+            const inTrunk = open ? present.has(stockKey(owner, productId, lot, serial)) : !v('demo_p_Not_In_Stock__c');
             const reason = v('demo_p_Reason__c');
             const replenish = !!v('demo_p_Replenish__c');
             const noCharge = ctx.noChargeReasons.includes(reason);
@@ -294,7 +286,7 @@ export default class Demo_p_essHub extends LightningElement {
                 unknownProduct: product.catalogNumber === 'UNKNOWN',
                 lot, serial, ident: serial ? 'SN ' + serial : 'Lot ' + (lot || '-'), expiry: v('demo_p_Expiration_Date__c'),
                 reason, replenish, unitPrice: price, stockOwner: owner, stockLabel: ownerName || 'Trunk',
-                // "From Tara Mendez": the trunk the unit is taken from; lines not in TS Inventory show that label instead
+                // "From Tara Mendez": the trunk the unit is from (nothing is taken from it); lines not in TS Inventory show that label instead
                 fromLabel: inTrunk && ownerName ? 'From ' + ownerName : '',
                 ownTrunk: owner === ctx.ownerId, inTrunk,
                 approvalStatus: approvalStatus && approvalStatus !== 'Not Required' ? approvalStatus : null,

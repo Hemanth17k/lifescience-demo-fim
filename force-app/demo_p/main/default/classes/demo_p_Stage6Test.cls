@@ -113,8 +113,29 @@ private class demo_p_Stage6Test {
         System.assertEquals(2, [SELECT demo_p_Quantity__c FROM demo_p_Non_Serialized_Product__c WHERE demo_p_Lot_Number__c = 'LASP2408'].demo_p_Quantity__c);
     }
 
+    /** An ESS line on the TM's own ESS at A (the 2026-12-13 client sends no demo_p_Stock__c). */
+    static OrderItem essLine(Id orderId, String catalog, String lot, String serial, Id stockOwner) {
+        PricebookEntry e = [SELECT Id, UnitPrice FROM PricebookEntry WHERE Product2.demo_p_Catalog_Number__c = :catalog AND Pricebook2Id = :Test.getStandardPricebookId()];
+        n++;
+        return new OrderItem(OrderId = orderId, PricebookEntryId = e.Id, Quantity = 1, UnitPrice = e.UnitPrice, demo_p_Lot_Number__c = lot, demo_p_Serial_Number__c = serial,
+                             demo_p_Stock_Owner__c = stockOwner, demo_p_Replenish__c = false, demo_p_Client_Key__c = 's6-ess-' + n + '-' + Crypto.getRandomInteger());
+    }
+    static Id openEssAtA() {
+        Id essId = demo_p_EssCreateController.createEss([SELECT Id FROM Account WHERE demo_p_Hospital_Code__c = 'HOSP-A'].Id, new List<Id>());
+        demo_p_EssService.ensureOrders(new Set<Id>{ essId }); // demo_p_EssOrderJob's work, now (the Order comes after the create)
+        return essId;
+    }
+    static demo_p_Scan_Line__c tallyRow(Id visitId, String lot, String serial) {
+        return [SELECT demo_p_Scanned__c, demo_p_Expected__c, demo_p_Accounted__c, demo_p_Diff__c FROM demo_p_Scan_Line__c
+                WHERE demo_p_Visit__c = :visitId AND demo_p_Row_Type__c = 'Tally' AND demo_p_Lot_Number__c = :lot AND demo_p_Serial_Number__c = :serial];
+    }
+
+    /**
+     * Before 2026-12-13 an ESS submit took the unit (quantity -1) and linked the stock row; lines like that keep their link and
+     * Accounted still explains them: the coil is counted, then used on an ESS before the audit is submitted (old submit simulated).
+     */
     @IsTest
-    static void trunkAuditAccountsForEssUse() {
+    static void trunkAuditAccountsForOldEssUse() {
         User tm = u('dptm');
         Id trunk = loc('TM Trunk - Tara Mendez');
         Id visitId = demo_p_AuditService.create(trunk, null, null, null);
@@ -122,29 +143,68 @@ private class demo_p_Stage6Test {
         System.assertEquals(tm.Id, audit(visitId).VisitorId);
         System.assertEquals('Trunk', audit(visitId).demo_p_Audit_Type__c);
         demo_p_Non_Serialized_Product__c coil = [SELECT Id FROM demo_p_Non_Serialized_Product__c WHERE demo_p_Serial_Number__c = 'SNCOIL0001'];
+        OrderItem used;
         System.runAs(tm) {
             insert new List<demo_p_Scan_Line__c>{
                 scan(visitId, 'DP-ASP6F', 'LASP2401', null, 3), scan(visitId, 'DP-MC021', 'LMC2402', null, 2),
                 scan(visitId, 'DP-COIL3', null, 'SNCOIL0001', 1), scan(visitId, 'DP-THROMB', null, 'SNTH0001', 1),
                 scan(visitId, 'DP-GS8F', 'LGS2403', null, 4), scan(visitId, 'DP-GS8F', 'LGS2311', null, 1) };
-            // the counted coil is then used on an ESS (taken from that stock row) before the audit is submitted
-            Id essId = demo_p_EssCreateController.createEss([SELECT Id FROM Account WHERE demo_p_Hospital_Code__c = 'HOSP-A'].Id, new List<Id>());
-            demo_p_EssService.ensureOrders(new Set<Id>{ essId }); // demo_p_EssOrderJob's work, now (the Order comes after the create)
-            Id orderId = [SELECT demo_p_Order__c FROM Visit WHERE Id = :essId].demo_p_Order__c;
-            PricebookEntry e = [SELECT Id, UnitPrice FROM PricebookEntry WHERE Product2.demo_p_Catalog_Number__c = 'DP-COIL3' AND Pricebook2Id = :Test.getStandardPricebookId()];
-            insert new OrderItem(OrderId = orderId, PricebookEntryId = e.Id, Quantity = 1, UnitPrice = e.UnitPrice, demo_p_Serial_Number__c = 'SNCOIL0001',
-                                 demo_p_Stock__c = coil.Id, demo_p_Stock_Owner__c = tm.Id, demo_p_Replenish__c = false, demo_p_Client_Key__c = 's6-ess-' + Crypto.getRandomInteger());
+            Id essId = openEssAtA();
+            used = essLine([SELECT demo_p_Order__c FROM Visit WHERE Id = :essId].demo_p_Order__c, 'DP-COIL3', null, 'SNCOIL0001', tm.Id);
+            insert used;
             update new Visit(Id = essId, demo_p_ESS_Status__c = 'Submitted');
-            update new Visit(Id = visitId, demo_p_Audit_Status__c = 'Submitted');
         }
-        System.assertEquals(0, [SELECT demo_p_Quantity__c FROM demo_p_Non_Serialized_Product__c WHERE Id = :coil.Id].demo_p_Quantity__c, 'ESS used the coil');
-        demo_p_Scan_Line__c row = [SELECT demo_p_Scanned__c, demo_p_Expected__c, demo_p_Accounted__c, demo_p_Diff__c FROM demo_p_Scan_Line__c
-                                   WHERE demo_p_Visit__c = :visitId AND demo_p_Row_Type__c = 'Tally' AND demo_p_Serial_Number__c = 'SNCOIL0001'];
+        System.assertEquals(1, [SELECT demo_p_Quantity__c FROM demo_p_Non_Serialized_Product__c WHERE Id = :coil.Id].demo_p_Quantity__c, 'the submit took nothing');
+        // what the submit did before 2026-12-13: take the unit and link the row
+        update new demo_p_Non_Serialized_Product__c(Id = coil.Id, demo_p_Quantity__c = 0);
+        demo_p_EssLock.withBypass(new List<OrderItem>{ new OrderItem(Id = used.Id, demo_p_Stock__c = coil.Id) });
+        System.runAs(tm) { update new Visit(Id = visitId, demo_p_Audit_Status__c = 'Submitted'); }
+        demo_p_Scan_Line__c row = tallyRow(visitId, null, 'SNCOIL0001');
         System.assertEquals(1, row.demo_p_Scanned__c);
         System.assertEquals(0, row.demo_p_Expected__c);
         System.assertEquals(-1, row.demo_p_Accounted__c);
         System.assertEquals(0, row.demo_p_Diff__c);
         System.assertEquals('Completed', audit(visitId).demo_p_Audit_Status__c);
+    }
+
+    /**
+     * 2026-12-13 (user decision): an ESS takes nothing from the trunk. A unit counted and then used on an ESS still matches
+     * (Expected keeps it, Accounted 0); a unit used before it was counted shows as missing (accepted by the user).
+     */
+    @IsTest
+    static void trunkAuditWithEssUseTakesNothing() {
+        User tm = u('dptm');
+        Id visitId = demo_p_AuditService.create(loc('TM Trunk - Tara Mendez'), null, null, null);
+        Id orderId;
+        System.runAs(tm) {
+            insert new List<demo_p_Scan_Line__c>{
+                scan(visitId, 'DP-ASP6F', 'LASP2401', null, 2),   // 3 in the trunk: one was used on the ESS before the count
+                scan(visitId, 'DP-MC021', 'LMC2402', null, 2),
+                scan(visitId, 'DP-COIL3', null, 'SNCOIL0001', 1), // counted, then used on the ESS
+                scan(visitId, 'DP-THROMB', null, 'SNTH0001', 1),
+                scan(visitId, 'DP-GS8F', 'LGS2403', null, 4), scan(visitId, 'DP-GS8F', 'LGS2311', null, 1) };
+            Id essId = openEssAtA();
+            orderId = [SELECT demo_p_Order__c FROM Visit WHERE Id = :essId].demo_p_Order__c;
+            insert new List<OrderItem>{ essLine(orderId, 'DP-COIL3', null, 'SNCOIL0001', tm.Id), essLine(orderId, 'DP-ASP6F', 'LASP2401', null, tm.Id) };
+            update new Visit(Id = essId, demo_p_ESS_Status__c = 'Submitted');
+            update new Visit(Id = visitId, demo_p_Audit_Status__c = 'Submitted');
+        }
+        for (OrderItem l : [SELECT demo_p_Stock__c, demo_p_Not_In_Stock__c FROM OrderItem WHERE OrderId = :orderId]) {
+            System.assert(l.demo_p_Stock__c == null && !l.demo_p_Not_In_Stock__c, 'in TS, no stock link');
+        }
+        System.assertEquals(1, [SELECT demo_p_Quantity__c FROM demo_p_Non_Serialized_Product__c WHERE demo_p_Serial_Number__c = 'SNCOIL0001'].demo_p_Quantity__c);
+        System.assertEquals(3, [SELECT demo_p_Quantity__c FROM demo_p_Non_Serialized_Product__c WHERE demo_p_Lot_Number__c = 'LASP2401'].demo_p_Quantity__c);
+        demo_p_Scan_Line__c coil = tallyRow(visitId, null, 'SNCOIL0001');
+        System.assertEquals(1, coil.demo_p_Scanned__c);
+        System.assertEquals(1, coil.demo_p_Expected__c, 'still expected: the ESS took nothing');
+        System.assertEquals(0, coil.demo_p_Accounted__c);
+        System.assertEquals(0, coil.demo_p_Diff__c);
+        demo_p_Scan_Line__c asp = tallyRow(visitId, 'LASP2401', null);
+        System.assertEquals(2, asp.demo_p_Scanned__c);
+        System.assertEquals(3, asp.demo_p_Expected__c);
+        System.assertEquals(0, asp.demo_p_Accounted__c);
+        System.assertEquals(-1, asp.demo_p_Diff__c, 'used before the count: missing');
+        System.assertEquals('Discrepancy', audit(visitId).demo_p_Audit_Status__c);
     }
 
     @IsTest

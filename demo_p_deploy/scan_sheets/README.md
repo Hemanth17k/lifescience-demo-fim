@@ -71,14 +71,14 @@ This is what `lwc/demo_p_scanLib` reads:
 
 If anything fails, the script stops and writes nothing.
 
-## Expected results when scanning (ESS > Add Products, as the rep; updated 2026-12-12, see `Docs/demo_p_Build/04_ESS.md` §4.8, §4.9)
+## Expected results when scanning (ESS > Add Products, as the rep; updated 2026-12-13, see `Docs/demo_p_Build/04_ESS.md` §4.8, §4.9, §4.16)
 
 | Scan | Result |
 | --- | --- |
-| Trunk line, not expired | Line shown at once (saved in the background), labelled **From <rep name>** and linked to the trunk stock row (`demo_p_Stock__c`, Replenish = true). Expiry comes from the barcode. |
+| Trunk line, not expired | Line shown at once (saved in the background), labelled **From <rep name>** (In TS Inventory), Replenish = true. Nothing is taken from the trunk and no stock row is linked (since 2026-12-13, `Docs/demo_p_Build/04_ESS.md` §4.16). Expiry comes from the barcode. |
 | Same serial twice | "Already on this ESS" error. A lot scanned twice gives a "Same lot again" warning and adds another unit. |
 | Trunk line, expired | Added like any other line. Today the ESS has **no** expiry warning. The Audit tally marks it "(expired)". |
 | Hospital consignment line | Added with the label "Not in TS Inventory", not replenished. In an Audit of that consignment location it matches the expected stock. |
 | Unknown GTIN / malformed | Not found: an "Unknown product (unmatched barcode)" line holding the barcode text. It is not listed on the Replenishment tab. In an Audit it is counted as an unknown row. |
 | Catalogue number only | The Add box opens and asks for that product's lot or serial number; Enter adds the line. |
-| Used-up trunk row (qty 0) | Added with the label "Not in TS Inventory", not replenished. |
+| Used-up trunk row (qty 0) | Since 2026-12-13: In TS Inventory (the lot / serial is in the trunk, any quantity counts), labelled **From <rep name>**. In an Audit of the trunk it is not expected stock (quantity 0), so it counts as extra. The generator checks both. |

@@ -1,6 +1,8 @@
 /**
  * demo_p lightweight FIM demo: barcode capture + GS1 parsing shared by ESS and Audit (Stages 4, 6).
  * No server calls: everything matches against data the Hub already primed (works offline).
+ * Stock matching differs (2026-12-13): Audit (matchStock, findStockByCode) only matches rows with quantity left; ESS
+ * (findStockInTrunks, findTrunkStockByCode) matches any row of the lot / serial, quantity 0 included.
  */
 import { getBarcodeScanner } from 'lightning/mobileCapabilities';
 
@@ -125,10 +127,20 @@ export function resolveScan(raw, catalog) {
     return { product: product || null, lot: p.lot, serial: p.serial, expiry: p.expiry, unknown: !product, raw: String(raw || '').trim() };
 }
 
-/** Finds the first stock row for product + serial (or lot) with quantity left. */
+/** Audit: finds the first stock row for product + serial (or lot) with quantity left. */
 export function matchStock(rows, productId, lot, serial) {
     const up = (x) => (x || '').toUpperCase();
     return (rows || []).find((r) => r.productId === productId && r.quantity > 0 &&
+        (serial ? up(r.serialNumber) === up(serial) : up(r.lotNumber) === up(lot))) || null;
+}
+
+/**
+ * ESS (2026-12-13, user decision): a stock row for product + serial (or lot), WHATEVER its quantity. "In TS Inventory"
+ * means the lot / serial is present in the trunk at all, a used-up row (quantity 0) included; an ESS line takes nothing.
+ */
+function presentRow(rows, productId, lot, serial) {
+    const up = (x) => (x || '').toUpperCase();
+    return (rows || []).find((r) => r.productId === productId &&
         (serial ? up(r.serialNumber) === up(serial) : up(r.lotNumber) === up(lot))) || null;
 }
 
@@ -139,35 +151,49 @@ function trunksFirst(trunks, preferOwnerId) {
 }
 
 /**
- * ESS: stock row for a known product + lot / serial in any primed trunk (preferred owner first).
+ * ESS: stock row for a known product + lot / serial in any primed trunk (preferred owner first), any quantity (presentRow).
  * Returns { row, trunk } or null. Audit doesn't use this.
  */
 export function findStockInTrunks(trunks, productId, lot, serial, preferOwnerId) {
     for (const t of trunksFirst(trunks, preferOwnerId)) {
-        const row = matchStock(t.rows, productId, lot, serial);
+        const row = presentRow(t.rows, productId, lot, serial);
         if (row) return { row, trunk: t };
     }
     return null;
 }
 
-/**
- * ESS manual add: a typed lot or serial number, product unknown. Serial numbers win over lots; preferred owner's trunk first.
- * Returns { row, trunk, isSerial } or null.
- */
-export function findStockByCode(trunks, code, preferOwnerId) {
+/** A typed lot or serial number, product unknown: serial numbers win over lots; preferred owner's trunk first. */
+function stockByCode(trunks, code, preferOwnerId, anyQuantity) {
     const up = (x) => (x || '').trim().toUpperCase();
     const c = up(code);
     if (!c) return null;
     const ordered = trunksFirst(trunks, preferOwnerId);
+    const usable = (r) => anyQuantity || r.quantity > 0;
     for (const t of ordered) {
-        const row = (t.rows || []).find((r) => r.quantity > 0 && r.serialNumber && up(r.serialNumber) === c);
+        const row = (t.rows || []).find((r) => usable(r) && r.serialNumber && up(r.serialNumber) === c);
         if (row) return { row, trunk: t, isSerial: true };
     }
     for (const t of ordered) {
-        const row = (t.rows || []).find((r) => r.quantity > 0 && !r.serialNumber && up(r.lotNumber) === c);
+        const row = (t.rows || []).find((r) => usable(r) && !r.serialNumber && up(r.lotNumber) === c);
         if (row) return { row, trunk: t, isSerial: false };
     }
     return null;
+}
+
+/**
+ * Audit "Add": a typed lot or serial number among rows with quantity left. Returns { row, trunk, isSerial } or null.
+ * (The ESS manual add uses findTrunkStockByCode.)
+ */
+export function findStockByCode(trunks, code, preferOwnerId) {
+    return stockByCode(trunks, code, preferOwnerId, false);
+}
+
+/**
+ * ESS manual add (2026-12-13): a typed lot or serial number in the primed trunks, any quantity (a used-up row is still
+ * "in TS Inventory"). Serial numbers win over lots; preferred owner's trunk first. Returns { row, trunk, isSerial } or null.
+ */
+export function findTrunkStockByCode(trunks, code, preferOwnerId) {
+    return stockByCode(trunks, code, preferOwnerId, true);
 }
 
 export function newKey() {

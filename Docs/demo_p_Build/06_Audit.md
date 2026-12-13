@@ -48,6 +48,8 @@ New / In Progress past demo_p_Due_Date__c ──scenario job──► No Scan Su
      - `Accounted` (ESS use, D16): a unit that was **scanned and then used on an ESS before the audit was submitted** is counted but no longer expected. So per key: `U` = ESS lines whose **`demo_p_Stock__c` is that stock row at this Location**, on ESSs submitted between `demo_p_First_Scan_On__c` and `demo_p_Submitted_On__c`, and `Accounted = − min(U, max(0, Scanned − Expected))`.
 
        A unit used *before* it was scanned is in neither Scanned nor Expected, so it needs nothing. Usually Accounted is 0. ESSs use trunk stock, so this only happens on trunk audits. Because it keys on the stock row, a unit taken with *Stock from: co-owner* counts on the **co-owner's** trunk audit.
+
+       **Since 2026-12-13 (ESS §4.16, user decision)** an ESS takes no unit and sets no `demo_p_Stock__c`, so only ESS lines from before that date still count here; for newer ESS use Accounted is 0. The tally code is unchanged. A unit counted and then used on an ESS stays in Expected and in Scanned (Diff 0). A unit used on an ESS **before** it was counted stays in Expected but isn't scanned: it shows as **missing** (Diff −1), and Back Office reconciles it with Recon. The user accepted this.
      - `Expected` is **not** recalculated (snapshot).
      - `Diff` is a formula field.
      - `Is_Expired` = expiry date has passed.
@@ -81,7 +83,7 @@ New / In Progress past demo_p_Due_Date__c ──scenario job──► No Scan Su
 
 - [ ] Hospital A consignment audit (Expected 2 items × 1): TM scans one of them plus an item not expected. Submit gives 3 tally rows: Diff 0, −1, +1; status `Discrepancy`; TM gets the result bell.
 - [ ] Office types Recon +1 on the missing item and −1 on the extra one, presses Run: `Completed`.
-- [ ] Trunk audit: scan a row, use that unit on an ESS, then submit the audit. That row has Accounted −1, Diff 0.
+- [ ] Trunk audit: scan a row, use that unit on an ESS, then submit the audit. That row has Accounted −1, Diff 0. *Since 2026-12-13 (ESS §4.16): Expected keeps the unit, Accounted 0, Diff 0; a unit used before the count shows Diff −1.*
 - [ ] Perfect count goes straight to `Completed`.
 - [ ] Expired item shows red.
 - [ ] Rep can't add scans after submit; Recon column not editable for reps.
@@ -95,7 +97,7 @@ New / In Progress past demo_p_Due_Date__c ──scenario job──► No Scan Su
 | Start | No Start button: the **first scan** (scan-line trigger, so also after an offline sync) moves New → In Progress and stamps First Scan On. | One step fewer for the rep; reliable timestamp for Accounted. |
 | Rep lock | `demo_p_AuditLock`: reps can only move New → In Progress → Submitted; no scan changes after submit; tally rows office-only. Office (`demo_p_Recon` / Back Office) and our services are exempt. | |
 | Tally rows | Same object as scans (`demo_p_Scan_Line__c`, Row Type = Tally), owned by the audit owner. Recon is saved through `demo_p_AuditTallyController.saveAndRun` (needs `demo_p_Recon`). | Reps can read their own result; only the office changes it. |
-| Accounted | ESS lines are matched by **stock row at the audited Location, any quantity** (a used-up row has quantity 0 and is not in the Expected snapshot). Window is inclusive: First Scan On ≤ ESS Submitted On ≤ audit Submitted On. | D28. |
+| Accounted | ESS lines are matched by **stock row at the audited Location, any quantity** (a used-up row has quantity 0 and is not in the Expected snapshot). Window is inclusive: First Scan On ≤ ESS Submitted On ≤ audit Submitted On. Since 2026-12-13 only ESS lines from before then have the stock link (ESS §4.16). | D28. |
 | Review | Client-side preview (missing / extra per item) + confirm dialog before submit. | |
 | Tally card | Shown once submitted; office types Recon, Diff updates live, **Save Recon & Run**. Reps see it read-only. The hub sends a page refresh on submit so the card appears at once. | |
 | Overdue | `demo_p_AuditService.sweepOverdue()` → No Scan Submitted (Stage 8's job calls it). | |

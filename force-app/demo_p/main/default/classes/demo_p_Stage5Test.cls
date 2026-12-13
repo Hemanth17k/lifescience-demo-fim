@@ -170,7 +170,7 @@ private class demo_p_Stage5Test {
         Visit v = [SELECT demo_p_ESS_Status__c, demo_p_Approval_Lines_Pending__c FROM Visit WHERE Id = :visitId];
         System.assertEquals(0, v.demo_p_Approval_Lines_Pending__c);
         System.assertEquals('Not Required', [SELECT demo_p_Approval_Status__c FROM OrderItem WHERE Order.demo_p_Visit__c = :visitId].demo_p_Approval_Status__c);
-        System.assert(sap(visitId).contains('stock not restored'));
+        System.assert(sap(visitId).contains('ESS discarded — trunk stock unchanged'), sap(visitId));
         // a discarded ESS has nothing left to decide
         System.runAs(u('dpad')) { System.assertEquals(false, demo_p_EssApprovalController.getPending(visitId).canDecide); }
     }

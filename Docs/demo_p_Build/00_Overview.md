@@ -21,9 +21,9 @@
 | D7 | Online / offline | TM, ATM and CS work **both online and offline**. ESS is **created online only** |
 | D8 | Stock model | Standard Location + ProductItem + custom object **Non Serialized Product** (`demo_p_Non_Serialized_Product__c`), holding lots and serials with expiry and quantity |
 | D9 | Stock ownership and sharing | TM, ATM and CS **each own a trunk**. Each hospital and its consignment stock is **owned by the TM**. Trunks and hospital stock are shared **Read** to the other members of the same hospital account teams |
-| D10 | Stock use | A unit comes off the trunk **at ESS submit** |
+| D10 | Stock use | ~~A unit comes off the trunk **at ESS submit**~~ Since 2026-12-13 (user decision, 04 §4.16): an ESS takes **nothing** from the trunk; the submit only checks that the lot / serial is in the stock owner's trunk (any quantity) |
 | D11 | Holds | **None.** Where the real system writes an integration log, the ESS shows a "Sent to SAP (simulated)" **panel line**; no log record is stored |
-| D12 | Not in trunk / unknown barcode | Line allowed and **marked**; no stock taken; not replenished |
+| D12 | Not in trunk / unknown barcode | Line allowed and **marked** *Not in TS Inventory* when no row of the stock owner's trunk has its lot / serial (any quantity, 2026-12-13); no stock taken. Replenished like any line since 2026-12-12, except the `UNKNOWN` product |
 | D13 | Approval | **Per line**, lightweight: approval fields on the ESS line + an AD decision screen on the ESS. **One email to the AD per ESS** |
 | D14 | Back office | PO Pending → PO Processed → ESS Closed; Discard. Replenishment ship / receive |
 | D15 | Replenishment | Product Request created; Submitted → In transit → Received; Received adds stock to the trunk |
@@ -39,7 +39,7 @@
 | D25 | PO Pending during approval | Allowed; approval only affects replenishment |
 | D26 | Shared trunks offline | Trunks shared read-only with a rep are downloaded through the **offline (cacheable) controller**, so they're available offline once the screen has been opened online |
 | D27 | Audit and stock | An audit **never changes stock**; Recon only explains differences |
-| D28 | Accounted | Covers a unit **scanned and then used on an ESS before the audit was submitted**: `Accounted = −min(ESS use, max(0, Scanned − Expected))`. Usually 0 |
+| D28 | Accounted | Covers a unit **scanned and then used on an ESS before the audit was submitted**: `Accounted = −min(ESS use, max(0, Scanned − Expected))`. Usually 0. Only ESS lines from before 2026-12-13 have the stock link it needs, so newer ESS use gives 0 (04 §4.16) |
 
 ### 0.1 Defaults chosen without an interview answer (marked **(assumed)** in the stage files)
 

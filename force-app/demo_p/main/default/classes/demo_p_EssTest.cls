@@ -68,14 +68,18 @@ private class demo_p_EssTest {
         System.runAs(tm) { update new Visit(Id = visitId, demo_p_ESS_Status__c = 'Submitted'); }
         Test.stopTest();
 
-        System.assertEquals(2, qty('LASP2401'), 'TM trunk row -1');
-        System.assertEquals(0, qty('SNCOIL0001'));
-        System.assertEquals(1, qty('LMC2406'), 'CS trunk row -1');
+        // 2026-12-13: an ESS takes nothing from the trunks (seeded 3, 1, 2)
+        System.assertEquals(3, qty('LASP2401'), 'TM trunk row unchanged');
+        System.assertEquals(1, qty('SNCOIL0001'));
+        System.assertEquals(2, qty('LMC2406'), 'CS trunk row unchanged');
         Map<String, OrderItem> byLot = new Map<String, OrderItem>();
-        for (OrderItem l : [SELECT demo_p_Lot_Number__c, demo_p_Serial_Number__c, UnitPrice, demo_p_Approval_Status__c, demo_p_Not_In_Stock__c, demo_p_Replenish__c
-                            FROM OrderItem WHERE OrderId = :v.demo_p_Order__c]) {
+        for (OrderItem l : [SELECT demo_p_Lot_Number__c, demo_p_Serial_Number__c, UnitPrice, demo_p_Approval_Status__c, demo_p_Not_In_Stock__c, demo_p_Replenish__c,
+                                   demo_p_Stock__c FROM OrderItem WHERE OrderId = :v.demo_p_Order__c]) {
             byLot.put(l.demo_p_Serial_Number__c != null ? l.demo_p_Serial_Number__c : l.demo_p_Lot_Number__c, l);
+            System.assertEquals(null, l.demo_p_Stock__c, 'no stock link');
         }
+        System.assert(!byLot.get('LASP2401').demo_p_Not_In_Stock__c && !byLot.get('SNCOIL0001').demo_p_Not_In_Stock__c, 'in the TM trunk');
+        System.assert(!byLot.get('LMC2406').demo_p_Not_In_Stock__c, 'in the co-owner (stock owner) trunk');
         System.assertEquals(0, byLot.get('SNCOIL0001').UnitPrice);
         System.assertEquals('Pending', byLot.get('SNCOIL0001').demo_p_Approval_Status__c);
         System.assert(byLot.get('RAWBARCODE123').demo_p_Not_In_Stock__c);
@@ -155,6 +159,109 @@ private class demo_p_EssTest {
         for (ProductRequestLineItem i : items) System.assertEquals(tmTrunk, i.Parent.DestinationLocationId);
         String log = [SELECT demo_p_SAP_Log__c FROM Visit WHERE Id = :visitId].demo_p_SAP_Log__c;
         System.assert(!log.contains('no trunk'), log);
+    }
+
+    static demo_p_Non_Serialized_Product__c stockRow(Id location, String catalog, String lot, String serial, Integer quantity) {
+        return new demo_p_Non_Serialized_Product__c(demo_p_Location__c = location, demo_p_Product__c = pbe(catalog).Product2Id, demo_p_Lot_Number__c = lot,
+            demo_p_Serial_Number__c = serial, demo_p_Quantity__c = quantity, demo_p_Expiration_Date__c = Date.today().addDays(200));
+    }
+
+    /**
+     * 2026-12-13 (user decision): "In TS Inventory" = the stock owner's trunk has a stock row for the product + lot / serial,
+     * whatever its quantity. No capacity rule, nothing taken from the trunk, no stock link.
+     */
+    @IsTest
+    static void inTsMeansPresentAndNothingIsTaken() {
+        User tm = u('dptm');
+        Id tmTrunk = demo_p_ReplenishmentService.trunksByRep(new Set<Id>{ tm.Id }).get(tm.Id);
+        insert new List<demo_p_Non_Serialized_Product__c>{
+            stockRow(tmTrunk, 'DP-ASP6F', 'ZZQTY0', null, 0),        // used up
+            stockRow(tmTrunk, 'DP-GS8F', 'ZZQTY1', null, 1),         // one unit left
+            stockRow(tmTrunk, 'DP-COIL3', null, 'ZZSNQTY0', 0) };    // used-up serial
+        Id visitId;
+        System.runAs(tm) {
+            visitId = demo_p_EssCreateController.createEss(hosp('HOSP-A'), new List<Id>());
+            demo_p_EssService.ensureOrders(new Set<Id>{ visitId }); // demo_p_EssOrderJob's work, now
+        }
+        Id orderId = [SELECT demo_p_Order__c FROM Visit WHERE Id = :visitId].demo_p_Order__c;
+        System.runAs(tm) {
+            // the hub gets the used-up rows too: offline it labels the lines from these primed rows
+            Set<String> primed = new Set<String>();
+            for (demo_p_EssController.Trunk t : demo_p_EssController.getEssContext(visitId).trunks) {
+                for (demo_p_EssController.StockRow s : t.rows) {
+                    primed.add((s.serialNumber != null ? s.serialNumber : s.lotNumber) + '=' + (s.quantity == null ? null : s.quantity.intValue()));
+                }
+            }
+            System.assert(primed.contains('ZZQTY0=0') && primed.contains('ZZSNQTY0=0') && primed.contains('ZZQTY1=1'), primed);
+            insert new List<OrderItem>{
+                line(orderId, 'DP-ASP6F', 'ZZQTY0', null, 'Invoice at Best Price - Charge', null),
+                line(orderId, 'DP-GS8F', 'ZZQTY1', null, 'Invoice at Best Price - Charge', null),
+                line(orderId, 'DP-GS8F', 'zzqty1', null, 'Invoice at Best Price - Charge', null),    // 2nd unit of the qty-1 lot (case ignored)
+                line(orderId, 'DP-COIL3', null, 'ZZSNQTY0', 'Invoice at Best Price - Charge', null),
+                line(orderId, 'DP-ASP6F', 'ZZABSENT', null, 'Invoice at Best Price - Charge', null), // in no trunk
+                line(orderId, 'DP-ASP6F', 'ZZQTY1', null, 'Invoice at Best Price - Charge', null),   // that lot is another product's
+                line(orderId, 'DP-MC021', 'LMC2406', null, 'Invoice at Best Price - Charge', null) }; // only in the CS trunk; stock owner = the rep
+        }
+        Test.startTest();
+        System.runAs(tm) { update new Visit(Id = visitId, demo_p_ESS_Status__c = 'Submitted'); }
+        Test.stopTest();
+
+        Map<String, List<OrderItem>> byCode = new Map<String, List<OrderItem>>();
+        for (OrderItem l : [SELECT Product2.demo_p_Catalog_Number__c, demo_p_Lot_Number__c, demo_p_Serial_Number__c, demo_p_Not_In_Stock__c,
+                                   demo_p_Stock__c, demo_p_Replenish__c, demo_p_Stock_Owner__c FROM OrderItem WHERE OrderId = :orderId]) {
+            String k = l.Product2.demo_p_Catalog_Number__c + '|' + (l.demo_p_Serial_Number__c != null ? l.demo_p_Serial_Number__c : l.demo_p_Lot_Number__c).toUpperCase();
+            if (!byCode.containsKey(k)) byCode.put(k, new List<OrderItem>());
+            byCode.get(k).add(l);
+            System.assertEquals(null, l.demo_p_Stock__c, 'no stock link: ' + k);
+            System.assertEquals(tm.Id, l.demo_p_Stock_Owner__c, 'stock owner stays: ' + k);
+            System.assert(l.demo_p_Replenish__c, 'replenished either way: ' + k);
+        }
+        System.assert(!byCode.get('DP-ASP6F|ZZQTY0')[0].demo_p_Not_In_Stock__c, 'a qty-0 lot is in TS');
+        System.assertEquals(2, byCode.get('DP-GS8F|ZZQTY1').size());
+        for (OrderItem l : byCode.get('DP-GS8F|ZZQTY1')) System.assert(!l.demo_p_Not_In_Stock__c, 'both units of a qty-1 lot are in TS');
+        System.assert(!byCode.get('DP-COIL3|ZZSNQTY0')[0].demo_p_Not_In_Stock__c, 'a qty-0 serial is in TS');
+        System.assert(byCode.get('DP-ASP6F|ZZABSENT')[0].demo_p_Not_In_Stock__c, 'an absent lot is not in TS');
+        System.assert(byCode.get('DP-ASP6F|ZZQTY1')[0].demo_p_Not_In_Stock__c, 'same lot, other product: not in TS');
+        System.assert(byCode.get('DP-MC021|LMC2406')[0].demo_p_Not_In_Stock__c, 'only the stock owner trunk counts');
+
+        System.assertEquals(0, qty('ZZQTY0'), 'quantities unchanged');
+        System.assertEquals(1, qty('ZZQTY1'));
+        System.assertEquals(0, qty('ZZSNQTY0'));
+        System.assertEquals(2, qty('LMC2406'));
+    }
+
+    /**
+     * Lines from before 2026-12-13 keep their stock link and the unit their submit took is not restored. A reopened ESS's
+     * resubmit takes nothing and leaves the link (the old submit's link and -1 are simulated).
+     */
+    @IsTest
+    static void resubmitKeepsOldLinksAndTakesNothing() {
+        User tm = u('dptm');
+        Id visitId;
+        System.runAs(tm) {
+            visitId = demo_p_EssCreateController.createEss(hosp('HOSP-A'), new List<Id>());
+            demo_p_EssService.ensureOrders(new Set<Id>{ visitId }); // demo_p_EssOrderJob's work, now
+        }
+        Id orderId = [SELECT demo_p_Order__c FROM Visit WHERE Id = :visitId].demo_p_Order__c;
+        OrderItem l = line(orderId, 'DP-ASP6F', 'LASP2401', null, 'Invoice at Best Price - Charge', null);
+        System.runAs(tm) { insert l; }
+        Test.startTest();
+        System.runAs(tm) { update new Visit(Id = visitId, demo_p_ESS_Status__c = 'Submitted'); }
+        demo_p_Non_Serialized_Product__c row = [SELECT Id FROM demo_p_Non_Serialized_Product__c WHERE demo_p_Lot_Number__c = 'LASP2401'];
+        System.assertEquals(3, qty('LASP2401'), 'the submit took nothing');
+        System.assertEquals(null, [SELECT demo_p_Stock__c FROM OrderItem WHERE Id = :l.Id].demo_p_Stock__c);
+        // what the submit did before 2026-12-13: link the row and take the unit
+        update new demo_p_Non_Serialized_Product__c(Id = row.Id, demo_p_Quantity__c = 2);
+        demo_p_EssLock.withBypass(new List<OrderItem>{ new OrderItem(Id = l.Id, demo_p_Stock__c = row.Id) });
+        // reopened (Back Office / admin) and submitted again
+        demo_p_EssLock.withBypass(new List<Visit>{ new Visit(Id = visitId, demo_p_ESS_Status__c = 'Incomplete') });
+        System.runAs(tm) { update new Visit(Id = visitId, demo_p_ESS_Status__c = 'Submitted'); }
+        Test.stopTest();
+
+        OrderItem after = [SELECT demo_p_Stock__c, demo_p_Not_In_Stock__c FROM OrderItem WHERE Id = :l.Id];
+        System.assertEquals(row.Id, after.demo_p_Stock__c, 'an old line keeps its link');
+        System.assert(!after.demo_p_Not_In_Stock__c);
+        System.assertEquals(2, qty('LASP2401'), 'not taken again, not restored');
     }
 
     /** A replenished line whose stock owner has no trunk is reported on the SAP panel, never dropped silently. */

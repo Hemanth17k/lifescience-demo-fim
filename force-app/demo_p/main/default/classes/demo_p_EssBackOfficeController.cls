@@ -1,7 +1,8 @@
 /**
  * demo_p lightweight FIM demo, Stage 5 §5.3: the Back Office action on an ESS.
  * Offers only the moves valid now: Submitted -> PO Pending -> PO Processed -> ESS Closed; Discard (demo_p_Admin) from any status.
- * Moving to PO Pending while lines wait for the AD is allowed (D25). Discard does not restore stock.
+ * Moving to PO Pending while lines wait for the AD is allowed (D25). Discard changes no stock (since 2026-12-13 an ESS takes no
+ * unit from a trunk; units taken by older ESSs are not put back).
  */
 public with sharing class demo_p_EssBackOfficeController {
 
@@ -79,7 +80,7 @@ public with sharing class demo_p_EssBackOfficeController {
             if (choice == 'PO_PENDING') { next = 'PO Pending'; sap = 'PO requested'; }
             else if (choice == 'PO_PROCESSED') { next = 'PO Processed'; sap = 'PO processed (SAP confirmation)'; }
             else if (choice == 'CLOSE') { next = 'ESS Closed'; sap = 'ESS closed by back office'; }
-            else { next = 'Discard'; sap = 'ESS discarded — stock not restored'; }
+            else { next = 'Discard'; sap = 'ESS discarded — trunk stock unchanged'; }
             Elevated el = new Elevated();
             Visit upd = new Visit(Id = v.Id, demo_p_ESS_Status__c = next,
                                   demo_p_SAP_Log__c = demo_p_EssService.appendSap(v.demo_p_SAP_Log__c, new List<String>{ sap }));
@@ -116,7 +117,7 @@ public with sharing class demo_p_EssBackOfficeController {
         if (status == 'PO Pending') res.add(new Choice('PO_PROCESSED', 'Mark PO Processed', 'SAP confirmed the purchase order.'));
         if (status == 'PO Processed') res.add(new Choice('CLOSE', 'Close ESS', 'Nothing more to do on this ESS.'));
         if (isAdmin() && status != 'Discard') {
-            Choice d = new Choice('DISCARD', 'Discard ESS', 'Stops this ESS. Lines waiting for the AD become Not Required. Stock taken from trunks is NOT put back.');
+            Choice d = new Choice('DISCARD', 'Discard ESS', 'Stops this ESS. Lines waiting for the AD become Not Required. Trunk stock is not changed.');
             d.destructive = true;
             res.add(d);
         }

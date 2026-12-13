@@ -34,7 +34,7 @@ Fill this in as each stage is checked.
 2. **Sharing (3 min)**: TM sees ATM's and CS's trunks read-only; ATM and CS don't see each other's. Remove ATM from B and refresh: B and TM's trunk are gone. Re-add.
 3. **ESS online (4 min)**: TM fills Monday's ESS at A and adds **CS as co-owner**.
    - Scan; a duplicate serial is blocked; one unit uses *Stock from: CS trunk*; one line is `Evaluation - No Charge` + replenish; submit.
-   - Results: stock −1 in both trunks, a PR to each trunk, SAP panel lines, the Back Office bell, the AD email. CS sees the ESS read-only.
+   - Results: trunk stock unchanged in both trunks (since 2026-12-13, 04 §4.16), a PR to each trunk, SAP panel lines, the Back Office bell, the AD email. CS sees the ESS read-only.
 4. **Per-line approval (2 min)**: AD opens the email link and approves one line, rejects one with a comment. Rep bell; PR for the approved line.
 5. **ESS offline (3 min)**: CS on the phone, airplane mode: ESS at A, unknown barcode, submit. Back online: *Submitted Offline*, *Not in trunk*, SAP panel.
 6. **Back office (2 min)**: PO Pending → PO Processed → Closed; ship → receive → new stock in the trunk + bell.

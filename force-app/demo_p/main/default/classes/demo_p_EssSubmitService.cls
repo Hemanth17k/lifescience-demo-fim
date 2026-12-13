@@ -1,6 +1,9 @@
 /**
  * demo_p lightweight FIM demo, Stage 4 §4.3 step 6: what happens when an ESS is submitted (live or after an offline sync).
- * without sharing: the rep only has Read on a co-owner's trunk but its stock must still go down.
+ * 2026-12-13 (user decision, 04_ESS.md §4.16): a line is "In TS Inventory" when its stock owner's trunk has a stock row for the
+ * product + serial (or lot), whatever the quantity. Nothing is taken from the trunk: no quantity goes down and the submit never
+ * writes demo_p_Stock__c (lines from before keep their link).
+ * without sharing: reads every row of a co-owner's trunk and writes the locked lines.
  */
 public without sharing class demo_p_EssSubmitService {
     @TestVisible static Integer emailsSent = 0;
@@ -9,58 +12,37 @@ public without sharing class demo_p_EssSubmitService {
         Map<Id, Visit> visits = new Map<Id, Visit>([SELECT Id, OwnerId, Owner.Name, AccountId, Account.Name, demo_p_SAP_Log__c, demo_p_Order__c
                                                     FROM Visit WHERE Id IN :visitIds]);
         List<OrderItem> lines = [SELECT Id, OrderId, Order.demo_p_Visit__c, Product2Id, Product2.Name, Product2.demo_p_Catalog_Number__c, UnitPrice, demo_p_Reason__c,
-                                 demo_p_Replenish__c, demo_p_Lot_Number__c, demo_p_Serial_Number__c, demo_p_Stock__c, demo_p_Stock_Owner__c
+                                 demo_p_Replenish__c, demo_p_Lot_Number__c, demo_p_Serial_Number__c, demo_p_Stock_Owner__c
                                  FROM OrderItem WHERE Order.demo_p_Visit__c IN :visitIds ORDER BY CreatedDate];
         Map<Id, Id> visitByOrder = new Map<Id, Id>();
-        Set<Id> owners = new Set<Id>();
+        Set<Id> owners = new Set<Id>(), products = new Set<Id>();
         for (OrderItem l : lines) {
             visitByOrder.put(l.OrderId, l.Order.demo_p_Visit__c);
             if (l.demo_p_Stock_Owner__c == null) l.demo_p_Stock_Owner__c = visits.get(l.Order.demo_p_Visit__c).OwnerId;
             owners.add(l.demo_p_Stock_Owner__c);
+            products.add(l.Product2Id);
         }
 
-        // 2. stock recheck in the stock owner's trunk, 3. consume
+        // 2. "In TS" check (2026-12-13): the stock owner's trunk has a row for the product + serial (or lot), any quantity
+        //    (a used-up row with quantity 0 counts; every line of a present lot is In TS). 3. No consume: nothing is taken.
         Map<Id, Id> trunkByRep = demo_p_ReplenishmentService.trunksByRep(owners);
-        Map<Id, demo_p_Non_Serialized_Product__c> rows = new Map<Id, demo_p_Non_Serialized_Product__c>(
-            [SELECT Id, demo_p_Location__c, demo_p_Product__c, demo_p_Lot_Number__c, demo_p_Serial_Number__c, demo_p_Quantity__c
-             FROM demo_p_Non_Serialized_Product__c WHERE demo_p_Location__c IN :trunkByRep.values() AND demo_p_Quantity__c > 0 ORDER BY demo_p_Expiration_Date__c]);
-        Map<String, List<demo_p_Non_Serialized_Product__c>> byKey = new Map<String, List<demo_p_Non_Serialized_Product__c>>();
-        for (demo_p_Non_Serialized_Product__c r : rows.values()) {
-            String k = key(r.demo_p_Location__c, r.demo_p_Product__c, r.demo_p_Lot_Number__c, r.demo_p_Serial_Number__c);
-            if (!byKey.containsKey(k)) byKey.put(k, new List<demo_p_Non_Serialized_Product__c>());
-            byKey.get(k).add(r);
+        Set<String> present = new Set<String>();
+        for (demo_p_Non_Serialized_Product__c r : [SELECT demo_p_Location__c, demo_p_Product__c, demo_p_Lot_Number__c, demo_p_Serial_Number__c
+                                                   FROM demo_p_Non_Serialized_Product__c
+                                                   WHERE demo_p_Location__c IN :trunkByRep.values() AND demo_p_Product__c IN :products]) {
+            present.add(key(r.demo_p_Location__c, r.demo_p_Product__c, r.demo_p_Lot_Number__c, r.demo_p_Serial_Number__c));
         }
-        Map<Id, demo_p_Non_Serialized_Product__c> touched = new Map<Id, demo_p_Non_Serialized_Product__c>();
         for (OrderItem l : lines) {
             Id trunk = trunkByRep.get(l.demo_p_Stock_Owner__c);
-            demo_p_Non_Serialized_Product__c hit = null;
-            demo_p_Non_Serialized_Product__c linked = l.demo_p_Stock__c == null ? null : rows.get(l.demo_p_Stock__c);
-            if (linked != null && linked.demo_p_Location__c == trunk && linked.demo_p_Quantity__c > 0
-                && key(trunk, l.Product2Id, l.demo_p_Lot_Number__c, l.demo_p_Serial_Number__c) == key(linked.demo_p_Location__c, linked.demo_p_Product__c, linked.demo_p_Lot_Number__c, linked.demo_p_Serial_Number__c)) {
-                hit = linked;
-            } else if (trunk != null) {
-                for (demo_p_Non_Serialized_Product__c r : byKey.containsKey(key(trunk, l.Product2Id, l.demo_p_Lot_Number__c, l.demo_p_Serial_Number__c))
-                        ? byKey.get(key(trunk, l.Product2Id, l.demo_p_Lot_Number__c, l.demo_p_Serial_Number__c)) : new List<demo_p_Non_Serialized_Product__c>()) {
-                    if (r.demo_p_Quantity__c > 0) { hit = r; break; }
-                }
-            }
-            if (hit == null) {
-                // not in the stock owner's trunk: still replenishable (to that trunk) when the rep asked for it (2026-12-12);
-                // only the UNKNOWN product (unmatched barcode) is never replenished: there is no real product to send
-                l.demo_p_Stock__c = null;
-                l.demo_p_Not_In_Stock__c = true;
-                if (l.Product2.demo_p_Catalog_Number__c == demo_p_EssService.UNKNOWN_CATALOG) l.demo_p_Replenish__c = false;
-            } else {
-                l.demo_p_Stock__c = hit.Id;
-                l.demo_p_Not_In_Stock__c = false;
-                hit.demo_p_Quantity__c -= 1;
-                touched.put(hit.Id, hit);
-            }
+            Boolean inTs = trunk != null && present.contains(key(trunk, l.Product2Id, l.demo_p_Lot_Number__c, l.demo_p_Serial_Number__c));
+            l.demo_p_Not_In_Stock__c = !inTs;
+            // not in the stock owner's trunk: still replenishable (to that trunk) when the rep asked for it (2026-12-12);
+            // only the UNKNOWN product (unmatched barcode) is never replenished: there is no real product to send
+            if (!inTs && l.Product2.demo_p_Catalog_Number__c == demo_p_EssService.UNKNOWN_CATALOG) l.demo_p_Replenish__c = false;
             // 4. price, 5. approval split
             if (demo_p_EssService.isNoCharge(l.demo_p_Reason__c)) l.UnitPrice = 0;
             l.demo_p_Approval_Status__c = (l.demo_p_Replenish__c && demo_p_EssService.NEEDS_APPROVAL.contains(l.demo_p_Reason__c)) ? 'Pending' : 'Not Required';
         }
-        update touched.values();
         demo_p_EssLock.withBypass(lines);
 
         // approver: the hospital's team member with role AD, else Back Office

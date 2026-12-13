@@ -89,9 +89,10 @@ public with sharing class demo_p_EssController {
             t.ownerId = l.demo_p_Rep__c; t.label = labelByOwner.get(l.demo_p_Rep__c); t.locationId = l.Id;
             trunkByLoc.put(l.Id, t);
         }
+        // every row, quantity 0 included (2026-12-13, user decision): "In TS Inventory" = the lot / serial is in the trunk at all
         for (demo_p_Non_Serialized_Product__c r : [SELECT Id, demo_p_Location__c, demo_p_Product__c, demo_p_Lot_Number__c, demo_p_Serial_Number__c,
                                                    demo_p_Expiration_Date__c, demo_p_Quantity__c FROM demo_p_Non_Serialized_Product__c
-                                                   WHERE demo_p_Location__c IN :trunkByLoc.keySet() AND demo_p_Quantity__c > 0 ORDER BY demo_p_Expiration_Date__c]) {
+                                                   WHERE demo_p_Location__c IN :trunkByLoc.keySet() ORDER BY demo_p_Expiration_Date__c]) {
             StockRow s = new StockRow();
             s.id = r.Id; s.productId = r.demo_p_Product__c; s.lotNumber = r.demo_p_Lot_Number__c; s.serialNumber = r.demo_p_Serial_Number__c;
             s.expirationDate = r.demo_p_Expiration_Date__c; s.quantity = r.demo_p_Quantity__c;
