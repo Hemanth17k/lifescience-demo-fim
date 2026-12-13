@@ -176,3 +176,27 @@ table.mx th.fld { background: var(--teal); }
 .ro { color: var(--ink); }
 .dim { color: var(--grey); }
 .nw { white-space: nowrap; }
+
+/* ---------- overview page ---------- */
+.ov { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 14px 16px; height: 482px; }
+.card { background: var(--card); border-radius: 8px; padding: 14px 18px 10px; border-top: 5px solid var(--navy); }
+.card.c-rep { border-top-color: var(--teal); }
+.card.c-bo { border-top-color: var(--purple); }
+.card .ch { display: flex; align-items: center; gap: 11px; margin-bottom: 9px; }
+.card .ic {
+  flex: none; width: 34px; height: 34px; border-radius: 50%; background: var(--navy);
+  display: flex; align-items: center; justify-content: center;
+}
+.card.c-rep .ic { background: var(--teal); }
+.card.c-bo .ic { background: var(--purple); }
+.card .ic svg { width: 21px; height: 21px; fill: none; stroke: #fff; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.card .ct { font-size: 16px; font-weight: bold; color: var(--navy); line-height: 19px; }
+.card .cs { font-size: 11.5px; color: var(--grey); line-height: 14px; }
+.card .cd { font-size: 13px; line-height: 17px; color: var(--navy); margin-bottom: 7px; }
+.card ul { margin: 0; padding: 0; list-style: none; }
+.card li { position: relative; padding-left: 14px; font-size: 12.5px; line-height: 17px; color: var(--ink); margin-bottom: 4.5px; }
+.card li::before { content: ""; position: absolute; left: 2px; top: 6px; width: 5px; height: 5px; border-radius: 50%; background: var(--navy); }
+.card.c-rep li::before { background: var(--teal); }
+.card.c-bo li::before { background: var(--purple); }
+.card li b { color: var(--navy); }
+.sec { font-size: 10.5px; font-weight: bold; letter-spacing: .06em; color: var(--teal); margin: 0 0 5px 2px; }

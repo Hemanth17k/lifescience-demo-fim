@@ -1,7 +1,7 @@
-// Builds out/FIM_End_to_End_and_Persona_Access_Accellor.pdf and out/doc_preview/page1..4.png from index.html.
+// Builds out/FIM_End_to_End_and_Persona_Access_Accellor.pdf and out/doc_preview/page1..5.png from index.html.
 // Usage (from any folder):  node "Docs/demo_p_Artifacts/build/doc/build.js"
 // Needs Google Chrome and playwright-core from demo_p_deploy/capture/node_modules.
-// assets/accellor-logo.png is a local copy of the Accellor logo used by the reference deck (not committed).
+// assets/accellor-logo.png is the Accellor logo used by the reference deck.
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -13,7 +13,7 @@ const PDF = path.join(OUT, 'FIM_End_to_End_and_Persona_Access_Accellor.pdf');
 const PREV = path.join(OUT, 'doc_preview');
 const { chromium } = require(path.join(ROOT, 'demo_p_deploy', 'capture', 'node_modules', 'playwright-core'));
 
-const PAGES = 4;
+const PAGES = 5;
 const W = 1056, H = 816;   // 11 x 8.5 in at 96 px/in
 
 (async () => {

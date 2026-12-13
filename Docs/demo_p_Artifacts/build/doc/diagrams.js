@@ -220,15 +220,15 @@
   const C = i => 158 + 123 * i;     // column centres; the lane label takes 0..88
   const BW = 104;                   // box width
 
-  /* ============ Page 1: ESS and replenishment ============ */
+  /* ============ Page 2: ESS and replenishment ============ */
   (function page1() {
-    const d = new Diagram('dg1', W, 446);
-    const rep = { y: 0, h: 90 }, sys = { y: 126, h: 204 }, bo = { y: 360, h: 86 };
+    const d = new Diagram('dg1', W, 540);
+    const rep = { y: 0, h: 104 }, sys = { y: 148, h: 244 }, bo = { y: 436, h: 104 };
     d.lane(0, rep.y, W, rep.h, '#1F8078', 'Rep', 'phone');
     d.lane(0, sys.y, W, sys.h, '#0A1F32', 'System', 'Salesforce');
     d.lane(0, bo.y, W, bo.h, '#5B45B5', 'Back Office', 'desktop');
 
-    const ry = rep.y + rep.h / 2, sy1 = sys.y + 55, sy2 = sys.y + 161, by = bo.y + bo.h / 2;
+    const ry = rep.y + rep.h / 2, sy1 = sys.y + 68, sy2 = sys.y + 184, by = bo.y + bo.h / 2;
     d.node('R1', C(0), ry, BW, 70, 'My Inventory', 'check the trunk');
     d.node('R2', C(1), ry, BW, 70, 'New ESS', 'hospital, date, <span class="nw">co-owners</span>');
     d.node('R3', C(2), ry, BW, 70, 'Add each unit used', 'type or scan the lot or serial');
@@ -256,7 +256,7 @@
     // rep chain
     ['R1', 'R2', 'R3', 'R4', 'R5', 'R6'].forEach((id, i, a) => { if (i) d.edge(a[i - 1], id, [d.R(a[i - 1]), d.L(id)]); });
     // submit drops into the System lane, back at its first column
-    const g1 = rep.y + rep.h + 22, g2 = rep.y + rep.h + 10;
+    const g1 = rep.y + rep.h + 28, g2 = rep.y + rep.h + 14;
     d.edge('R6', 'S1', [d.B('R6', -18), [C(5) - 18, g1], [C(0), g1], d.T('S1')],
       { label: 'submit, or sync when back online', at: [(C(0) + C(5)) / 2 - 10, g1] });
     d.edge('S1', 'S2', [d.R('S1'), d.L('S2')]);
@@ -278,25 +278,25 @@
     d.edge('B3', 'B4', [d.R('B3'), d.L('B4')]);
     // shipping and delivery back up to the phone, through the empty right end of the System lane
     d.edge('B3', 'R7', [d.T('B3', 34), [C(5) + 34, g2], [C(6) - 30, g2], d.B('R7', -30)],
-      { label: 'Shipped, Track link', at: [C(5) + 34, sys.y + 150] });
-    d.edge('B4', 'R7', [d.T('B4', 30), d.B('R7', 30)], { label: 'Delivered', at: [C(6) + 30, sys.y + 105] });
+      { label: 'Shipped, Track link', at: [C(5) + 34, sys.y + 172] });
+    d.edge('B4', 'R7', [d.T('B4', 30), d.B('R7', 30)], { label: 'Delivered', at: [C(6) + 30, sys.y + 120] });
     d.render();
   })();
 
-  /* ============ Page 2: audit flow ============ */
+  /* ============ Page 3: audit flow ============ */
   (function page2() {
-    const d = new Diagram('dg2', W, 344);
-    const rep = { y: 0, h: 58 }, sys = { y: 80, h: 170 }, bo = { y: 268, h: 76 };
+    const d = new Diagram('dg2', W, 476);
+    const rep = { y: 0, h: 72 }, sys = { y: 106, h: 236 }, bo = { y: 376, h: 100 };
     d.lane(0, rep.y, W, rep.h, '#1F8078', 'Rep', 'phone');
     d.lane(0, sys.y, W, sys.h, '#0A1F32', 'System', 'Salesforce');
     d.lane(0, bo.y, W, bo.h, '#5B45B5', 'Back Office', 'desktop');
-    const ry = rep.y + rep.h / 2, sy1 = sys.y + 52, sy2 = sys.y + 128, by = bo.y + bo.h / 2;
+    const ry = rep.y + rep.h / 2, sy1 = sys.y + 66, sy2 = sys.y + 168, by = bo.y + bo.h / 2;
 
-    d.node('R1', C(1), ry, BW, 50, 'Bell: Audit assigned', 'Open Audit');
-    d.node('R2', C(2), ry, BW, 50, 'Scan tab', 'type or scan, quantity per lot');
-    d.node('R3', C(3), ry, BW, 50, 'Discrepancy tab', 'missing and extra, preview');
-    d.node('R4', C(4), ry, BW, 50, 'Expiry tab', 'expired, expiring within 90 days');
-    d.node('R5', C(5), ry, BW, 50, 'Submit', 'no counts after this');
+    d.node('R1', C(1), ry, BW, 54, 'Bell: Audit assigned', 'Open Audit');
+    d.node('R2', C(2), ry, BW, 54, 'Scan tab', 'type or scan, quantity per lot');
+    d.node('R3', C(3), ry, BW, 54, 'Discrepancy tab', 'missing and extra, preview');
+    d.node('R4', C(4), ry, BW, 54, 'Expiry tab', 'expired, expiring within 90 days');
+    d.node('R5', C(5), ry, BW, 54, 'Submit', 'no counts after this');
 
     const sx1 = C(2) - 10, sx3 = C(4) + 16;   // nudged to give the diamond's arrows room
     d.node('S1', sx1, sy1, BW, 50, 'Snapshot the expected stock', 'build the tally');
@@ -307,16 +307,16 @@
     d.node('S7', C(4), sy2, BW, 46, 'Bell to rep', 'Audit result');
     d.node('S6', C(5), sy2, BW, 50, 'New PDF version', 'with Recon column');
 
-    d.node('B1', C(0), by, BW, 64, 'Locations → FIM Locations', 'a trunk or a consignment');
-    d.node('B2', C(1) + 12, by, 128, 64, 'Create Audit', 'assign to the owner, due in 7 days');
-    d.node('B3', C(3) - 12, by, 128, 64, 'Tally', 'Scanned, Expected, Accounted, Recon, Diff');
-    d.node('B4', C(4), by, BW, 64, 'Recon', 'explain each difference');
-    d.node('B5', C(5), by, BW, 64, 'Save Recon &amp; Run', '');
+    d.node('B1', C(0), by, BW, 66, 'Locations → FIM Locations', 'a trunk or a consignment');
+    d.node('B2', C(1) + 12, by, 128, 66, 'Create Audit', 'assign to the owner, due in 7 days');
+    d.node('B3', C(3) - 12, by, 128, 66, 'Tally', 'Scanned, Expected, Accounted, Recon, Diff');
+    d.node('B4', C(4), by, BW, 66, 'Recon', 'explain each difference');
+    d.node('B5', C(5), by, BW, 66, 'Save Recon &amp; Run', '');
 
     d.edge('B1', 'B2', [d.R('B1'), d.L('B2')]);
     d.edge('B2', 'R1', [d.T('B2', -12), d.B('R1')]);
     ['R1', 'R2', 'R3', 'R4', 'R5'].forEach((id, i, a) => { if (i) d.edge(a[i - 1], id, [d.R(a[i - 1]), d.L(id)]); });
-    const g1 = rep.y + rep.h + 11;
+    const g1 = rep.y + rep.h + 17;
     d.edge('R5', 'S1', [d.B('R5', -18), [C(5) - 18, g1], [sx1, g1], d.T('S1')],
       { label: 'submit, or sync when back online', at: [(sx1 + C(5)) / 2 + 4, g1] });
     d.edge('S1', 'S2', [d.R('S1'), d.L('S2')]);
@@ -331,15 +331,15 @@
     d.edge('B3', 'B4', [d.R('B3'), d.L('B4')]);
     d.edge('B4', 'B5', [d.R('B4'), d.L('B5')]);
     d.edge('B5', 'S6', [d.T('B5'), d.B('S6')], { bus: 'B5' });
-    const top = sys.y + 8;
+    const top = sys.y + 10;
     d.edge('B5', 'S2', [d.R('B5'), [C(6), by], [C(6), top], [C(3), top], d.T('S2')],
-      { bus: 'B5', label: 'recalculate', at: [C(6), sys.y + 110] });
+      { bus: 'B5', label: 'recalculate', at: [C(6), sys.y + 150] });
     d.render();
   })();
 
-  /* ============ Page 2: offline band ============ */
+  /* ============ Page 1: offline band ============ */
   (function offline() {
-    const d = new Diagram('dg2b', W, 128);
+    const d = new Diagram('dgOff', W, 128);
     d.band(0, 0, W, 128);
     const py = 10, ph = 108;
     // works offline (2 across)
@@ -370,7 +370,7 @@
     d.render();
   })();
 
-  /* ============ Page 3: persona access map ============ */
+  /* ============ Page 4: persona access map ============ */
   (function page3() {
     const d = new Diagram('dg3', W, 502, { allowedCrossings: 2 });
     const gx = 316, gw = 300, bx = gx + gw / 2, bw = 272;

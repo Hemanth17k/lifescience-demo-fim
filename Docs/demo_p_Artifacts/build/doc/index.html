@@ -20,12 +20,65 @@
   <img class="logo" src="assets/accellor-logo.png" alt="Accellor">
   <div class="head">
     <div class="kicker">OVERVIEW</div>
-    <div class="title">End-to-End flow: ESS and replenishment</div>
-    <div class="subtitle">The rep records the units on the phone; Salesforce checks, prices and logs them and raises the replacement request; back office processes the ESS and ships.</div>
+    <div class="title">Field Inventory at a glance</div>
+    <div class="subtitle">Two records carry the work: the ESS and the audit. Reps use the phone; back office uses the desktop.</div>
   </div>
-  <div class="body" style="top:148px"><div id="dg1"></div></div>
+  <div class="body" style="top:130px">
+    <div class="ov">
+      <div class="card c-rec">
+        <div class="ch"><span class="ic"><svg viewBox="0 0 24 24"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/><path d="M9.5 11h6M9.5 14.5h6M9.5 18h4"/></svg></span>
+          <div><div class="ct">What is an ESS?</div><div class="cs">Electronic sticker sheet</div></div></div>
+        <div class="cd">The record of the units used in one hospital case, made on the rep’s phone.</div>
+        <ul>
+          <li>One line per unit, typed or scanned by lot or serial number</li>
+          <li>Each line priced by its <b>reason for charge</b></li>
+          <li><b>Signed by the customer</b> on the phone, then submitted</li>
+          <li><b>ESS PDF</b> saved in Files and emailed to the rep and <span class="nw">co-owners</span></li>
+          <li><b>Replenishment:</b> a replacement goes back to the unit’s trunk</li>
+          <li>Each step is logged in <b>Sent to SAP</b> (SAP posting simulated in this demo)</li>
+        </ul>
+      </div>
+      <div class="card c-rec">
+        <div class="ch"><span class="ic"><svg viewBox="0 0 24 24"><rect x="6" y="5" width="12" height="16" rx="1.5"/><path d="M9.5 5V3.5h5V5"/><path d="M9 13.5l2 2 4-4.5"/></svg></span>
+          <div><div class="ct">What is an audit?</div><div class="cs">A stock count</div></div></div>
+        <div class="cd">A count of a trunk, or of a hospital’s consignment stock, against what Salesforce expects.</div>
+        <ul>
+          <li>Back office creates it on the location and assigns it to the owner</li>
+          <li>The rep counts on the phone: scan or type, quantity per lot</li>
+          <li>The <b>tally</b> lists missing, extra and expired items</li>
+          <li>Back office explains each difference with <b>Recon</b>; an audit never changes stock</li>
+          <li><b>Audit Report PDF</b> saved in Files and emailed; saved again after Recon</li>
+        </ul>
+      </div>
+      <div class="card c-rep">
+        <div class="ch"><span class="ic"><svg viewBox="0 0 24 24"><rect x="7.5" y="2.5" width="9" height="19" rx="2"/><path d="M11 18.5h2"/></svg></span>
+          <div><div class="ct">The rep · phone</div><div class="cs">Territory Manager, Associate TM, Clinical Specialist</div></div></div>
+        <ul>
+          <li><b>My Inventory:</b> their own trunk</li>
+          <li><b>Hospital Inventory:</b> consignment stock at their hospitals</li>
+          <li><b>New ESS:</b> add lines, choose replenishment, sign and submit</li>
+          <li><b>My Delivery:</b> track each replacement, Requested → Shipped → Delivered</li>
+          <li>Open and count the <b>audits assigned</b> to them</li>
+          <li><b>Bell notifications:</b> audit assigned, audit result, replenishment received</li>
+        </ul>
+      </div>
+      <div class="card c-bo">
+        <div class="ch"><span class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M9 20h6M12 16v4"/></svg></span>
+          <div><div class="ct">Back office · desktop</div><div class="cs">Processes ESSs, ships replacements, runs audits</div></div></div>
+        <ul>
+          <li>Find <b>submitted ESSs</b> in the Visits list views</li>
+          <li><b>Back Office action:</b> PO Pending, PO Processed, Ship with tracking, Receive, Close ESS</li>
+          <li><b>Discard ESS,</b> for back-office admins only</li>
+          <li><b>Locations:</b> open a trunk or a consignment and <b>Create Audit</b></li>
+          <li>Read the <b>tally</b>, Recon each difference, <b>Save Recon &amp; Run</b></li>
+          <li><b>Audit Report PDF,</b> saved again with the Recon column</li>
+        </ul>
+      </div>
+    </div>
+  </div>
   <div class="lower">
-    <div class="run"><span class="rh">IN THE DEMO RUN</span><b>ESS 00002343</b> at Northgate General · 2 units: one from Tara Mendez’s trunk, one from the hospital’s shelf (Not in TS Inventory) · total charge <b>$1,350.00</b> · 1 replenishment request (<b>PR-0621</b>) with 2 units · sample tracking number <b>794600151213</b>.</div>
+    <div class="sec">ON THE PHONE: OFFLINE AND ONLINE</div>
+    <div id="dgOff"></div>
   </div>
   <div class="foot"><span>Field Inventory flow diagrams</span><span>1</span></div>
 </section>
@@ -36,11 +89,26 @@
   <img class="logo" src="assets/accellor-logo.png" alt="Accellor">
   <div class="head">
     <div class="kicker">OVERVIEW</div>
+    <div class="title">End-to-End flow: ESS and Replenishment</div>
+    <div class="subtitle">The rep records the units on the phone; Salesforce checks, prices and logs them and raises the replacement request; back office processes the ESS and ships.</div>
+  </div>
+  <div class="body" style="top:148px"><div id="dg1"></div></div>
+  <div class="body" style="top:702px">
+    <div class="run"><span class="rh">IN THE DEMO RUN</span><b>ESS 00002343</b> at Northgate General · 2 units: one from Tara Mendez’s trunk, one from the hospital’s shelf (Not in TS Inventory) · total charge <b>$1,350.00</b> · 1 replenishment request (<b>PR-0621</b>) with 2 units · sample tracking number <b>794600151213</b>.</div>
+  </div>
+  <div class="foot"><span>Field Inventory flow diagrams</span><span>2</span></div>
+</section>
+
+<!-- ======================= PAGE 3 ======================= -->
+<section class="page" id="p3">
+  <div class="bar"></div>
+  <img class="logo" src="assets/accellor-logo.png" alt="Accellor">
+  <div class="head">
+    <div class="kicker">OVERVIEW</div>
     <div class="title">End-to-End flow: Audit</div>
     <div class="subtitle">Back office asks for a count; the rep counts on the phone; Salesforce compares; back office explains each difference. An audit never changes stock.</div>
   </div>
   <div class="body" style="top:144px"><div id="dg2"></div></div>
-  <div class="body" style="top:498px"><div id="dg2b"></div></div>
   <div class="lower split">
     <ol class="notes">
       <li>Diff = Scanned + Accounted + Recon − Expected. Expected is the stock at submit. Accounted only applies to ESSs submitted.</li>
@@ -49,11 +117,11 @@
     </ol>
     <div class="run"><span class="rh">IN THE DEMO RUN</span><b>Audit 00002344</b> on TM Trunk - Tara Mendez · <b>13</b> units counted, <b>13</b> expected · 1 missing (Microcatheter 021, used on the ESS) · 1 extra (Aspiration Catheter 6F from the Northgate consignment) · 1 expired (Guide Sheath 8F) · Discrepancy, then Recon <b>+1 / −1</b> → <b>Completed</b>; the report is saved again as version 2.</div>
   </div>
-  <div class="foot"><span>Field Inventory flow diagrams</span><span>2</span></div>
+  <div class="foot"><span>Field Inventory flow diagrams</span><span>3</span></div>
 </section>
 
-<!-- ======================= PAGE 3 ======================= -->
-<section class="page" id="p3">
+<!-- ======================= PAGE 4 ======================= -->
+<section class="page" id="p4">
   <div class="bar"></div>
   <img class="logo" src="assets/accellor-logo.png" alt="Accellor">
   <div class="head">
@@ -71,11 +139,11 @@
       <li>The admin (system administrator) sets up users, teams and data in the demo; they have no daily task, so the map draws no access lines for them.</li>
     </ol>
   </div>
-  <div class="foot"><span>Field Inventory flow diagrams</span><span>3</span></div>
+  <div class="foot"><span>Field Inventory flow diagrams</span><span>4</span></div>
 </section>
 
-<!-- ======================= PAGE 4 ======================= -->
-<section class="page" id="p4">
+<!-- ======================= PAGE 5 ======================= -->
+<section class="page" id="p5">
   <div class="bar"></div>
   <img class="logo" src="assets/accellor-logo.png" alt="Accellor">
   <div class="head">
@@ -119,7 +187,7 @@
       <li>Demo users: Tara Mendez (TM), Alex Turner (ATM), Casey Shah (CS), Jordan Price (Back Office). The admin only sets up users and data and has no column. All data is synthetic.</li>
     </ol>
   </div>
-  <div class="foot"><span>Field Inventory flow diagrams</span><span>4</span></div>
+  <div class="foot"><span>Field Inventory flow diagrams</span><span>5</span></div>
 </section>
 
 <script src="diagrams.js"></script>
