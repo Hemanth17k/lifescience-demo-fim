@@ -17,6 +17,7 @@ public without sharing class demo_p_VisitTriggerHandler {
             if (Trigger.isBefore && Trigger.isUpdate) {
                 demo_p_EssLock.checkVisits(ess, olds);
                 demo_p_EssService.requireOrderOnSubmit(ess, olds);
+                demo_p_EssPdfJob.clearSignatureOnReopen(ess, olds); // reopened: the old signature doesn't carry over
             }
             if (Trigger.isAfter && Trigger.isInsert) {
                 // the Order is made right after this request (2026-12-13): saving it runs three managed packages' Order triggers
@@ -31,6 +32,7 @@ public without sharing class demo_p_VisitTriggerHandler {
                     if (v.demo_p_ESS_Status__c == 'Submitted' && demo_p_EssService.OPEN.contains(o.demo_p_ESS_Status__c)) submitted.add(v.Id);
                 }
                 if (!submitted.isEmpty()) demo_p_EssSubmitService.submit(submitted);
+                demo_p_EssPdfJob.deleteSignaturesOnReopen(ess, olds);
             }
         }
         if (!audits.isEmpty()) demo_p_AuditHooks.run(audits, olds);

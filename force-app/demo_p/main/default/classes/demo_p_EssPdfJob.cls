@@ -8,10 +8,10 @@
  *  2. saves it as a ContentVersion with FirstPublishLocationId = the visit (Files on the Visit pages);
  *  3. emails it to the visit owner and the co-owners (demo_p_ESS_Co_Owner__c users) and logs the sent email, with the PDF,
  *     on the visit's Activity timeline (demo_p_EmailLog: emails to users can't be saved as activities by sendEmail);
- *  4. once the visit has the PDF of this submission, deletes the signature file(s) ("Signature_ESS-<number>.png") and
- *     clears demo_p_Signature__c (user request 2026-12-13: the signature image is kept in the PDF only). Signed By,
- *     Signer Title and Signed On stay, so the screens and a later render still show who signed. A failed PDF keeps the
- *     signature, so a retry can still render it;
+ *  4. once the visit has the PDF of this submission, hard-deletes the signature file(s) ("Signature_ESS-<number>.png",
+ *     also out of the Recycle Bin) and clears demo_p_Signature__c (user request 2026-12-13: the signature image is kept
+ *     in the PDF only). Signed By, Signer Title and Signed On stay, so the screens and a later render still show who
+ *     signed. A failed PDF keeps the signature, so a retry can still render it;
  *  5. writes one line per outcome to the visit's SAP panel text (demo_p_SAP_Log__c), e.g. a failed email.
  * Never throws: every existing test that submits inside startTest / stopTest runs this job.
  * Idempotent: a visit that already has an ESS PDF created at or after its demo_p_Submitted_On__c is skipped,
@@ -144,7 +144,42 @@ public without sharing class demo_p_EssPdfJob implements Queueable, Database.All
         }
     }
 
-    /** Deletes the signature PNG files on these visits (they are in the PDF now). A failure is a SAP line; never throws. */
+    /**
+     * A reopened ESS (status back to New / Incomplete from a submitted status: Back Office or an admin editing the status;
+     * the app has no reopen button) must not carry the old signature to the next submit: before update, the four signature
+     * fields are cleared, so the next PDF says "Not signed" unless the rep signs again.
+     */
+    public static void clearSignatureOnReopen(List<Visit> visits, Map<Id, Visit> olds) {
+        for (Visit v : visits) {
+            if (!reopened(v, olds)) continue;
+            v.demo_p_Signature__c = null;
+            v.demo_p_Signed_By__c = null;
+            v.demo_p_Signer_Title__c = null;
+            v.demo_p_Signed_On__c = null;
+        }
+    }
+
+    /** After update: hard-deletes a reopened ESS's leftover signature files. Never throws (a failure is only logged). */
+    public static void deleteSignaturesOnReopen(List<Visit> visits, Map<Id, Visit> olds) {
+        Map<Id, List<String>> notes = new Map<Id, List<String>>();
+        for (Visit v : visits) if (reopened(v, olds)) notes.put(v.Id, new List<String>());
+        if (notes.isEmpty()) return;
+        deleteSignatureFiles(notes.keySet(), notes);
+        for (Id vId : notes.keySet()) {
+            if (!notes.get(vId).isEmpty()) System.debug(LoggingLevel.WARN, 'demo_p reopened ESS ' + vId + ': ' + String.join(notes.get(vId), ' | '));
+        }
+    }
+
+    @TestVisible static Boolean reopened(Visit v, Map<Id, Visit> olds) {
+        Visit o = olds == null ? null : olds.get(v.Id);
+        return o != null && String.isNotBlank(o.demo_p_ESS_Status__c) && !demo_p_EssService.OPEN.contains(o.demo_p_ESS_Status__c)
+            && demo_p_EssService.OPEN.contains(v.demo_p_ESS_Status__c);
+    }
+
+    /**
+     * Hard-deletes the signature PNG files on these visits (they are in the PDF now): delete, then out of the Recycle Bin.
+     * A failure is a note for the SAP panel; never throws.
+     */
     @TestVisible static void deleteSignatureFiles(Set<Id> visitIds, Map<Id, List<String>> notes) {
         if (visitIds.isEmpty()) return;
         try {
@@ -158,11 +193,29 @@ public without sharing class demo_p_EssPdfJob implements Queueable, Database.All
             if (visitByDoc.isEmpty()) return;
             List<Id> docs = new List<Id>(visitByDoc.keySet());
             List<Database.DeleteResult> res = Database.delete(docs, false);
+            List<Id> deleted = new List<Id>();
             for (Integer i = 0; i < res.size(); i++) {
-                if (!res[i].isSuccess()) notes.get(visitByDoc.get(docs[i])).add('Signature file not deleted (' + res[i].getErrors()[0].getMessage().left(80) + ')');
+                if (res[i].isSuccess()) deleted.add(docs[i]);
+                else notes.get(visitByDoc.get(docs[i])).add('Signature file not deleted (' + res[i].getErrors()[0].getMessage().left(80) + ')');
             }
+            emptyRecycleBin(deleted, visitByDoc, notes);
         } catch (Exception e) {
             for (Id vId : visitIds) notes.get(vId).add('Signature file not deleted (' + e.getMessage().left(80) + ')');
+        }
+    }
+
+    /** Hard delete: the deleted signature files out of the Recycle Bin. A failure is a note; never throws. */
+    static void emptyRecycleBin(List<Id> docs, Map<Id, Id> visitByDoc, Map<Id, List<String>> notes) {
+        if (docs.isEmpty()) return;
+        try {
+            List<Database.EmptyRecycleBinResult> res = Database.emptyRecycleBin(docs);
+            for (Integer i = 0; i < res.size(); i++) {
+                if (!res[i].isSuccess()) notes.get(visitByDoc.get(docs[i])).add('Signature file not removed from the Recycle Bin (' + res[i].getErrors()[0].getMessage().left(80) + ')');
+            }
+        } catch (Exception e) {
+            Set<Id> vIds = new Set<Id>();
+            for (Id d : docs) vIds.add(visitByDoc.get(d));
+            for (Id vId : vIds) notes.get(vId).add('Signature file not removed from the Recycle Bin (' + e.getMessage().left(80) + ')');
         }
     }
 

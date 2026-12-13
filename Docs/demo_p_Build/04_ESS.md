@@ -472,7 +472,7 @@ Tests: `demo_p_AuditPdfTest` (approval + PDF email logged on an ESS; the logger'
 ## 4.15 Signature image removed after the PDF (2026-12-13, built, not deployed yet)
 
 User request: the ESS signature is deleted once the PDF is made. `demo_p_EssPdfJob`, after the PDF of this submission is saved:
-- deletes the signature file(s) on the visit (`Signature_ESS-<number>.png`, the ContentDocument);
+- hard-deletes the signature file(s) on the visit (`Signature_ESS-<number>.png`, the ContentDocument): delete, then `Database.emptyRecycleBin` (user decision 2026-12-13); a Recycle Bin failure is a SAP line ("Signature file not removed from the Recycle Bin (…)");
 - clears `demo_p_Signature__c` (the PNG data URL), in the same bypassed Visit update as the SAP lines (the ESS is locked after submit);
 - keeps `demo_p_Signed_By__c`, `demo_p_Signer_Title__c`, `demo_p_Signed_On__c`.
 
@@ -483,4 +483,11 @@ What a submitted ESS shows afterwards:
 - Desktop page: Signed By, Signer Title, Signed On fields; the signature field is not on the page or the layouts.
 - ESS PDF (`demo_p_EssPdfController`): *signed* now means a signer name; the image only shows while the PNG and its file exist. A later render shows name, title and date without the image, never "Not signed".
 
-Tests: `demo_p_EssPdfTest` (signature removed after the PDF; kept when the render fails, removed by the retry; leftover removed by the next run; a delete that fails is a note).
+**Reopen clears the signature (user decision 2026-12-13).** The app has no reopen button; an ESS is reopened when Back Office or an admin (exempt from the lock) sets the status back to New / Incomplete from a submitted status (record page, list view or a data tool), or our own code does with the bypass. Any such change, in `demo_p_VisitTriggerHandler` → `demo_p_EssPdfJob`:
+- before update: clears Signed By, Signer Title, Signed On and `demo_p_Signature__c`, so the resubmitted PDF says "Not signed" unless the rep signs again;
+- after update: hard-deletes any leftover `Signature_ESS-*.png` file (as the user who reopened; a failure only goes to the debug log, and the next PDF run removes it).
+Line approval / rejection does not reopen an ESS (it changes lines only), and Back Office's steps only move forward (PO Pending, PO Processed, Closed, Discard).
+
+**Backfill (after the release):** `demo_p_deploy/purge_old_signatures.apex`, `DRY_RUN = true` by default. For every submitted ESS that already has the PDF of its current submission it hard-deletes the `Signature_ESS-*.png` file(s) and clears `demo_p_Signature__c` (Signed By / Title / On stay); it prints the plan, and with `DRY_RUN = false` what it did. ESSs without their PDF are left alone.
+
+Tests: `demo_p_EssPdfTest` (signature removed after the PDF and out of the Recycle Bin; kept when the render fails, removed by the retry; leftover removed by the next run; a delete that fails is a note; reopen clears the four fields and deletes the leftover file, and the page then says Not signed).

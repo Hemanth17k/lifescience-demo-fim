@@ -129,11 +129,15 @@ private class demo_p_EssPdfTest {
         System.assertEquals(PNG, v.demo_p_Signature__c, 'no PDF: the signature stays');
         System.assertEquals(1, files(visitId, 'png').size(), 'and its file');
 
-        // the retry renders it, then removes it; a third run changes nothing
+        // the retry renders it, then removes it (hard delete: also out of the Recycle Bin); a third run changes nothing
+        Id sigDoc = files(visitId, 'png')[0].ContentDocumentId;
         demo_p_EssPdfJob.failRenderForTest = false;
         System.runAs(tm) { demo_p_EssPdfJob.run(new Set<Id>{ visitId }); }
         System.assertEquals(1, pdfs(visitId).size());
         System.assertEquals(0, files(visitId, 'png').size());
+        String sapNow = [SELECT demo_p_SAP_Log__c FROM Visit WHERE Id = :visitId].demo_p_SAP_Log__c;
+        System.assert([SELECT COUNT() FROM ContentDocument WHERE Id = :sigDoc ALL ROWS] == 0 || sapNow.contains('not removed from the Recycle Bin'),
+            'hard delete attempted: ' + sapNow);
         System.assertEquals(null, [SELECT demo_p_Signature__c FROM Visit WHERE Id = :visitId].demo_p_Signature__c);
         System.runAs(tm) { demo_p_EssPdfJob.run(new Set<Id>{ visitId }); }
         System.assertEquals(1, pdfs(visitId).size());
@@ -165,6 +169,39 @@ private class demo_p_EssPdfTest {
         Integer left = files(visitId, 'png').size();
         System.assert(!csFile || left == 0 || (left == 1 && notes.get(visitId).size() == 1 && notes.get(visitId)[0].startsWith('Signature file not deleted')),
             left + ' ' + notes);
+    }
+
+    /** A reopened ESS (status back to New / Incomplete by Back Office or an admin) loses its old signature: the next PDF says Not signed. */
+    @IsTest
+    static void reopenClearsTheSignature() {
+        User tm = u('dptm'), cs = u('dpcs');
+        Id visitId = openEss(tm, cs);
+        System.runAs(tm) { // its queued PDF job doesn't run outside start / stop test, so the signature and its file are still there
+            update new Visit(Id = visitId, demo_p_ESS_Status__c = 'Submitted', demo_p_Submitted_Offline__c = false, demo_p_Signature__c = PNG,
+                             demo_p_Signed_By__c = 'Dr. Jane Roe', demo_p_Signer_Title__c = 'Head of Cath Lab', demo_p_Signed_On__c = System.now());
+        }
+        System.assertEquals(1, files(visitId, 'png').size());
+        Id sigDoc = files(visitId, 'png')[0].ContentDocumentId;
+        // an unrelated edit after submit keeps it
+        demo_p_EssLock.withBypass(new List<Visit>{ new Visit(Id = visitId, demo_p_ESS_Status__c = 'PO Pending') });
+        System.assertEquals('Dr. Jane Roe', [SELECT demo_p_Signed_By__c FROM Visit WHERE Id = :visitId].demo_p_Signed_By__c);
+
+        demo_p_EssLock.withBypass(new List<Visit>{ new Visit(Id = visitId, demo_p_ESS_Status__c = 'Incomplete') }); // reopened
+        Visit v = [SELECT demo_p_Signature__c, demo_p_Signed_By__c, demo_p_Signer_Title__c, demo_p_Signed_On__c FROM Visit WHERE Id = :visitId];
+        System.assertEquals(null, v.demo_p_Signature__c);
+        System.assertEquals(null, v.demo_p_Signed_By__c);
+        System.assertEquals(null, v.demo_p_Signer_Title__c);
+        System.assertEquals(null, v.demo_p_Signed_On__c);
+        System.assertEquals(0, files(visitId, 'png').size(), 'the leftover signature file is deleted');
+        System.assertEquals(0, [SELECT COUNT() FROM ContentDocument WHERE Id = :sigDoc ALL ROWS], 'and out of the Recycle Bin');
+        Test.setCurrentPage(Page.demo_p_EssPdf);
+        ApexPages.currentPage().getParameters().put('id', visitId);
+        System.runAs(tm) { System.assert(!new demo_p_EssPdfController().signed, 'Not signed unless the rep signs again'); }
+
+        // helpers: New / Incomplete -> New / Incomplete is not a reopen; no old values: not a reopen
+        Visit a = new Visit(demo_p_ESS_Status__c = 'Incomplete');
+        System.assert(!demo_p_EssPdfJob.reopened(a, null));
+        demo_p_EssPdfJob.deleteSignaturesOnReopen(new List<Visit>{ a }, null);
     }
 
     @IsTest
