@@ -69,7 +69,7 @@ flowchart LR
 3. In this demo an ESS takes no stock off a trunk; the trunk audit (page 2) and back office's Recon account for used units.
 4. Not covered here: some free reasons for charge need an area director's approval before a replacement is requested. The demo run uses charged lines only.
 
-**In the demo run (small grey strip under the footnotes):** Northgate General · 2 units: one from Tara Mendez's trunk, one from the hospital's shelf (Not in TS Inventory) · total charge $1,350.00 · 1 replenishment request with 2 units · sample tracking number 794600151213.
+**In the demo run (small grey strip under the footnotes):** Northgate General · 2 units: one from Tara Mendez's trunk, one with no stock record in Salesforce (Not in TS Inventory, still charged) · total charge $1,350.00 · 1 replenishment request with 2 units · sample tracking number 794600151213.
 
 ---
 

@@ -103,11 +103,11 @@ Five cards (3 + 2):
 
 ### Slide 10 — STEP-PHONE · Step 4 · Check each line · pill: Territory Manager · shot **P08**
 1. **From Tara Mendez** — The lot is in your trunk.
-2. **Not in TS Inventory** — No trunk has this lot or serial, for example a unit from the hospital's shelf; you pick the product when you add it.
+2. **Not in TS Inventory** — Salesforce has no stock record of this lot or serial; you pick the product and can still charge it.
 3. **Reason for charge** — Invoice at Best Price - Charge is the default; pick another per line if needed.
 4. **Delete** — Removes a line added by mistake.
 - **Tip:** Lines appear at once and save in the background; wait for *Saving…* to clear.
-- **Speaker notes:** This ESS has two units: Tara's microcatheter and a coil taken from the hospital's consignment shelf. The coil's serial isn't in any trunk, so Tara picked the product and the line is marked Not in TS Inventory. Both are charged at the best price.
+- **Speaker notes:** This ESS has two units: Tara's microcatheter and a coil Salesforce has no stock record of, so Tara picked the product and the line is marked Not in TS Inventory. Both are charged at the best price.
 
 ### Slide 11 — STEP-PHONE · Step 5 · Choose what to replenish · pill: Territory Manager · shot **P09**
 1. **Replenish** — One switch for all units; it shows how many will be replaced.

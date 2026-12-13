@@ -99,7 +99,7 @@ Not in the storyboard: **Dana Adler** (Area Director, `dpad`). Dana is still on 
 | ESS Notes | `Cath Lab 2 · neuro case (demo)` |
 | ESS Type, Patient Details | left blank (never type patient data) |
 | Line 1 | Microcatheter 021 · LMC2402 · typed · from Tara's trunk → **From Tara Mendez** · Invoice at Best Price - Charge · $450.00 · Replenish **on** |
-| Line 2 | Detachable Coil 3 mm · SNCOIL0003 · typed, product picked → **Not in TS Inventory** (a unit from the hospital's consignment shelf) · Invoice at Best Price - Charge · $900.00 · Replenish **on** |
+| Line 2 | Detachable Coil 3 mm · SNCOIL0003 · typed, product picked → **Not in TS Inventory** (Salesforce has no stock record of it; still charged) · Invoice at Best Price - Charge · $900.00 · Replenish **on** |
 | Replenishment | "Replenish 2 of 2 units", toggle on (the default; nothing to change) |
 | Total charge | **$1,350.00** |
 | Signature | Full name **Dr. Morgan Lee** · Title **Cath Lab Manager** · Type mode |
@@ -225,7 +225,7 @@ Each step: persona · device → inputs → expected result → shots. A shot is
 - **Missing — Microcatheter 021 LMC2402 (−1).** The ESS used one unit (line 1). Since 2026-12-13 an ESS line takes no stock (04 §4.16, user decision), so Expected keeps 2 while Tara can only count 1. This is the product's current rule, and the tally card's own help text says so. Back office explains it with Recon +1. Artifacts must say plainly that in this demo ESS use isn't taken off the trunk.
 - **Extra — Aspiration Catheter 6F LASP2408 (+1).** A Northgate consignment unit found in the trunk. It is not Tara's trunk stock, so it counts as extra; Recon −1.
 - **Expired — Guide Sheath 8F LGS2311.** Counted and matched (Diff 0), but flagged Expired on the Expiry tab, in the tally (red "(expired)") and in the PDF's Expiration section.
-- The coil (line 2) came from the hospital's shelf, not the trunk, so it doesn't touch the audit.
+- The coil (line 2) has no stock record in any trunk (Not in TS Inventory), so it doesn't touch the audit.
 - Receive (R35) runs after the audit submit, so the two received units are never in Expected.
 
 ## 9. After the run
