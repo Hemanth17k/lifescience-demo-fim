@@ -189,6 +189,101 @@ private class demo_p_EssTest {
         }
     }
 
+    static AccountTeamMember team(Id accountId, Id userId, String role) {
+        return new AccountTeamMember(AccountId = accountId, UserId = userId, TeamMemberRole = role, AccountAccessLevel = 'Read',
+                                     OpportunityAccessLevel = 'None', CaseAccessLevel = 'None');
+    }
+
+    /** A business record type like the shared base-demo accounts' (the admin's default Account RT can be a person-account RT). */
+    static Id businessRt() {
+        Map<String, Schema.RecordTypeInfo> rts = Schema.SObjectType.Account.getRecordTypeInfosByDeveloperName();
+        for (String n : new List<String>{ 'SDO_Account_Simple', 'Business_Account', 'StandardAccount' }) {
+            if (rts.containsKey(n) && rts.get(n).isActive() && rts.get(n).isAvailable()) return rts.get(n).getRecordTypeId();
+        }
+        return null;
+    }
+
+    /**
+     * 2026-12-13: the shared base-demo accounts (not Hospital RT, owned by other demos' users) join the New ESS picker through a
+     * field-rep team row (TM / ATM / CS). Their owner is neither offered nor accepted as a co-owner; the TM comes from the team row,
+     * and the AD team row still routes approvals. Stand-ins here are owned by the running admin (a non-demo user).
+     */
+    @IsTest
+    static void sharedAccountThroughTeamRow() {
+        User tm = u('dptm'), atm = u('dpatm'), cs = u('dpcs'), ad = u('dpad');
+        Id owner = UserInfo.getUserId();
+        Id hospA = hosp('HOSP-A');
+        Account shared = new Account(Name = 'Zeta Shared Account');     // sorts after our hospitals
+        Account adOnly = new Account(Name = 'Alpha AD-only Account');   // Tara is on its team, but not as a field rep
+        Id rt = businessRt();
+        if (rt != null) { shared.put('RecordTypeId', rt); adOnly.put('RecordTypeId', rt); }
+        insert new List<Account>{ shared, adOnly };
+        for (Account a : [SELECT RecordType.DeveloperName, OwnerId FROM Account WHERE Id IN :new List<Id>{ shared.Id, adOnly.Id }]) {
+            System.assert(a.RecordType == null || a.RecordType.DeveloperName != 'demo_p_Hospital', 'stand-ins are not Hospital RT');
+            System.assertEquals(owner, a.OwnerId, 'owned by a non-demo user');
+        }
+        insert new List<AccountTeamMember>{
+            team(shared.Id, tm.Id, 'TM'), team(shared.Id, atm.Id, 'ATM'), team(shared.Id, ad.Id, 'AD'), team(adOnly.Id, tm.Id, 'AD') };
+
+        // picker: our hospitals + the TM team-row account, sorted by name; an AD-role row doesn't count
+        System.runAs(tm) {
+            List<String> names = new List<String>();
+            for (demo_p_EssCreateController.Option o : demo_p_EssCreateController.getMyHospitals()) names.add(o.label);
+            System.assertEquals(new List<String>{ 'Lakeside Medical Center', 'Maple Ridge Hospital', 'Northgate General', 'Zeta Shared Account' }, names);
+        }
+        // a Hospital the rep is also on the team of is listed once; no field-rep row, no shared account
+        System.runAs(cs) {
+            Set<Id> seen = new Set<Id>();
+            Integer northgate = 0;
+            for (demo_p_EssCreateController.Option o : demo_p_EssCreateController.getMyHospitals()) {
+                System.assert(seen.add(o.value), 'listed twice: ' + o.label);
+                if (o.value == hospA) northgate++;
+            }
+            System.assertEquals(1, northgate, 'Northgate General (CS team row + Hospital RT) once');
+            System.assert(!seen.contains(shared.Id) && !seen.contains(adOnly.Id));
+            // on our Hospitals the owner (the TM) is still offered as TM
+            Boolean ownerOffered = false;
+            for (demo_p_EssCreateController.Option o : demo_p_EssCreateController.getCoOwnerCandidates(hospA)) {
+                if (o.value == tm.Id) ownerOffered = o.label.endsWith('(TM)');
+            }
+            System.assert(ownerOffered, 'Hospital owner offered as TM');
+        }
+
+        // candidates on the shared account: team field reps only, the owner is not one
+        Map<Id, String> cand = demo_p_EssSharingService.candidates(shared.Id);
+        System.assert(!cand.containsKey(owner), 'the non-demo owner is not a candidate');
+        System.assertEquals('TM', cand.get(tm.Id), 'TM from the team row');
+        System.assertEquals('ATM', cand.get(atm.Id));
+        System.assert(!cand.containsKey(ad.Id), 'AD is not a field rep');
+
+        Id visitId;
+        System.runAs(tm) {
+            List<demo_p_EssCreateController.Option> opts = demo_p_EssCreateController.getCoOwnerCandidates(shared.Id);
+            System.assertEquals(1, opts.size(), 'only the ATM (not the owner, the AD or the TM herself)');
+            System.assertEquals(atm.Id, opts[0].value);
+            try {
+                demo_p_EssCreateController.createEss(shared.Id, new List<Id>{ owner });
+                System.assert(false, 'the account owner is not on the team');
+            } catch (AuraHandledException e) {
+                System.assert(e.getMessage().contains('field reps'), e.getMessage());
+            }
+            demo_p_EssCreateController.Created c = demo_p_EssCreateController.createForm(shared.Id, Date.today(), new List<Id>{ atm.Id }, null, null, null);
+            System.assertEquals('Zeta Shared Account', c.hospital);
+            visitId = c.visitId;
+        }
+
+        // AD approval routing through the AD team row
+        Id orderId = [SELECT demo_p_Order__c FROM Visit WHERE Id = :visitId].demo_p_Order__c;
+        System.assertNotEquals(null, orderId, 'Order created on the shared account');
+        System.runAs(tm) { insert line(orderId, 'DP-COIL3', null, 'SNCOIL0001', 'Evaluation - No Charge', null); }
+        Test.startTest();
+        System.runAs(tm) { update new Visit(Id = visitId, demo_p_ESS_Status__c = 'Submitted'); }
+        Test.stopTest();
+        Visit after = [SELECT demo_p_Approver__c, demo_p_Approval_Lines_Pending__c FROM Visit WHERE Id = :visitId];
+        System.assertEquals(ad.Id, after.demo_p_Approver__c, 'AD found through the team row');
+        System.assertEquals(1, after.demo_p_Approval_Lines_Pending__c);
+    }
+
     @IsTest
     static void newFormSavesFields() {
         User tm = u('dptm'), cs = u('dpcs');

@@ -17,6 +17,7 @@ Names are fictional. Seed records carry `demo_p_Scenario__c = 'Seed'` where the 
 | Users (5) | TM, ATM, CS, AD, Back Office. Profiles, roles, permission sets, PSLs from Stage 2. Created in a **separate first run** (`seedUsers()`) because user/role/permission-set DML can't mix with Account DML in one transaction; `seedData()` does the rest. Usernames `<alias>.demo_p@<unique suffix>`; email = the running admin's |
 | Hospitals (3, RT `demo_p_Hospital`, **owner TM**) | A Northgate General; B Lakeside Medical Center; C Maple Ridge Hospital |
 | Account teams | A: CS (`CS`), AD (`AD`) · B: ATM (`ATM`), AD · C: AD. TM is the owner of all three |
+| Shared base-demo accounts (**not seeded**) | Since 2026-12-13 the hospital list also has 3 base-demo `SDO_Account_Simple` accounts: Accusage, Inc.; Allied Technologies; Plasmosis, Inc. (Stage 2 §2.2a). Each has 4 team rows: TM `TM`, ATM `ATM`, CS `CS`, AD `AD`. They were added once by `demo_p_deploy/team_shared_accounts.apex` (rollback `unteam_shared_accounts.apex`). `seedData()` neither creates nor deletes them: it only adds missing team rows on our 3 hospitals. These accounts exist only in `Demo`, so on another org the script has to be adapted (account Ids) or skipped |
 | Products (6, RT `demo_p_Device`) | Neuro: Aspiration Catheter 6F (lot), Microcatheter 021 (lot), Detachable Coil 3 mm (serialized). Vascular: Thrombectomy System (serialized), Guide Sheath 8F (lot). `UNKNOWN` (price 0, no GTIN). Demo GTIN-14s with valid GS1 check digits on GS1 prefix 952 (reserved for demonstrations): `09520123000011` … `09520123000059`, stored as 14 digits (2026-12-12; were `000000100016` … with wrong check digits) |
 | Prices | Standard Price Book, USD |
 | Locations (6, `demo_p_Is_Demo__c`) | `TRUNK` for TM, ATM, CS; `CONSIGN` for A, B, C |
@@ -50,7 +51,7 @@ Every run gives each rep (TM, ATM, CS) something to do, online or offline.
 - Duplicate serial blocked
 - AD approves / rejects lines
 - Back Office closes / discards
-- Remove the ATM from B, so trunk and hospital access disappear
+- Remove the ATM from B, so trunk and hospital access disappear (the ATM's team rows on the shared base-demo accounts share no trunks, so this still works)
 - Office Recon + Run turns a Discrepancy into Completed
 - Recon Admin creates an audit
 - Offline ESS and audit on the phone
@@ -60,7 +61,7 @@ Every run gives each rep (TM, ATM, CS) something to do, online or offline.
 1. Abort "demo_p Scenario Job" if scheduled.
 2. Delete all Visits with our RTs (incl. ones made live), their Orders, lines and Audit Lines, and ProductRequests with our RT.
 3. Delete stock rows not tagged `Seed`; restore seed rows' quantity and expiry from the baseline in `demo_p_SeedService`.
-4. Restore account teams to the seed list (sharing recomputes).
+4. Restore account teams to the seed list (sharing recomputes). **Keep the 12 team rows on the 3 shared base-demo accounts** (§8.2). Either restore only `demo_p_Hospital` teams, or add those rows to the list. A reset that deletes every team row of our users outside the seed list would drop the shared accounts from the New ESS picker. Not built yet as of 2026-12-13.
 5. Run counter = 0; optionally `start()` again.
 
 ## 8.7 Acceptance

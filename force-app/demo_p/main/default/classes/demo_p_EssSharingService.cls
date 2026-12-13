@@ -12,11 +12,14 @@ public without sharing class demo_p_EssSharingService {
         else if (Trigger.isAfter && Trigger.isDelete) unshare((List<demo_p_ESS_Co_Owner__c>) Trigger.old);
     }
 
-    /** Field reps on the hospital's team (TM / ATM / CS) plus the hospital owner. */
+    /**
+     * Field reps on the hospital's team (TM / ATM / CS). The account owner counts as TM only on our Hospital-RT accounts (owned by
+     * the TM). The shared base-demo accounts are owned by other demos' users: there the TM comes from a team row like everyone else.
+     */
     public static Map<Id, String> candidates(Id accountId) {
         Map<Id, String> res = new Map<Id, String>();
-        Account a = [SELECT OwnerId FROM Account WHERE Id = :accountId];
-        res.put(a.OwnerId, 'TM');
+        Account a = [SELECT OwnerId, RecordType.DeveloperName FROM Account WHERE Id = :accountId];
+        if (a.RecordType != null && a.RecordType.DeveloperName == 'demo_p_Hospital') res.put(a.OwnerId, 'TM');
         for (AccountTeamMember m : [SELECT UserId, TeamMemberRole FROM AccountTeamMember WHERE AccountId = :accountId
                                     AND TeamMemberRole IN :FIELD_ROLES AND User.IsActive = true]) {
             res.put(m.UserId, m.TeamMemberRole);

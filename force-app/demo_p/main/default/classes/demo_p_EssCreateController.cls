@@ -8,10 +8,22 @@ public with sharing class demo_p_EssCreateController {
         Option(Id v, String l) { value = v; label = l; }
     }
 
+    /**
+     * Hospitals for the New ESS picker: our Hospital-RT accounts the user can see, plus any account where the user is on the
+     * account team as a field rep (TM / ATM / CS): the shared base-demo accounts (2026-12-13). SOQL can't OR a semi-join, so the
+     * team rows come first and their account Ids go in as a plain bind list; one Account query (with sharing) dedupes and sorts.
+     */
     @AuraEnabled(cacheable=true)
     public static List<Option> getMyHospitals() {
+        Set<Id> teamAccounts = new Set<Id>();
+        for (AccountTeamMember m : [SELECT AccountId FROM AccountTeamMember WHERE UserId = :UserInfo.getUserId()
+                                    AND TeamMemberRole IN :demo_p_EssSharingService.FIELD_ROLES]) {
+            teamAccounts.add(m.AccountId);
+        }
         List<Option> res = new List<Option>();
-        for (Account a : [SELECT Id, Name FROM Account WHERE RecordType.DeveloperName = 'demo_p_Hospital' ORDER BY Name]) res.add(new Option(a.Id, a.Name));
+        for (Account a : [SELECT Id, Name FROM Account WHERE RecordType.DeveloperName = 'demo_p_Hospital' OR Id IN :teamAccounts ORDER BY Name]) {
+            res.add(new Option(a.Id, a.Name));
+        }
         return res;
     }
 
