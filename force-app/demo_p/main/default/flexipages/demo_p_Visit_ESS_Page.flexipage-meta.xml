@@ -472,22 +472,6 @@
                 <componentName>flexipage:fieldSection</componentName>
                 <identifier>essdf_section3</identifier>
                 <visibilityRule>
-                    <booleanFilter>(1 OR 2 OR 3) AND 4</booleanFilter>
-                    <criteria>
-                        <leftValue>{!$Permission.CustomPermission.demo_p_Field_Rep}</leftValue>
-                        <operator>EQUAL</operator>
-                        <rightValue>false</rightValue>
-                    </criteria>
-                    <criteria>
-                        <leftValue>{!$Permission.CustomPermission.demo_p_Back_Office}</leftValue>
-                        <operator>EQUAL</operator>
-                        <rightValue>true</rightValue>
-                    </criteria>
-                    <criteria>
-                        <leftValue>{!$Permission.CustomPermission.demo_p_Approver}</leftValue>
-                        <operator>EQUAL</operator>
-                        <rightValue>true</rightValue>
-                    </criteria>
                     <criteria>
                         <leftValue>{!$Client.FormFactor}</leftValue>
                         <operator>EQUAL</operator>

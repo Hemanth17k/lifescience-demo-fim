@@ -64,9 +64,10 @@ const MANAGED_READ_OBJS = MANAGED.objs;
 const CLASSES = ['demo_p_InventoryController', 'demo_p_EssController', 'demo_p_EssCreateController',
   'demo_p_EssApprovalController', 'demo_p_EssBackOfficeController', 'demo_p_ReplenishmentController',
   'demo_p_AuditController', 'demo_p_AuditTallyController', 'demo_p_AuditCreateController', 'demo_p_HospitalSummaryController',
-  'demo_p_EssPdfController'];
-// Visualforce pages: the ESS PDF (demo_p_EssPdfJob renders it as the rep who submitted, after sync too)
-const PAGES = ['demo_p_EssPdf'];
+  'demo_p_EssPdfController', 'demo_p_AuditPdfController'];
+// Visualforce pages: the ESS PDF (demo_p_EssPdfJob renders it as the rep who submitted, after sync too) and the Audit Report PDF;
+// every demo_p user can open both (user decision 2026-12-13).
+const PAGES = ['demo_p_AuditPdf', 'demo_p_EssPdf'];
 const APPROVAL_FIELDS = ['OrderItem.demo_p_Approval_Status__c', 'OrderItem.demo_p_Approval_Comment__c'];
 const RECON_FIELDS = ['demo_p_Scan_Line__c.demo_p_Recon__c'];
 const SERVER_ONLY = new Set(['Visit.demo_p_Approval_Lines_Pending__c', 'Visit.demo_p_Approver__c', 'Visit.demo_p_SAP_Log__c',
@@ -474,14 +475,15 @@ ${items.join('')}        <name>${name}</name>
         <type>Region</type>
     </flexiPageRegions>
 `;
-  // Product Code: a spanning column (demo_p_Product__r.ProductCode) is rejected by lst:dynamicRelatedList (dry run 0Afak00000wZ7TRCA0,
-  // 'Could not find column'); it needs a formula field on the stock object + FLS, pending the user's OK. Zero-quantity rows show (no filter).
-  const STOCK_COLUMNS = ['demo_p_Product__c', 'demo_p_Lot_Number__c', 'demo_p_Serial_Number__c', 'demo_p_Quantity__c', 'demo_p_Expiration_Date__c', 'demo_p_Expiry_Band__c'];
+  // Product Code = formula field demo_p_Product_Code__c (a spanning column demo_p_Product__r.ProductCode is rejected: 'Could not find
+  // column', dry run 0Afak00000wZ7TRCA0). Used-up rows are hidden (Quantity > 0, as demo_p_InventoryController). adminFilters items are
+  // 'Field|OPERATOR|value' (EQUALS, NOT_EQUAL, GREATER_THAN, GREATER_OR_EQUAL, LESS_THAN, ...).
+  const STOCK_COLUMNS = ['demo_p_Product__c', 'demo_p_Product_Code__c', 'demo_p_Lot_Number__c', 'demo_p_Serial_Number__c', 'demo_p_Quantity__c', 'demo_p_Expiration_Date__c', 'demo_p_Expiry_Band__c'];
   w('flexipages/demo_p_Location_Page.flexipage-meta.xml', `${H}<FlexiPage ${NS}>
 ${reg('header', [comp('force:highlightsPanel', 'force_highlightsPanel', [
     ['actionNames', [['Location.demo_p_Create_Audit', 'cperm:demo_p_Recon_Admin'], ['Edit']]],
     ['collapsed', 'false'], ['enableActionsConfiguration', 'true'], ['enableActionsInNative', 'false'], ['hideChatterActions', 'false'], ['numVisibleActions', '3']])])}${reg('main', [
-    comp('lst:dynamicRelatedList', 'demo_p_stockList', [['actionNames'], ['adminFilters'], ['maxRecordsToDisplay', '30'], ['parentFieldApiName', 'Location.Id'],
+    comp('lst:dynamicRelatedList', 'demo_p_stockList', [['actionNames'], ['adminFilters', [['demo_p_Quantity__c|GREATER_THAN|0']]], ['maxRecordsToDisplay', '30'], ['parentFieldApiName', 'Location.Id'],
       ['relatedListApiName', 'demo_p_Stock_Rows__r'], ['relatedListDisplayType', 'ADVGRID'], ['relatedListFieldAliases', STOCK_COLUMNS.map(c => [c])],
       ['relatedListLabel', 'Inventory'], ['showActionBar', 'false'], ['sortFieldAlias', 'demo_p_Expiration_Date__c'], ['sortFieldOrder', 'Ascending']]),
     comp('c:demo_p_locationAudits', 'c_demo_p_locationAudits')])}${reg('sidebar', [comp('force:detailPanel', 'force_detailPanel')])}    <masterLabel>FIM Location</masterLabel>
@@ -502,12 +504,10 @@ const VISIT_DESKTOP_SIDEBAR = [
 ];
 // Record details: DESKTOP = Dynamic Forms field sections (the layout's sections minus PlannedVisitStartTime, which the platform keeps
 // on the layouts as a required field); PHONES = the layout-driven detail panel as before (it still shows Planned Start Time).
-// The office-only 'Sent to SAP' section uses the SAP panel's rule (no demo_p_Field_Rep, or Back Office / Approver).
 const VISIT_BASE = { sidebar: { name: 'force:relatedListContainer', vis: 'mobile' }, main: { name: 'force:detailPanel', vis: 'mobile' } };
 const noPlanned = secs => secs.map(([label, items]) => [label, items.filter(([f]) => f !== 'PlannedVisitStartTime')]);
 const SAP_VIS = ['1 OR 2 OR 3', '!cperm:demo_p_Field_Rep', 'cperm:demo_p_Back_Office', 'cperm:demo_p_Approver'];
-const ESS_FORM = fieldSections('essdf', noPlanned(ESS_SECTIONS).map(s => s[0] === 'Sent to SAP'
-  ? [s[0], s[1], ['(1 OR 2 OR 3) AND 4', ...SAP_VIS.slice(1), 'desktop']] : s), 'desktop');
+const ESS_FORM = fieldSections('essdf', noPlanned(ESS_SECTIONS), 'desktop');
 const AUDIT_FORM = fieldSections('auddf', noPlanned(AUDIT_SECTIONS), 'desktop');
 // The ESS screen (c:demo_p_essHub) opens on phones from (a) the Open ESS quick action on the layout (phones read actions from the
 // layout's platformActionList since mobile dynamic actions are off; the mobile app runs LWCs OFFLINE only as quick actions, Mobile

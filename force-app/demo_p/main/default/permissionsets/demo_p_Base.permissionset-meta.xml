@@ -47,6 +47,10 @@
         <apexClass>demo_p_EssPdfController</apexClass>
         <enabled>true</enabled>
     </classAccesses>
+    <classAccesses>
+        <apexClass>demo_p_AuditPdfController</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
     <fieldPermissions>
         <editable>false</editable>
         <field>Account.demo_p_Hospital_Code__c</field>
@@ -85,6 +89,11 @@
     <fieldPermissions>
         <editable>false</editable>
         <field>demo_p_Non_Serialized_Product__c.demo_p_Lot_Number__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>demo_p_Non_Serialized_Product__c.demo_p_Product_Code__c</field>
         <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>
@@ -4286,6 +4295,10 @@
         <object>demo_p_Scan_Line__c</object>
         <viewAllRecords>false</viewAllRecords>
     </objectPermissions>
+    <pageAccesses>
+        <apexPage>demo_p_AuditPdf</apexPage>
+        <enabled>true</enabled>
+    </pageAccesses>
     <pageAccesses>
         <apexPage>demo_p_EssPdf</apexPage>
         <enabled>true</enabled>

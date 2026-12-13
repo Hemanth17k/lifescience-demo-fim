@@ -158,6 +158,8 @@ field(NSP, { api: 'demo_p_Quantity__c', label: 'Quantity', type: 'Number', p: 5,
 field(NSP, { api: 'demo_p_Expiry_Band__c', label: 'Expiry Band', type: 'FormulaText',
   formula: "IF(ISBLANK(demo_p_Expiration_Date__c), 'OK', IF(demo_p_Expiration_Date__c < TODAY(), 'Expired', IF(demo_p_Expiration_Date__c - TODAY() <= BLANKVALUE($Setup.demo_p_Settings__c.demo_p_Expiring_Days__c, 90), 'Expiring', 'OK')))" });
 field(NSP, { api: 'demo_p_Scenario__c', label: 'Scenario', type: 'Text', len: 40 });
+// Product Code column of the Location page's Inventory list (a related list can't show demo_p_Product__r.ProductCode directly)
+field(NSP, { api: 'demo_p_Product_Code__c', label: 'Product Code', type: 'FormulaText', formula: 'demo_p_Product__r.ProductCode' });
 
 // ---------- Audit Line ----------
 const SL = 'demo_p_Scan_Line__c';

@@ -56,6 +56,11 @@
                 </componentInstanceProperties>
                 <componentInstanceProperties>
                     <name>adminFilters</name>
+                    <valueList>
+                        <valueListItems>
+                            <value>demo_p_Quantity__c|GREATER_THAN|0</value>
+                        </valueListItems>
+                    </valueList>
                 </componentInstanceProperties>
                 <componentInstanceProperties>
                     <name>maxRecordsToDisplay</name>
@@ -78,6 +83,9 @@
                     <valueList>
                         <valueListItems>
                             <value>demo_p_Product__c</value>
+                        </valueListItems>
+                        <valueListItems>
+                            <value>demo_p_Product_Code__c</value>
                         </valueListItems>
                         <valueListItems>
                             <value>demo_p_Lot_Number__c</value>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>demo_p_Product_Code__c</fullName>
+    <label>Product Code</label>
+    <description>demo_p lightweight FIM demo</description>
+    <type>Text</type>
+    <formula>demo_p_Product__r.ProductCode</formula>
+    <formulaTreatBlanksAs>BlankAsZero</formulaTreatBlanksAs>
+</CustomField>
