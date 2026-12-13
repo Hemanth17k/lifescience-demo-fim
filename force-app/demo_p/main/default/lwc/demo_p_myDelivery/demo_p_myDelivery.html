@@ -19,8 +19,7 @@
                     <template if:true={c.trackingNumber}>
                         <div class="tracking-row slds-grid slds-grid_vertical-align-center">
                             <p class="slds-col slds-text-body_small">Tracking <span class="tracking">{c.trackingNumber}</span></p>
-                            <lightning-button variant="base" label="Track" icon-name="utility:new_window" icon-position="right"
-                                data-tracking={c.trackingNumber} onclick={handleTrack}></lightning-button>
+                            <c-demo_p_track-link tracking-number={c.trackingNumber}></c-demo_p_track-link>
                         </div>
                     </template>
                     <div class="track slds-m-top_small" aria-hidden="true">

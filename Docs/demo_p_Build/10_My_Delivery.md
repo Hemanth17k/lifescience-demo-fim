@@ -78,7 +78,8 @@ The phone is the main screen. Approved mockup:
 | `demo_p_ReplenishmentService` | Apex | `ship(Set<Id>, String trackingNumber)` stamps Shipped On and stores the tracking number. `ship(Set<Id>)` and the invocable `shipInvocable` (scenario job) pass no tracking number. `receive()` stamps Delivered On (and Shipped On, see rule 3). `cleanTracking()` checks the number. |
 | `demo_p_ReplenishmentController.actWithTracking(requestId, action, trackingNumber)` | Apex | Same back-office checks as `act()`. `act()` (the `Ship / Receive` quick action on a Product Request) calls it with no tracking number. `@AuraEnabled` methods can't be overloaded, so it has a new name. |
 | `demo_p_EssBackOfficeController.actOnRequest(visitId, requestId, action, trackingNumber)` | Apex | New 4th parameter; `Request.trackingNumber` for the panel. |
-| `demo_p_myDelivery` | LWC, `lightning__Tab` | Cards, progress line, ⟳, Track. `demoDeliveries.js` holds the static cards. Offline-safe template: conditional blocks use `if:true` (Komaci, §7.9); one wire without parameters (primeable). |
+| `demo_p_myDelivery` | LWC, `lightning__Tab` | Cards, progress line, ⟳. `demoDeliveries.js` holds the static cards. Offline-safe template: conditional blocks use `if:true` (Komaci, §7.9); one wire without parameters (primeable). |
+| `demo_p_trackLink` | LWC (not exposed) | The **Track ↗** button (`NavigationMixin`, `standard__webPage`). It is a child component so that `demo_p_myDelivery` extends `LightningElement` directly: Komaci can't resolve a mixin parent class (`no-unresolved-parent-class-reference`), which would leave the tab's wire unanalyzable. It has no wires. |
 | `demo_p_My_Delivery` | Lightning component tab | Label *My Delivery*, motif `Custom98: Box`. In the Field Inventory app nav after *New ESS* (the phone's navigation menu shows the app's items). |
 | Tab access | Permission sets | `demo_p_TM`, `demo_p_ATM`, `demo_p_CS` (tabSettings Visible), and `demo_p_Admin_Setup` for the admin. **Not** through profiles: the shared Admin profile and our two profiles are unchanged. AD and Back Office don't get the tab: they have no trunk. |
 | `demo_p_essBackOffice` | LWC | Optional *Tracking Number* input on each request that can ship (§5.8). |
@@ -91,6 +92,11 @@ The phone is the main screen. Approved mockup:
 - **⟳** (top right) refreshes online. Offline it does nothing and shows: "You're offline. Refresh works when you're back online."
 - If the server call fails and nothing is cached: "Your deliveries couldn't be loaded right now." The demo cards still show.
 - Track needs a network (it opens the FedEx page).
+
+**Analyzer (2026-12-13).** `@salesforce/eslint-plugin-lwc-graph-analyzer` 1.0.0 (Komaci), run locally on `demo_p_myDelivery` + `demo_p_trackLink`:
+- **0 wire-config findings**, and no parent-class finding on `demo_p_myDelivery`.
+- The remaining warnings are getter / composition rules about values passed to the template and the static-card module: the `cards` getter, `refreshing` on the button, module functions inside a getter. `demo_p_trunkInventory` has the same kinds. No wire depends on them, so nothing there needs priming.
+- `demo_p_trackLink` gets the mixin finding (`no-unresolved-parent-class-reference`). It has no wires, so this doesn't matter.
 
 ## 10.6 Tests (`demo_p_DeliveryTest`, plus `demo_p_Stage5Test`)
 
@@ -106,6 +112,8 @@ The phone is the main screen. Approved mockup:
 | `demo_p_Stage5Test.backOfficeMovesAndShipsReplenishment` | Ship from the ESS Back Office action with a tracking number; the panel shows it; Receive keeps it; both dates stamped |
 
 `demo_p_EssTest.receiveAddsStock` (ship / receive) is unchanged and still holds: statuses and stock rows are as before.
+
+**Check-only validation** `0Afak00000wZKSICA4`: all release paths (the list in `scratchpad\release2\paths_delivery.txt`), succeeded. It ran 0 tests, as validations do in this org, so it only proves the code compiles. The tests and the ≥ 90 % coverage on the touched classes are **unverified until the release runs our tests**.
 
 ## 10.7 Phone checks (after the release)
 

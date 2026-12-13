@@ -3,17 +3,17 @@
  * Real cards first: the rep's replenishment requests to their own trunk from the cacheable demo_p_DeliveryController.getMyDeliveries
  * (newest first; the last list loaded online shows offline). Then the static demo cards (./demoDeliveries), always.
  * The 3-day window is applied again on the phone, so a list cached days ago doesn't keep old cards.
- * Refresh (top right) re-reads the server online only; offline it shows a short note. Track opens FedEx tracking in the browser.
+ * Refresh (top right) re-reads the server online only; offline it shows a short note.
+ * Track (c-demo_p_track-link) opens FedEx tracking in the browser. It is a child component so this class extends LightningElement
+ * directly: the offline analyzer (Komaci) can't resolve a mixin parent class, which would make this wire unanalyzable.
  */
 import { LightningElement, wire } from 'lwc';
-import { NavigationMixin } from 'lightning/navigation';
 import LOCALE from '@salesforce/i18n/locale';
 import getMyDeliveries from '@salesforce/apex/demo_p_DeliveryController.getMyDeliveries';
 import { refreshSilently, onReconnect, isOnline } from 'c/demo_p_refreshLib';
 import { demoDeliveries, addDays, isoDate, WINDOW_DAYS } from './demoDeliveries';
 
 const STEPS = ['Requested', 'Shipped', 'Delivered'];
-const FEDEX_TRACK = 'https://www.fedex.com/fedextrack/?trknbr=';
 
 /** 'Dec 13, 2026' for '2026-12-13' (a calendar day: no time-zone shift). */
 function formatDay(iso) {
@@ -26,7 +26,7 @@ function formatDay(iso) {
     }
 }
 
-export default class Demo_p_myDelivery extends NavigationMixin(LightningElement) {
+export default class Demo_p_myDelivery extends LightningElement {
     wired;
     real = [];
     loadFailed = false;
@@ -71,12 +71,6 @@ export default class Demo_p_myDelivery extends NavigationMixin(LightningElement)
     }
     handleRefresh() {
         this.refresh(true);
-    }
-
-    handleTrack(event) {
-        const number = event.currentTarget.dataset.tracking;
-        if (!number) return;
-        this[NavigationMixin.Navigate]({ type: 'standard__webPage', attributes: { url: FEDEX_TRACK + encodeURIComponent(number) } });
     }
 
     /** Real cards in the window (newest first, as the server sorted them), then the demo cards. */
