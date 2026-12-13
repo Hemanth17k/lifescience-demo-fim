@@ -210,12 +210,12 @@ export function cameraAvailable() {
 }
 
 /**
- * Symbologies the scanner looks for (2026-12-13, user decision: only what the demo uses, so recognition is faster):
- * GS1-128 (CODE_128) and GS1 DataMatrix on the scan sheet / UDI labels, plus EAN-13 and UPC-A for a bare GTIN.
- * Names follow BarcodeScanner.barcodeTypes (Mobile and Offline Developer Guide, "BarcodeScanner Constants"); a name the
- * running app doesn't define is left out (no undefined entries).
+ * Symbologies found on medical device / UDI labels and their outer packs. Names follow BarcodeScanner.barcodeTypes
+ * (Mobile and Offline Developer Guide, "BarcodeScanner Constants"). AZTEC and the GS1 DataBar names aren't listed
+ * there for every app version: a name the running app doesn't define is left out (no undefined entries).
  */
-const WANTED_TYPES = ['CODE_128', 'DATA_MATRIX', 'EAN_13', 'UPC_A'];
+const WANTED_TYPES = ['CODE_128', 'DATA_MATRIX', 'QR', 'EAN_13', 'EAN_8', 'UPC_A', 'UPC_E', 'CODE_39', 'CODE_93', 'ITF', 'PDF_417',
+    'AZTEC', 'GS1_DATABAR', 'GS1_DATABAR_EXPANDED', 'GS1_DATABAR_LIMITED'];
 
 export function scanTypes(scanner) {
     const all = (scanner && scanner.barcodeTypes) || {};
