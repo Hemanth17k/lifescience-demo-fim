@@ -1,4 +1,21 @@
-/* Counted rows: qty box and fixed "Qty 1" sit left of the delete icon (2026-12-13). */
+/* Counted rows (2026-12-13): text takes the free width, the qty box / "Qty 1" and the delete icon keep theirs.
+   Plain flex here: slds-has-flexi-truncate computed to flex 0 1 0% in this row, which squeezed the text to nothing. */
+.row-main {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+.row-text {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow-wrap: anywhere; /* long unknown barcodes */
+}
+.row-side {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    margin-left: 0.5rem;
+}
 .qty-input {
     width: 4.5rem;
 }

@@ -36,13 +36,13 @@
         <template if:true={isEmpty}><p class="slds-p-vertical_small slds-text-color_weak">Nothing counted yet. Scan or add an item.</p></template>
         <template for:each={rows} for:item="s">
             <div key={s.key} class="line-row slds-box slds-box_x-small slds-m-top_x-small">
-                <div class="slds-grid slds-grid_align-spread slds-grid_vertical-align-center">
-                    <div class="slds-col slds-has-flexi-truncate">
+                <div class="row-main">
+                    <div class="row-text">
                         <p class="slds-text-title_bold">{s.name}</p>
                         <p class="slds-text-body_small">{s.detail}</p>
                         <template if:true={s.notExpected}><p class="line-source slds-text-body_small slds-text-color_error">Not in this location's stock</p></template>
                     </div>
-                    <div class="row-side slds-grid slds-grid_vertical-align-center slds-shrink-none">
+                    <div class="row-side">
                         <template if:true={s.canQty}>
                             <lightning-input class="qty-input" type="number" label="Quantity" variant="label-hidden" min="1" step="1" value={s.quantity}
                                 data-key={s.key} onchange={handleQty} onblur={handleQtyBlur} disabled={disabled}></lightning-input>

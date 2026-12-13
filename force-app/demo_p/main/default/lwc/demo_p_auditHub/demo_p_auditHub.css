@@ -5,9 +5,13 @@
     margin: 0.5rem 0 0.25rem;
     border-bottom: 1px solid #dddbda;
 }
+/* widths follow the labels (Discrepancy (n) is the longest) and labels stay on one line; an ellipsis only if all three can't fit */
 .audit-tab {
-    flex: 1 1 0;
+    flex: 1 1 auto;
     min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
     margin: 0;
     padding: 0.625rem 0.25rem 0.5rem;
     border: 0;
