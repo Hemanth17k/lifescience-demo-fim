@@ -120,7 +120,7 @@ const scenes = [
   {
     id: 'V18', type: 'desktop', dur: 6.1, label: [BO, 'PO STATUS'], tag: TAGS.sap,
     caption: 'Jordan marks the purchase order pending, then processed, as SAP would confirm it.',
-    states: [{ img: 'D05_back_office_dialog.png', hl: [[552, 362, 1370, 452]] }, { img: 'D06_ship_with_tracking.png', hl: [[552, 362, 1370, 452]] }],
+    states: [{ img: 'D05_back_office_dialog.png', hl: [[550, 365, 690, 386], [1218, 408, 1355, 440]] }, { img: 'D06_ship_with_tracking.png', hl: [[552, 362, 1370, 452]] }],
     cam: { from: [960, 525, 1100], to: [960, 470, 980] },
   },
   {
