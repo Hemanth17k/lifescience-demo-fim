@@ -20,20 +20,14 @@
   <img class="logo" src="assets/accellor-logo.png" alt="Accellor">
   <div class="head">
     <div class="kicker">OVERVIEW</div>
-    <div class="title">End-to-end flow: ESS and replenishment</div>
+    <div class="title">End-to-End flow: ESS and replenishment</div>
     <div class="subtitle">The rep records the units on the phone; Salesforce checks, prices and logs them and raises the replacement request; back office processes the ESS and ships.</div>
   </div>
   <div class="body" style="top:148px"><div id="dg1"></div></div>
-  <div class="lower split">
-    <ol class="notes">
-      <li>A replacement goes back to the trunk the unit came from; a Not in TS Inventory unit goes to the rep’s own trunk. All replenished lines of one ESS for one trunk make one request. Unknown barcodes are never replenished.</li>
-      <li>Each back-office step adds a line to the Sent to SAP log (PO requested, PO processed, ESS closed). The SAP side is simulated in this demo.</li>
-      <li>In this demo an ESS takes no stock off a trunk; the trunk audit (page 2) and back office’s Recon account for used units.</li>
-      <li>Not covered here: some free reasons for charge need an area director’s approval before a replacement is requested. The demo run uses charged lines only.</li>
-    </ol>
+  <div class="lower">
     <div class="run"><span class="rh">IN THE DEMO RUN</span><b>ESS 00002343</b> at Northgate General · 2 units: one from Tara Mendez’s trunk, one from the hospital’s shelf (Not in TS Inventory) · total charge <b>$1,350.00</b> · 1 replenishment request (<b>PR-0621</b>) with 2 units · sample tracking number <b>794600151213</b>.</div>
   </div>
-  <div class="foot"><span>Field Inventory flow diagrams&nbsp;&nbsp;|&nbsp;&nbsp;from the build docs, 13 Dec 2026</span><span>1</span></div>
+  <div class="foot"><span>Field Inventory flow diagrams</span><span>1</span></div>
 </section>
 
 <!-- ======================= PAGE 2 ======================= -->
@@ -42,20 +36,20 @@
   <img class="logo" src="assets/accellor-logo.png" alt="Accellor">
   <div class="head">
     <div class="kicker">OVERVIEW</div>
-    <div class="title">Audit flow, and what works offline</div>
+    <div class="title">End-to-End flow: Audit</div>
     <div class="subtitle">Back office asks for a count; the rep counts on the phone; Salesforce compares; back office explains each difference. An audit never changes stock.</div>
   </div>
   <div class="body" style="top:144px"><div id="dg2"></div></div>
   <div class="body" style="top:498px"><div id="dg2b"></div></div>
   <div class="lower split">
     <ol class="notes">
-      <li>Diff = Scanned + Accounted + Recon − Expected. Expected is the stock at submit. Accounted only applies to ESSs submitted before 13 Dec 2026.</li>
+      <li>Diff = Scanned + Accounted + Recon − Expected. Expected is the stock at submit. Accounted only applies to ESSs submitted.</li>
       <li>Because an ESS takes no stock, a unit used on an ESS shows as missing until back office reconciles it (Recon). Recon explains a difference; it never changes stock.</li>
       <li>The report is emailed once, at submit. After Recon it is saved again as a new version of the same file.</li>
     </ol>
     <div class="run"><span class="rh">IN THE DEMO RUN</span><b>Audit 00002344</b> on TM Trunk - Tara Mendez · <b>13</b> units counted, <b>13</b> expected · 1 missing (Microcatheter 021, used on the ESS) · 1 extra (Aspiration Catheter 6F from the Northgate consignment) · 1 expired (Guide Sheath 8F) · Discrepancy, then Recon <b>+1 / −1</b> → <b>Completed</b>; the report is saved again as version 2.</div>
   </div>
-  <div class="foot"><span>Field Inventory flow diagrams&nbsp;&nbsp;|&nbsp;&nbsp;from the build docs, 13 Dec 2026</span><span>2</span></div>
+  <div class="foot"><span>Field Inventory flow diagrams</span><span>2</span></div>
 </section>
 
 <!-- ======================= PAGE 3 ======================= -->
@@ -77,7 +71,7 @@
       <li>The admin (system administrator) sets up users, teams and data in the demo; they have no daily task, so the map draws no access lines for them.</li>
     </ol>
   </div>
-  <div class="foot"><span>Field Inventory flow diagrams&nbsp;&nbsp;|&nbsp;&nbsp;from the build docs, 13 Dec 2026</span><span>3</span></div>
+  <div class="foot"><span>Field Inventory flow diagrams</span><span>3</span></div>
 </section>
 
 <!-- ======================= PAGE 4 ======================= -->
@@ -122,11 +116,10 @@
   <div class="lower">
     <ol class="notes">
       <li>The Field Inventory app’s navigation: Accounts, Contacts, Visits, Locations, My Inventory, Hospital Inventory, New ESS, My Delivery. Each role sees only its own items: the field roles have no Locations; back office has no My Inventory, Hospital Inventory, New ESS or My Delivery.</li>
-      <li>“Back-office admin”: in the demo one back-office user holds all four office roles (processing, admin, reconciliation, audit creation).</li>
       <li>Demo users: Tara Mendez (TM), Alex Turner (ATM), Casey Shah (CS), Jordan Price (Back Office). The admin only sets up users and data and has no column. All data is synthetic.</li>
     </ol>
   </div>
-  <div class="foot"><span>Field Inventory flow diagrams&nbsp;&nbsp;|&nbsp;&nbsp;from the build docs, 13 Dec 2026</span><span>4</span></div>
+  <div class="foot"><span>Field Inventory flow diagrams</span><span>4</span></div>
 </section>
 
 <script src="diagrams.js"></script>

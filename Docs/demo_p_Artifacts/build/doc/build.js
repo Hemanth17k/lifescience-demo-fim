@@ -72,7 +72,7 @@ const W = 1056, H = 816;   // 11 x 8.5 in at 96 px/in
   const banned = [/demo_p/i, /__c\b/, /\bDana\b/, /\b(he|she|him|her|his|hers)\b/i];
   banned.forEach(re => { if (re.test(text)) issues.push('banned text ' + re); });
   const ad = (text.match(/area director/gi) || []).length;
-  if (ad !== 1) issues.push(`"area director" appears ${ad} times (want 1)`);
+  if (ad !== 0) issues.push(`"area director" appears ${ad} times (want 0)`);
   ['$1,350.00', '794600151213', '+1 / −1', '13 expected', 'simulated'].forEach(s => { if (!text.includes(s)) issues.push('missing ' + s); });
 
   // ---- PDF ----

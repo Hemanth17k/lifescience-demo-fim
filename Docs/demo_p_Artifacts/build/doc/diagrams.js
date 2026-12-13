@@ -342,12 +342,11 @@
     const d = new Diagram('dg2b', W, 128);
     d.band(0, 0, W, 128);
     const py = 10, ph = 108;
-    // works offline (3 across)
-    const ox = 10, ow = 348, obw = 104;
-    d.panel('off', ox, py, ow, ph, 'Works offline · open it once online first');
+    // works offline (2 across)
+    const ox = 10, obw = 112, ow = 10 + obw * 2 + 8 + 10;
+    d.panel('off', ox, py, ow, ph, 'Works offline · open it online first');
     const oy = py + 22 + 36;
-    [['O1', 'My Inventory', 'Saved data · updated time'],
-     ['O2', 'An open ESS', 'lines, reasons, replenishment, sign, submit'],
+    [['O2', 'An open ESS', 'lines, reasons, replenishment, sign, submit'],
      ['O3', 'An open audit', 'count, quantities, submit']].forEach(([id, t, s], i) =>
       d.node(id, ox + 10 + obw / 2 + i * (obw + 8), oy, obw, 62, t, s, 'small'));
     // when the phone reconnects (stacked)
@@ -355,14 +354,17 @@
     d.panel('sync', sx, py, sw, ph, 'When the phone reconnects');
     d.node('Y1', sx + sw / 2, py + 22 + 13, sw - 20, 26, 'Changes upload in order', '', 'small');
     d.node('Y2', sx + sw / 2, py + 22 + 26 + 6 + 25, sw - 20, 50, 'Same checks as online', 'Submitted Offline · Started Offline', 'small');
-    // online only (2 x 2)
-    const nx = sx + sw + 14, nw = W - 10 - nx, nbw = (nw - 28) / 2;
+    // online only (3 x 2)
+    const nx = sx + sw + 14, nw = W - 10 - nx, nbw = (nw - 36) / 3;
     d.panel('on', nx, py, nw, ph, 'Online only');
-    const n1 = py + 22 + 17, n2 = py + 22 + 34 + 6 + 21;
-    d.node('N1', nx + 10 + nbw / 2, n1, nbw, 34, 'New ESS, <span class="nw">co-owners</span>', '', 'small');
-    d.node('N2', nx + 18 + nbw * 1.5, n1, nbw, 34, 'My Delivery', '', 'small');
-    d.node('N3', nx + 10 + nbw / 2, n2, nbw, 42, 'Back Office action', 'tally and Recon', 'small');
-    d.node('N4', nx + 18 + nbw * 1.5, n2, nbw, 42, 'Create Audit', '', 'small');
+    const n1 = py + 22 + 19, n2 = py + 22 + 38 + 7 + 19;
+    const col = (c) => nx + 10 + nbw / 2 + c * (nbw + 8);
+    d.node('N1', col(0), n1, nbw, 38, 'New ESS', 'co-owners', 'small');
+    d.node('N2', col(1), n1, nbw, 38, 'My Inventory', '', 'small');
+    d.node('N5', col(2), n1, nbw, 38, 'Hospital Inventory', '', 'small');
+    d.node('N6', col(0), n2, nbw, 38, 'My Delivery', '', 'small');
+    d.node('N3', col(1), n2, nbw, 38, 'Back Office action', 'tally and Recon', 'small');
+    d.node('N4', col(2), n2, nbw, 38, 'Create Audit', '', 'small');
     d.edge('OFF', 'SYNC', [[ox + ow, oy], [sx, oy]],
       { color: '#1F8078', label: 'drafts saved\non the phone', at: [ox + ow + 50, oy] });
     d.render();
