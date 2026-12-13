@@ -639,7 +639,7 @@ async function build() {
     const callouts = [
       { n: 1, h: 'Message', t: 'The ESS is submitted; the PDF will be saved in Files and emailed. Back Office gets an “ESS submitted” bell.' },
       { n: 2, h: 'Signed by', t: 'Who signed, their title and when.' },
-      { n: 3, h: 'Customer PDF', t: 'Saved in Files on the ESS a moment later. The email “ESS 00002343 submitted — Northgate General” brings it, attached, to you and the co-owners.' },
+      { n: 3, h: 'Customer PDF', t: 'Saved in Files on the ESS a moment later; open it there when online. The email “ESS 00002343 submitted — Northgate General” brings it, attached, to you and the co-owners.' },
     ];
     const colX = 8.85, colW = 12.85 - colX;
     const tipTop = tipBox(s, 'A submitted ESS is locked; ask Back Office if something must change.', colX, colW);
@@ -784,7 +784,7 @@ async function build() {
       { n: 3, h: 'Create', t: 'Opens the new Audit; the rep gets an “Audit assigned” bell.', box: [1290, 633, 1366, 669], b: [1325, 702] },
     ],
     tip: "If the location already has an open Audit, you're warned first.",
-    notes: 'Create Audit on a trunk makes an Audit Trunk, and on a hospital consignment location an Audit Consignment; it is assigned by default to the location\'s owner and due in 7 days. In this run Jordan creates Audit Trunk 00002344 for Tara, due 12/20/2026, and Tara gets "Audit assigned" on the phone. The next section shows the count from Tara\'s side.',
+    notes: 'Create Audit on a trunk makes an Audit Trunk, and on a hospital consignment location an Audit Consignment; it is assigned by default to the location\'s owner and due in 7 days. In this run Jordan creates Audit Trunk 00002344 for Tara, due 12/20/2026, and Tara gets “Audit assigned” on the phone. The next section shows the count from Tara\'s side.',
   });
 
   // 26 ---------------------------------------------------------- counting section
@@ -859,7 +859,7 @@ async function build() {
       { n: 2, h: 'OK', t: "Submits the count; after this you can't add counts. The result comes by email and as an “Audit result” bell.", box: [676, 1534, 852, 1688], b: [920, 1611] },
     ],
     tip: 'A report PDF is saved on the Audit; an email with the result goes to you and Back Office.',
-    notes: 'At submit Salesforce snapshots the expected stock and builds the tally. Here two items differ, so the Audit becomes Discrepancy and Tara gets an “Audit result” bell. The email “Audit 00002344 submitted — TM Trunk - Tara Mendez” goes to Tara and to Jordan, who created the Audit; it carries the result, here “Discrepancy — 1 missing, 1 extra”, and an expiry summary, has no attachment, and is logged on the Audit activity timeline. The Audit Report PDF stays in Files.',
+    notes: 'At submit Salesforce snapshots the expected stock and builds the tally; here two items differ, so the Audit becomes Discrepancy and Tara gets an “Audit result” bell. The email “Audit 00002344 submitted — TM Trunk - Tara Mendez” goes to Tara and to Jordan, who created the Audit; it carries the result, here “Discrepancy — 1 missing, 1 extra”, and an expiry summary, with no attachment. The Audit Report PDF stays in Files, and the email is logged on the Audit activity timeline.',
   });
 
   // 32 ---------------------------------------------------------- back office: audit results
@@ -888,7 +888,7 @@ async function build() {
       { n: 4, h: 'Run', t: 'While you type Recon values it reads Save Recon & Run, which saves and recalculates in one click.', box: [1205, 308, 1265, 341], b: [1168, 324] },
     ],
     tip: 'Recon only explains differences: it never changes stock, and no second email is sent.',
-    notes: 'The Diff updates while you type, and Save Recon & Run stores it. When every Diff is zero, the Audit is Completed and Tara gets "Audit result — Completed" as a bell; a new Audit Report PDF version is saved, with no second email. The reasons are given in the narration; Recon itself stores numbers only.',
+    notes: 'The Diff updates while you type, and Save Recon & Run stores it. When every Diff is zero, the Audit is Completed and Tara gets “Audit result — Completed” as a bell; a new Audit Report PDF version is saved, with no second email. The reasons are given in the narration; Recon itself stores numbers only.',
   });
 
   // 34
@@ -899,7 +899,7 @@ async function build() {
       { n: 2, h: 'Recon column', t: '+1 and −1, next to Expected and Counted.', box: [1255, 424, 1307, 682], b: [1225, 398] },
       { n: 3, h: 'Status', t: 'Stays Submitted; the Audit result is on the Audit record.', box: [610, 280, 684, 318], b: [722, 299] },
     ],
-    tip: 'Reconciling saves this version in Files with no second email; the first, made at submit, has no Recon column.',
+    tip: 'Reconciling saves this version with no second email; the first, made at submit, has no Recon column, and both stay in Files.',
     notes: 'Reconciling saves a new version of the same report, so the history is kept. No second email is sent. An Audit Trunk shows a dash for the account.',
   });
 
