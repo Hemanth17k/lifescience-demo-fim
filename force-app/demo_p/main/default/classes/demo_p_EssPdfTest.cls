@@ -28,6 +28,7 @@ private class demo_p_EssPdfTest {
         Id visitId;
         System.runAs(tm) {
             visitId = demo_p_EssCreateController.createEss(hosp('HOSP-A'), new List<Id>{ cs.Id });
+            demo_p_EssService.ensureOrders(new Set<Id>{ visitId }); // demo_p_EssOrderJob's work, now (the Order comes after the create)
             Id orderId = [SELECT demo_p_Order__c FROM Visit WHERE Id = :visitId].demo_p_Order__c;
             insert new List<OrderItem>{
                 line(orderId, 'DP-ASP6F', 'LASP2401', 'Invoice at Best Price - Charge'),

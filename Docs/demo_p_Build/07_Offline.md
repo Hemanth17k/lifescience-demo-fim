@@ -157,6 +157,13 @@ Order / OrderItem / Scan Lines / Location stock / Product2 / PricebookEntry / Co
   - ESS since 2026-12-12 (`04_ESS.md` §4.8): the online `getLines` copy is merged with the LDS wire (drafts not yet uploaded stay visible) and with the Hub's optimistic overlay; it no longer replaces the wire.
 - `demo_p_auditTally` (`getTally` / `saveAndRun`) is on the Audit record page, not in the Open Audit action. The tally is built by the server when the synced status becomes Submitted. Offline, the card stays hidden, and Run says it needs a connection.
 - Scan-time lookups (`demo_p_scanLib.resolveScan` / `matchStock`) are client-side against the primed context; no Apex.
+- ESS since 2026-12-13 (`04_ESS.md` §4.13): `getOrderState` (poll) and `retryOrder` (*Try again*) run only online, while a new ESS has no Order yet.
+
+**ESS without an Order offline (2026-12-13, `04_ESS.md` §4.13).**
+- The Order is made right after the create request, so an ESS can briefly exist without one. Lines are OrderItems, and an offline `createRecord` draft needs the `OrderId`.
+- The Hub takes the Order Id from the LDS Visit, the cached `getEssContext` or (online) its poll.
+- With none of them offline, it shows "This ESS isn't ready on this phone yet. Open it once while you're online. After that you can add products offline too." instead of the tabs.
+- Opening it online once the Order exists refreshes the LDS Visit and the cached context, so later offline opens have the Order Id. The wire configs (and so priming) are unchanged.
 
 **Entry points offline:**
 - *Open ESS* / *Open Audit* in the phone action list of the Visit ESS / Audit layouts (unchanged). Record-page LWCs don't run offline.
@@ -181,3 +188,4 @@ Order / OrderItem / Scan Lines / Location stock / Product2 / PricebookEntry / Co
 **Risks:**
 - Offline `createRecord` of OrderItem / Scan Line without those objects in the briefcase relies on the primed `getObjectInfo`. Untested on the phone.
 - A Visit that was never primed (created after the last priming) has no cached context. Open it once online, or re-prime.
+- A Visit primed or opened before its Order existed has no Order Id in its cache. Offline it shows the "open it once online" message above until it has been opened online again (or re-primed).

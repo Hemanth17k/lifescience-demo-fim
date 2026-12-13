@@ -7,6 +7,35 @@
                 <div class="slds-box slds-box_x-small slds-theme_shade slds-m-vertical_small">{blockedMessage}</div>
                 <div class="slds-m-bottom_small"><lightning-button label="Close" onclick={handleClose}></lightning-button></div>
             </template>
+            <!-- 2026-12-13: a new ESS gets its Order a moment after the create (demo_p_EssOrderJob); lines need it, so the tabs wait -->
+            <template lwc:elseif={preparing}>
+                <div class="ess-prep" role="status" aria-live="polite">
+                    <template lwc:if={prepOffline}>
+                        <p class="ess-prep-title">This ESS isn't ready on this phone yet</p>
+                        <p class="ess-prep-text">Open it once while you're online. After that you can add products offline too.</p>
+                        <div class="ess-prep-actions"><lightning-button label="Close" onclick={handleClose}></lightning-button></div>
+                    </template>
+                    <template lwc:elseif={prepFailed}>
+                        <p class="ess-prep-title">The ESS could not be prepared</p>
+                        <p class="ess-prep-error">{orderProblem}</p>
+                        <p class="ess-prep-text">Try again. If it keeps failing, ask back office.</p>
+                        <div class="ess-prep-actions">
+                            <lightning-button label="Close" onclick={handleClose}></lightning-button>
+                            <lightning-button class="slds-m-left_x-small" variant="brand" label="Try again" onclick={handleRetryOrder}></lightning-button>
+                        </div>
+                    </template>
+                    <template lwc:else>
+                        <div class="ess-prep-spinner"><lightning-spinner size="small" alternative-text="Preparing the ESS"></lightning-spinner></div>
+                        <p class="ess-prep-title">Preparing the ESS…</p>
+                        <template lwc:if={showOrderRetry}>
+                            <p class="ess-prep-text">This is taking longer than usual.</p>
+                            <div class="ess-prep-actions">
+                                <lightning-button variant="brand" label="Try again" onclick={handleRetryOrder}></lightning-button>
+                            </div>
+                        </template>
+                    </template>
+                </div>
+            </template>
             <template lwc:elseif={showHub}>
                 <template lwc:if={readOnlyReason}>
                     <div class="slds-box slds-box_x-small slds-theme_shade slds-m-vertical_x-small">{readOnlyReason}</div>

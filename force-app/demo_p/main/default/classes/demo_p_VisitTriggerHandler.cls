@@ -14,8 +14,16 @@ public without sharing class demo_p_VisitTriggerHandler {
 
         if (!ess.isEmpty()) {
             if (Trigger.isBefore && Trigger.isInsert) demo_p_EssService.beforeInsert(ess);
-            if (Trigger.isBefore && Trigger.isUpdate) demo_p_EssLock.checkVisits(ess, olds);
-            if (Trigger.isAfter && Trigger.isInsert) demo_p_EssService.createOrders(ess);
+            if (Trigger.isBefore && Trigger.isUpdate) {
+                demo_p_EssLock.checkVisits(ess, olds);
+                demo_p_EssService.requireOrderOnSubmit(ess, olds);
+            }
+            if (Trigger.isAfter && Trigger.isInsert) {
+                // the Order is made right after this request (2026-12-13): saving it runs three managed packages' Order triggers
+                Set<Id> ids = new Set<Id>();
+                for (Visit v : ess) ids.add(v.Id);
+                demo_p_EssOrderJob.enqueue(ids);
+            }
             if (Trigger.isAfter && Trigger.isUpdate) {
                 Set<Id> submitted = new Set<Id>();
                 for (Visit v : ess) {

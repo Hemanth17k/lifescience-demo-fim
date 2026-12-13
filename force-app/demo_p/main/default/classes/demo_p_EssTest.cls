@@ -29,6 +29,8 @@ private class demo_p_EssTest {
         Id visitId;
         System.runAs(tm) {
             visitId = demo_p_EssCreateController.createEss(hosp('HOSP-A'), new List<Id>{ cs.Id });
+            System.assertEquals(null, [SELECT demo_p_Order__c FROM Visit WHERE Id = :visitId].demo_p_Order__c, 'no Order inside the create request');
+            demo_p_EssService.ensureOrders(new Set<Id>{ visitId }); // demo_p_EssOrderJob's work, now (the real job: orderComesRightAfterTheCreate)
         }
         Visit v = [SELECT Id, OwnerId, VisitorId, demo_p_Order__c, demo_p_ESS_Status__c, demo_p_Order__r.Status, demo_p_Order__r.Pricebook2Id,
                           demo_p_Form_Type__c, demo_p_Notes__c, demo_p_Patient_Details__c FROM Visit WHERE Id = :visitId];
@@ -102,8 +104,9 @@ private class demo_p_EssTest {
                 System.assert(e.getMessage().contains('submitted'), e.getMessage());
             }
         }
-        // co-owner can read the ESS
+        // co-owner can read the ESS, and its Order (CS was added before the Order existed)
         System.assert([SELECT RecordId, HasReadAccess FROM UserRecordAccess WHERE UserId = :cs.Id AND RecordId = :visitId].HasReadAccess);
+        System.assert([SELECT RecordId, HasReadAccess FROM UserRecordAccess WHERE UserId = :cs.Id AND RecordId = :v.demo_p_Order__c].HasReadAccess);
     }
 
     /** 2026-12-12: lines not found in TS Inventory replenish too (to the stock owner's trunk); only UNKNOWN never does. */
@@ -111,7 +114,10 @@ private class demo_p_EssTest {
     static void notInTsLinesReplenishToo() {
         User tm = u('dptm'), ad = u('dpad');
         Id visitId;
-        System.runAs(tm) { visitId = demo_p_EssCreateController.createEss(hosp('HOSP-A'), new List<Id>()); }
+        System.runAs(tm) {
+            visitId = demo_p_EssCreateController.createEss(hosp('HOSP-A'), new List<Id>());
+            demo_p_EssService.ensureOrders(new Set<Id>{ visitId }); // demo_p_EssOrderJob's work, now
+        }
         Id orderId = [SELECT demo_p_Order__c FROM Visit WHERE Id = :visitId].demo_p_Order__c;
         System.runAs(tm) {
             insert new List<OrderItem>{
@@ -156,7 +162,10 @@ private class demo_p_EssTest {
     static void replenishWithoutTrunkIsReported() {
         User tm = u('dptm');
         Id visitId;
-        System.runAs(tm) { visitId = demo_p_EssCreateController.createEss(hosp('HOSP-A'), new List<Id>()); }
+        System.runAs(tm) {
+            visitId = demo_p_EssCreateController.createEss(hosp('HOSP-A'), new List<Id>());
+            demo_p_EssService.ensureOrders(new Set<Id>{ visitId }); // demo_p_EssOrderJob's work, now
+        }
         Id orderId = [SELECT demo_p_Order__c FROM Visit WHERE Id = :visitId].demo_p_Order__c;
         // in memory: the running admin has no trunk (lines on an ESS only take the rep or co-owners as stock owner)
         OrderItem l = new OrderItem(OrderId = orderId, Product2Id = pbe('DP-ASP6F').Product2Id, demo_p_Stock_Owner__c = UserInfo.getUserId());
@@ -270,6 +279,7 @@ private class demo_p_EssTest {
             demo_p_EssCreateController.Created c = demo_p_EssCreateController.createForm(shared.Id, Date.today(), new List<Id>{ atm.Id }, null, null, null);
             System.assertEquals('Zeta Shared Account', c.hospital);
             visitId = c.visitId;
+            demo_p_EssService.ensureOrders(new Set<Id>{ visitId }); // demo_p_EssOrderJob's work, now
         }
 
         // AD approval routing through the AD team row
@@ -303,6 +313,162 @@ private class demo_p_EssTest {
             System.assertEquals(v.Account.Name, c.hospital);
             System.assertEquals(1, c.coOwners.size(), 'co-owner names for the success panel');
         }
+    }
+
+    // ---------- 2026-12-13: the Order is made right after the create request (demo_p_EssOrderJob), 04_ESS.md §4.13 ----------
+
+    static Integer orderCount(Id visitId) { return [SELECT COUNT() FROM Order WHERE demo_p_Visit__c = :visitId]; }
+    static Boolean canRead(Id userId, Id recordId) {
+        return [SELECT RecordId, HasReadAccess FROM UserRecordAccess WHERE UserId = :userId AND RecordId = :recordId].HasReadAccess;
+    }
+
+    /** The create request saves the Visit and co-owners only; the queued job makes the Order, links it and shares it with the co-owners. */
+    @IsTest
+    static void orderComesRightAfterTheCreate() {
+        User tm = u('dptm'), cs = u('dpcs');
+        Id visitId;
+        Test.startTest();
+        System.runAs(tm) {
+            visitId = demo_p_EssCreateController.createForm(hosp('HOSP-A'), Date.today(), new List<Id>{ cs.Id }, null, null, null).visitId;
+            demo_p_EssController.OrderState s = demo_p_EssController.getOrderState(visitId);
+            System.assertEquals('pending', s.state, 'the hub shows Preparing the ESS…');
+            System.assertEquals(null, s.orderId, 'no Order inside the create request');
+            try {
+                update new Visit(Id = visitId, demo_p_ESS_Status__c = 'Submitted');
+                System.assert(false, 'no submit before the Order exists');
+            } catch (DmlException e) {
+                System.assert(e.getMessage().contains('still being prepared'), e.getMessage());
+            }
+        }
+        System.assert(demo_p_EssOrderJob.enqueued.contains(visitId), 'the Visit trigger queued the job');
+        Test.stopTest(); // runs demo_p_EssOrderJob
+
+        Visit v = [SELECT demo_p_Order__c, demo_p_Order__r.Status, demo_p_Order__r.OwnerId, demo_p_Order__r.Pricebook2Id, demo_p_Order__r.AccountId,
+                          demo_p_SAP_Log__c FROM Visit WHERE Id = :visitId];
+        System.assertNotEquals(null, v.demo_p_Order__c, 'the job made and linked the Order');
+        System.assertEquals('Draft', v.demo_p_Order__r.Status);
+        System.assertEquals(tm.Id, v.demo_p_Order__r.OwnerId);
+        System.assertEquals(Test.getStandardPricebookId(), v.demo_p_Order__r.Pricebook2Id);
+        System.assertEquals(hosp('HOSP-A'), v.demo_p_Order__r.AccountId);
+        System.assertEquals(1, orderCount(visitId));
+        System.assert(String.isBlank(v.demo_p_SAP_Log__c) || !v.demo_p_SAP_Log__c.contains('ESS order'), 'nothing on the SAP panel when it works');
+        // CS was added in the create request, before the Order existed: the job shared the Order too
+        System.assert(canRead(cs.Id, v.demo_p_Order__c), 'co-owner reads the Order');
+        System.assertEquals(1, [SELECT COUNT() FROM OrderShare WHERE OrderId = :v.demo_p_Order__c AND UserOrGroupId = :cs.Id AND RowCause = 'Manual']);
+        System.runAs(tm) {
+            demo_p_EssController.OrderState s = demo_p_EssController.getOrderState(visitId);
+            System.assertEquals('ready', s.state);
+            System.assertEquals(v.demo_p_Order__c, s.orderId);
+        }
+    }
+
+    /** A second run, a retry or an Order already made for the Visit never gives it two Orders. */
+    @IsTest
+    static void orderJobIsIdempotent() {
+        User tm = u('dptm');
+        Id visitId;
+        Order other;
+        System.runAs(tm) {
+            visitId = demo_p_EssCreateController.createEss(hosp('HOSP-A'), new List<Id>());
+            // something else already made an Order for this ESS (not linked yet), e.g. an earlier run whose link failed
+            other = demo_p_EssService.newOrder([SELECT Id, OwnerId, AccountId FROM Visit WHERE Id = :visitId]);
+            insert other;
+        }
+        Test.startTest();
+        System.runAs(tm) {
+            System.enqueueJob(new demo_p_EssOrderJob(new Set<Id>{ visitId }));
+            System.enqueueJob(new demo_p_EssOrderJob(new Set<Id>{ visitId })); // the same job twice
+        }
+        Test.stopTest();
+        System.assertEquals(other.Id, [SELECT demo_p_Order__c FROM Visit WHERE Id = :visitId].demo_p_Order__c, 'the existing Order is linked');
+        System.assertEquals(1, orderCount(visitId), 'no second Order');
+        // once linked, another run has nothing to do
+        System.assert(demo_p_EssService.ensureOrders(new Set<Id>{ visitId }).isEmpty());
+        System.assertEquals(1, orderCount(visitId));
+        // the trigger queues one job per Visit per transaction
+        demo_p_EssOrderJob.enqueue(new Set<Id>{ visitId });
+        System.assertEquals(1, orderCount(visitId));
+    }
+
+    /** A co-owner added from the ESS page while the Order is still missing gets the Order share from the job; removing them takes it away. */
+    @IsTest
+    static void coOwnerAddedBeforeTheOrderGetsItsShare() {
+        User tm = u('dptm'), cs = u('dpcs');
+        Id visitId;
+        System.runAs(tm) {
+            visitId = demo_p_EssCreateController.createEss(hosp('HOSP-A'), new List<Id>());
+            demo_p_EssCreateController.addCoOwners(visitId, new List<Id>{ cs.Id });
+        }
+        System.assertEquals(null, [SELECT demo_p_Order__c FROM Visit WHERE Id = :visitId].demo_p_Order__c);
+        System.assert(canRead(cs.Id, visitId), 'the Visit is shared at once');
+        Test.startTest();
+        System.runAs(tm) { System.enqueueJob(new demo_p_EssOrderJob(new Set<Id>{ visitId })); }
+        Test.stopTest();
+        Id orderId = [SELECT demo_p_Order__c FROM Visit WHERE Id = :visitId].demo_p_Order__c;
+        System.assertNotEquals(null, orderId);
+        System.assert(canRead(cs.Id, orderId), 'the job shared the Order with the earlier co-owner');
+
+        Id rowId = [SELECT Id FROM demo_p_ESS_Co_Owner__c WHERE demo_p_Visit__c = :visitId].Id;
+        System.runAs(tm) { demo_p_EssCreateController.removeCoOwner(rowId); }
+        System.assertEquals(0, [SELECT COUNT() FROM OrderShare WHERE OrderId = :orderId AND UserOrGroupId = :cs.Id AND RowCause = 'Manual'], 'Order share removed');
+        System.assertEquals(0, [SELECT COUNT() FROM VisitShare WHERE ParentId = :visitId AND UserOrGroupId = :cs.Id AND RowCause = 'Manual'], 'Visit share removed');
+    }
+
+    /** A failed Order goes to the SAP panel, the hub sees "failed", and Try again (owner only) makes it once it can. */
+    @IsTest
+    static void failedOrderIsReportedAndRetried() {
+        User tm = u('dptm'), atm = u('dpatm');
+        Id visitId;
+        System.runAs(tm) { visitId = demo_p_EssCreateController.createEss(hosp('HOSP-A'), new List<Id>()); }
+        demo_p_EssService.failOrdersForTest = true; // e.g. a managed package's Order rule rejects it
+        Test.startTest();
+        System.runAs(tm) { System.enqueueJob(new demo_p_EssOrderJob(new Set<Id>{ visitId })); }
+        Test.stopTest();
+
+        Visit v = [SELECT demo_p_Order__c, demo_p_SAP_Log__c FROM Visit WHERE Id = :visitId];
+        System.assertEquals(null, v.demo_p_Order__c);
+        System.assert(v.demo_p_SAP_Log__c.contains(demo_p_EssService.ORDER_FAILED), v.demo_p_SAP_Log__c);
+        System.assertEquals(0, orderCount(visitId));
+        demo_p_EssController.OrderState s;
+        System.runAs(tm) { s = demo_p_EssController.getOrderState(visitId); }
+        System.assertEquals('failed', s.state);
+        System.assert(s.message.startsWith(demo_p_EssService.ORDER_FAILED), s.message);
+
+        System.runAs(tm) { s = demo_p_EssController.retryOrder(visitId); }
+        System.assertEquals('failed', s.state, 'still failing: the reason comes back');
+        System.assertNotEquals(null, s.message);
+        System.runAs(atm) {
+            try {
+                demo_p_EssController.retryOrder(visitId);
+                System.assert(false, 'only the ESS owner retries');
+            } catch (AuraHandledException e) {
+                System.assert(String.isNotBlank(e.getMessage()));
+            }
+        }
+
+        demo_p_EssService.failOrdersForTest = false;
+        System.runAs(tm) { s = demo_p_EssController.retryOrder(visitId); }
+        System.assertEquals('ready', s.state);
+        System.assertNotEquals(null, s.orderId);
+        System.assertEquals(null, s.message);
+        String log = [SELECT demo_p_SAP_Log__c FROM Visit WHERE Id = :visitId].demo_p_SAP_Log__c;
+        System.assert(log.contains(demo_p_EssService.ORDER_CREATED), log);
+        System.assertEquals(null, demo_p_EssService.orderProblem(log), 'the failure is resolved');
+        System.runAs(tm) { System.assertEquals(s.orderId, demo_p_EssController.retryOrder(visitId).orderId, 'Try again after it worked: same Order'); }
+        System.assertEquals(1, orderCount(visitId));
+    }
+
+    /** No free queueable slot (e.g. the ESS is inserted inside another async job): the Order is made in the request, as before. */
+    @IsTest
+    static void noQueueableSlotMakesTheOrderAtOnce() {
+        User tm = u('dptm');
+        demo_p_EssOrderJob.noSlotForTest = true;
+        Id visitId;
+        System.runAs(tm) { visitId = demo_p_EssCreateController.createEss(hosp('HOSP-A'), new List<Id>()); }
+        System.assertNotEquals(null, [SELECT demo_p_Order__c FROM Visit WHERE Id = :visitId].demo_p_Order__c);
+        System.assertEquals(1, orderCount(visitId));
+        System.assertEquals(null, demo_p_EssService.orderProblem(null));
+        System.assertEquals(null, demo_p_EssService.orderProblem('10:00  Billing log created — 1 charge line'));
     }
 
     @IsTest

@@ -16,10 +16,17 @@
  * gone. refresh() still runs on open, on reconnect (onReconnect) and on a page refresh (registerRefreshHandler).
  * Submit: waits for the queue, then ONE updateRecord on the Visit (status, offline flag and the optional signature), so an
  * offline submit is a single draft. The server makes the PDF after the status change (demo_p_EssPdfJob).
+ *
+ * The Order (2026-12-13, 04_ESS.md §4.13): the server makes it right after the create request (demo_p_EssOrderJob), so a
+ * brand-new ESS can open before it exists, and lines (createRecord, also offline drafts) need its Id. Until then an open ESS
+ * shows "Preparing the ESS…" instead of the tabs: online it asks getOrderState (imperative, not cached) every few seconds;
+ * a failure (or a long wait) offers Try again (retryOrder). Offline it says to open the ESS once online. The wire configs are
+ * unchanged; the Order found by the poll is a third source for orderId until the LDS Visit and the cached context have it.
  */
 import { LightningElement, api, wire } from 'lwc';
 import { ShowToastEvent } from 'lightning/platformShowToastEvent';
-import { createRecord, updateRecord, deleteRecord, getRecord, getFieldValue } from 'lightning/uiRecordApi';
+import { createRecord, updateRecord, deleteRecord, getRecord, getFieldValue, notifyRecordUpdateAvailable } from 'lightning/uiRecordApi';
+import { refreshApex } from '@salesforce/apex';
 import { CloseActionScreenEvent } from 'lightning/actions';
 import USER_ID from '@salesforce/user/Id';
 import VISIT_OWNER from '@salesforce/schema/Visit.OwnerId';
@@ -29,6 +36,8 @@ import { getRelatedListRecords } from 'lightning/uiRelatedListApi';
 import { getObjectInfo } from 'lightning/uiObjectInfoApi';
 import getEssContext from '@salesforce/apex/demo_p_EssController.getEssContext';
 import getLines from '@salesforce/apex/demo_p_EssController.getLines';
+import getOrderState from '@salesforce/apex/demo_p_EssController.getOrderState';
+import retryOrder from '@salesforce/apex/demo_p_EssController.retryOrder';
 import { registerRefreshHandler, unregisterRefreshHandler } from 'lightning/refresh';
 import { refreshSilently, onReconnect, isOnline } from 'c/demo_p_refreshLib';
 
@@ -48,6 +57,8 @@ const isDeletedDraft = (r) => !!(r && r.drafts && r.drafts.deleted);
 const FLUSH_MS = 400;      // replenish / reason taps are coalesced per line, then written
 const RECONCILE_MS = 800;  // one getLines after the queue drains (online)
 const RECONNECT_RELOAD_MS = 8000; // second getLines after reconnecting, once the draft queue has uploaded
+const ORDER_POLL_MS = 2500;  // "Preparing the ESS…": getOrderState while the Order is missing (online)
+const ORDER_SLOW_MS = 40000; // then Try again is offered too (the Order save alone can stall 7–30 s)
 const TABS = [{ id: 'add', label: 'Add Products' }, { id: 'replenish', label: 'Replenishment' }, { id: 'submit', label: 'Submit' }];
 
 export default class Demo_p_essHub extends LightningElement {
@@ -81,6 +92,15 @@ export default class Demo_p_essHub extends LightningElement {
     reconcileTimer;
     reconnectTimer;
     alive = false;
+
+    // "Preparing the ESS…" (no Order yet)
+    readyOrderId = null;  // found by getOrderState / retryOrder, before the LDS Visit and the cached context have it
+    orderProblem = '';    // the server's failure text (job or Try again): shown with Try again, polling stops
+    orderSlow = false;    // still no Order after ORDER_SLOW_MS: Try again is offered next to the spinner
+    retryingOrder = false;
+    orderPollTimer;
+    orderPollBusy = false;
+    orderWaitSince = 0;
 
     @wire(getEssContext, { visitId: '$recordId' })
     handleCtx(result) {
@@ -117,7 +137,7 @@ export default class Demo_p_essHub extends LightningElement {
     connectedCallback() {
         this.alive = true;
         this.unsubscribe = onReconnect(() => {
-            this.refresh();
+            this.refresh(); // sets offline = false: the re-render restarts the Order check (renderedCallback)
             // offline drafts upload right after reconnecting; read the server copy again once they are in
             clearTimeout(this.reconnectTimer);
             // eslint-disable-next-line @lwc/lwc/no-async-operation
@@ -134,13 +154,18 @@ export default class Demo_p_essHub extends LightningElement {
         clearTimeout(this.flushTimer);
         clearTimeout(this.reconcileTimer);
         clearTimeout(this.reconnectTimer);
+        clearTimeout(this.orderPollTimer);
+        this.orderPollTimer = null;
         this.flushEdits();
     }
+    renderedCallback() { this.watchOrder(); }
     handlePageRefresh() { return this.refresh().then(() => true); }
 
     get visit() { return this.visitWire && this.visitWire.data; }
     get visitError() { return this.visitWire && this.visitWire.error; }
-    get orderId() { return (this.visit && getFieldValue(this.visit, VISIT_ORDER)) || (this.ctx ? this.ctx.orderId : undefined); }
+    get orderId() {
+        return (this.visit && getFieldValue(this.visit, VISIT_ORDER)) || (this.ctx ? this.ctx.orderId : undefined) || this.readyOrderId || undefined;
+    }
     /** true / false once LDS has the visit; undefined while loading. Fails closed: no record, no access. */
     get isOwner() { return this.visit ? sameId(getFieldValue(this.visit, VISIT_OWNER), USER_ID) : undefined; }
     get blockedMessage() {
@@ -151,7 +176,13 @@ export default class Demo_p_essHub extends LightningElement {
     get showHub() { return this.isOwner === true && !!this.ctx; }
     get status() { return (this.visit && getFieldValue(this.visit, VISIT_STATUS)) || (this.ctx ? this.ctx.status : ''); }
     get isOpen() { return OPEN.includes(this.status); }
-    get editable() { return !!(this.isOwner === true && this.ctx && this.isOpen); }
+    /** Lines need the Order: nothing is editable (add, reason, replenish, submit) until it exists. */
+    get editable() { return !!(this.isOwner === true && this.ctx && this.isOpen && this.orderId); }
+    /** An open ESS whose Order the server hasn't made yet: "Preparing the ESS…" instead of the tabs. */
+    get preparing() { return this.showHub && this.isOpen && !this.orderId; }
+    get prepOffline() { return this.preparing && this.offline; }
+    get prepFailed() { return this.preparing && !this.offline && !this.retryingOrder && !!this.orderProblem; }
+    get showOrderRetry() { return this.orderSlow && !this.retryingOrder; }
     get readOnlyReason() {
         if (!this.ctx || this.isOpen) return '';
         return 'This ESS is ' + this.status + '. It is read-only.';
@@ -284,6 +315,69 @@ export default class Demo_p_essHub extends LightningElement {
         await this.reloadLines();
         this.refreshing = false;
         this.offline = !isOnline();
+    }
+
+    // ---------- "Preparing the ESS…": the Order is made right after the create (demo_p_EssOrderJob) ----------
+
+    /** Schedules the next getOrderState while preparing, online, alive and not failed (one timer at a time). */
+    watchOrder() {
+        if (!this.alive || !this.preparing || this.offline || this.orderPollTimer || this.orderPollBusy || this.retryingOrder || this.orderProblem) return;
+        if (!this.orderWaitSince) this.orderWaitSince = Date.now();
+        // eslint-disable-next-line @lwc/lwc/no-async-operation
+        this.orderPollTimer = setTimeout(() => this.pollOrder(), ORDER_POLL_MS);
+    }
+
+    async pollOrder() {
+        this.orderPollTimer = null;
+        if (!this.alive || !this.preparing) return;
+        if (!isOnline()) { this.offline = true; return; } // the offline message; onReconnect restarts the check
+        this.orderPollBusy = true;
+        try {
+            this.applyOrderState(await getOrderState({ visitId: this.recordId }));
+        } catch (e) {
+            // eslint-disable-next-line no-console
+            console.debug('demo_p order check skipped', e); // quiet: the next check tries again
+        } finally {
+            this.orderPollBusy = false;
+            if (!this.orderSlow && Date.now() - this.orderWaitSince > ORDER_SLOW_MS) this.orderSlow = true;
+            this.watchOrder();
+        }
+    }
+
+    /** { orderId, state: ready | pending | failed, message } from getOrderState / retryOrder. */
+    applyOrderState(s) {
+        if (!s) return;
+        if (s.orderId) {
+            this.readyOrderId = s.orderId;
+            this.orderProblem = '';
+            this.orderSlow = false;
+            // the LDS Visit (the lines wire chains on its demo_p_Order__c) and the cached context get it too, so the next open,
+            // also offline, has it; not refreshSilently: its per-key guard skips while the open-time refresh is in flight
+            Promise.allSettled([notifyRecordUpdateAvailable([{ recordId: this.recordId }]), this.ctxWire ? refreshApex(this.ctxWire) : null]);
+            return;
+        }
+        this.orderProblem = s.state === 'failed' ? s.message || 'The order could not be created.' : '';
+    }
+
+    /** Try again: the server makes the Order in this request (locked and idempotent next to the job). Online only. */
+    async handleRetryOrder() {
+        if (this.retryingOrder) return;
+        this.offline = !isOnline();
+        if (this.offline) return;
+        this.retryingOrder = true;
+        this.orderProblem = '';
+        this.orderSlow = false;
+        clearTimeout(this.orderPollTimer);
+        this.orderPollTimer = null;
+        try {
+            this.applyOrderState(await retryOrder({ visitId: this.recordId }));
+        } catch (err) {
+            this.orderProblem = this.message(err);
+        } finally {
+            this.retryingOrder = false;
+            this.orderWaitSince = Date.now();
+            this.watchOrder();
+        }
     }
 
     /** Online-only server copy of the lines (getLines is not cacheable). On failure the previous copy + the wire stay. */

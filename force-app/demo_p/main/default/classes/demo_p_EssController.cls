@@ -145,4 +145,65 @@ public with sharing class demo_p_EssController {
                        demo_p_Not_In_Stock__c, demo_p_Approval_Status__c, demo_p_Client_Key__c
                 FROM OrderItem WHERE OrderId = :orderId ORDER BY CreatedDate, Id];
     }
+
+    /**
+     * The hub's "Preparing the ESS…" state (2026-12-13). The Order is made right after the create request (demo_p_EssOrderJob),
+     * so a brand-new ESS can open before it exists. state: ready (orderId set), pending, or failed (message = the SAP panel note).
+     */
+    public class OrderState {
+        @AuraEnabled public Id orderId;
+        @AuraEnabled public String state;
+        @AuraEnabled public String message;
+    }
+
+    /** Online only (imperative, never cached; the hub polls it every few seconds while the Order is missing). */
+    @AuraEnabled
+    public static OrderState getOrderState(Id visitId) {
+        try {
+            return orderState(visitId);
+        } catch (Exception e) {
+            throw aura(e);
+        }
+    }
+
+    /**
+     * The hub's Try again (online, the ESS owner): the job's work now, in this request (demo_p_EssService.ensureOrders: locked
+     * and idempotent, so it never makes a second Order next to the job's). Like the Order on create, only while the kill switch is on.
+     */
+    @AuraEnabled
+    public static OrderState retryOrder(Id visitId) {
+        try {
+            List<Visit> vs = [SELECT Id, OwnerId, RecordTypeId FROM Visit WHERE Id = :visitId];
+            if (vs.isEmpty() || !demo_p_Config.isEssVisit(vs[0])) throw new demo_p_Config.DemoException('ESS not found.');
+            if (vs[0].OwnerId != UserInfo.getUserId() && !demo_p_EssLock.exempt()) throw new demo_p_Config.DemoException('Only the ESS owner can do this.');
+            if (!demo_p_Config.triggersOn()) throw new demo_p_Config.DemoException('The ESS automation is paused for maintenance. Try again in a few minutes.');
+            String problem = demo_p_EssService.ensureOrders(new Set<Id>{ visitId }).get(visitId);
+            OrderState s = orderState(visitId);
+            if (s.orderId == null && problem != null) {
+                // busy: the job is saving it right now (keep waiting); anything else: this attempt's reason
+                Boolean busy = problem == demo_p_EssService.ORDER_BUSY;
+                s.state = busy ? 'pending' : 'failed';
+                s.message = busy ? null : problem;
+            }
+            return s;
+        } catch (Exception e) {
+            throw aura(e);
+        }
+    }
+
+    static OrderState orderState(Id visitId) {
+        Visit v = [SELECT Id, demo_p_Order__c, demo_p_SAP_Log__c FROM Visit WHERE Id = :visitId];
+        OrderState s = new OrderState();
+        s.orderId = v.demo_p_Order__c;
+        s.message = s.orderId == null ? demo_p_EssService.orderProblem(v.demo_p_SAP_Log__c) : null;
+        s.state = s.orderId != null ? 'ready' : (s.message != null ? 'failed' : 'pending');
+        return s;
+    }
+
+    static AuraHandledException aura(Exception e) {
+        String msg = e instanceof DmlException ? ((DmlException) e).getDmlMessage(0) : e.getMessage();
+        AuraHandledException a = new AuraHandledException(msg);
+        a.setMessage(msg);
+        return a;
+    }
 }

@@ -129,6 +129,7 @@ private class demo_p_Stage6Test {
                 scan(visitId, 'DP-GS8F', 'LGS2403', null, 4), scan(visitId, 'DP-GS8F', 'LGS2311', null, 1) };
             // the counted coil is then used on an ESS (taken from that stock row) before the audit is submitted
             Id essId = demo_p_EssCreateController.createEss([SELECT Id FROM Account WHERE demo_p_Hospital_Code__c = 'HOSP-A'].Id, new List<Id>());
+            demo_p_EssService.ensureOrders(new Set<Id>{ essId }); // demo_p_EssOrderJob's work, now (the Order comes after the create)
             Id orderId = [SELECT demo_p_Order__c FROM Visit WHERE Id = :essId].demo_p_Order__c;
             PricebookEntry e = [SELECT Id, UnitPrice FROM PricebookEntry WHERE Product2.demo_p_Catalog_Number__c = 'DP-COIL3' AND Pricebook2Id = :Test.getStandardPricebookId()];
             insert new OrderItem(OrderId = orderId, PricebookEntryId = e.Id, Quantity = 1, UnitPrice = e.UnitPrice, demo_p_Serial_Number__c = 'SNCOIL0001',

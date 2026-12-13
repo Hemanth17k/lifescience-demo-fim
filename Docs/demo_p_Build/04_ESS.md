@@ -31,8 +31,8 @@ Per-line approval runs alongside (Stage 5): Visit.demo_p_Approval_Lines_Pending_
      - `AccountId` = hospital, `PlaceId` = **the rep's own trunk**
      - `demo_p_Visit_Date__c` (**Visit Date**, date only) = the date entered on the New ESS form (default today; blank → the planned start's day). `PlannedVisitStartTime` (required by Visit) = that date at the current time in the rep's time zone, status `New`
    - The same call inserts one `demo_p_ESS_Co_Owner__c` per co-owner.
-   - **Server (`demo_p_EssCoOwnerTrigger` → `demo_p_EssSharingService`)** gives each co-owner **Read** on the Visit and its Order (Manual share; the lines follow the Order). The shares are removed when the row is deleted. Co-owners can be added or removed from the ESS page while it is `New`/`Incomplete`. A co-owner can't be removed while a line uses their stock **(assumed)**.
-   - **Server (`demo_p_VisitTrigger` after insert)** creates an Order: RT `demo_p_ESS`, `Draft`, today, **Standard Price Book**, USD, `demo_p_Visit__c`. It links it back on `Visit.demo_p_Order__c`.
+   - **Server (`demo_p_EssCoOwnerTrigger` → `demo_p_EssSharingService`)** gives each co-owner **Read** on the Visit and its Order (Manual share; the lines follow the Order). Co-owners added before the Order exists get the Order share when it is made (§4.13). The shares are removed when the row is deleted. Co-owners can be added or removed from the ESS page while it is `New`/`Incomplete`. A co-owner can't be removed while a line uses their stock **(assumed)**.
+   - **Server (`demo_p_VisitTrigger` after insert)** queues `demo_p_EssOrderJob`, which creates the Order **right after the create request** (since 2026-12-13, §4.13): RT `demo_p_ESS`, `Draft`, today, **Standard Price Book**, USD, `demo_p_Visit__c`. It links it back on `Visit.demo_p_Order__c`. Until then the Hub shows *Preparing the ESS…*.
 2. **Hub** (`demo_p_essHub`; Visit quick action *Open ESS* + on the ESS record page): tabs **Add Products**, **Replenishment**, **Submit** (renamed 2026-12-12; see §4.8; plain tab bar without the blue box, §4.9). When the status isn't `New`/`Incomplete` it's read-only. It refreshes silently on open (Stage 7 §7.3), on reconnect and on a page refresh. Since §4.10 the header is the card title only: no "updated" time / refresh icon, no hospital + status line.
 3. **Add Products** (`demo_p_essAddProducts`), as built 2026-12-12 (§4.8):
    - **Capture**: one main **Scan** button (camera, `getBarcodeScanner`, multi-scan, phone) and a small **Add** button to its left for a **Lot / Serial number** input. The input also takes a full barcode (Bluetooth wedge or keyboard + Enter).
@@ -79,10 +79,11 @@ Per-line approval runs alongside (Stage 5): Visit.demo_p_Approval_Lines_Pending_
 |---|---|
 | `demo_p_VisitTrigger` + `demo_p_VisitTriggerHandler` | Trigger (routes ESS RT → ESS services, Audit RT → Stage 6) |
 | `demo_p_OrderItemTrigger` | Trigger (Order RT filter): lock, no-charge price, client-key dedupe |
-| `demo_p_EssService` | Apex: Order on Visit insert, status helpers, SAP log append |
+| `demo_p_EssService` | Apex: the ESS Order (`ensureOrders`: locked, idempotent, co-owner Order shares; submit guard), status helpers, SAP log append |
+| `demo_p_EssOrderJob` (Queueable, §4.13) | Makes the Order right after the create request; queued by `demo_p_VisitTrigger` after insert |
 | `demo_p_EssSubmitService` | Apex: §4.3 step 6 |
 | `demo_p_EssLock` | Apex |
-| `demo_p_EssController` | Apex, `with sharing`, cacheable: `getEssContext(visitId)`, which returns Visit, Order, co-owners, **stock rows of the creator's and each co-owner's trunk** (readable because they share the hospital team), catalogue (PBE Id + price), reasons, `servedAt` |
+| `demo_p_EssController` | Apex, `with sharing`, cacheable: `getEssContext(visitId)`, which returns Visit, Order, co-owners, **stock rows of the creator's and each co-owner's trunk** (readable because they share the hospital team), catalogue (PBE Id + price), reasons, `servedAt`. Not cacheable (online only, §4.13): `getOrderState(visitId)`, `retryOrder(visitId)` |
 | `demo_p_EssCoOwnerTrigger` + `demo_p_EssSharingService` | Co-owner Read shares on Visit + Order (insert/delete) |
 | `demo_p_essCoOwners` | LWC card on the ESS page: list, add, remove (creator, online, while open) |
 | `demo_p_EssCreateController` | Apex (online): `getMyHospitals()`, `createEss(accountId)` |
@@ -99,7 +100,7 @@ As TM, create an ESS and add 1 line. CPQ, Billing and Vlocity triggers and Billi
 
 ## 4.6 Acceptance
 
-- [ ] TM creates an ESS at A: Order (Draft, Standard Price Book) linked.
+- [ ] TM creates an ESS at A: Order (Draft, Standard Price Book) linked a moment after the create (§4.13).
 - [ ] Scan 2 known units + 1 unknown: 3 lines, `Incomplete`. Same serial again is blocked.
 - [ ] One line `Evaluation - No Charge` + replenish, one `Invoice…` + replenish.
 - [ ] Submit:
@@ -388,3 +389,64 @@ Komaci: still the same 2 pre-existing wire-config findings, none new. Non-wire w
 ## 4.12 Camera starts at 2x (2026-12-13)
 
 User decision: the ESS camera scan opens at 2x zoom, like the Audit's (`06_Audit.md` §6.7). `demo_p_scanLib.scanWithCamera` now sends `initialZoomFactor: 2` (`CAMERA_ZOOM`) with the existing options (XLARGE, scan line, multi-scan, all barcode types). The property is declared in Salesforce's `@salesforce/lightning-types` `BarcodeScannerOptions`: default 1.0, clamped to the camera's range, and pinch-to-zoom still works. No ESS bundle changed; scanLib was deployed with the audit work (`0Afak00000wYzKbCAK`). Phone check: the scanner opens magnified and still reads the scan sheet.
+
+## 4.13 The Order is made right after the create request (2026-12-13)
+
+**Complaint:** creating an ESS on the phone was slow.
+
+**Diagnosis** (Demo org; profile script and logs in the session scratchpad, `slowcreate\`):
+- *Create* in `demo_p_essCreate` calls `demo_p_EssCreateController.createForm` → `insertEss`. It inserts the Visit, and `demo_p_VisitTrigger` then created the **Order** in the same request.
+- Saving that Order runs three managed packages' Order triggers (SBQQ, blng, vlocity_ins) and another demo's process (`SDO_B2BCommerce_Update_Contact_in_Order`). Sometimes the platform also stalls 7–30 s at the start of the Order save.
+- Our own code is about 0.3 s.
+
+**Fix (user-approved): the Order leaves the create request.**
+- `createForm` inserts the Visit and the co-owners only, so *Visit is scheduled* comes back without the Order save. Estimate: about 0.5 s, from the profile's non-Order steps; not measured after the change, because nothing was deployed.
+- `demo_p_VisitTrigger` (after insert, ESS RT) now calls `demo_p_EssOrderJob.enqueue(visitIds)`. The Queueable runs right after the commit, as the rep. The kill switch gates it exactly as before: the trigger only runs while the switch is on, and a job already queued still runs. Without a free queueable slot (e.g. Visits inserted inside another async job), the Order is made in the request, the old way.
+- The job calls **`demo_p_EssService.ensureOrders(visitIds)`**. The hub's *Try again* and the tests call it too:
+  - **Locked.** `SELECT … FROM Visit … FOR UPDATE` first, so the job, a *Try again* and a co-owner change on the same ESS run one at a time.
+  - **Idempotent.** A Visit that already has `demo_p_Order__c` is skipped. An Order that already points at the Visit (`demo_p_Visit__c`) is linked, not duplicated. A second run, a retry, or an Order made by an earlier run whose link failed never gives a Visit two Orders.
+  - Same Order as before: RT `demo_p_ESS`, `Draft`, today, Standard Price Book, owner = the Visit owner, Billing day 1. Linked with the lock bypass.
+  - **Co-owner Order shares.** `demo_p_EssSharingService.share()` skips the Order while `demo_p_Order__c` is null. `ensureOrders` therefore shares each new Order (Manual, Read) with every co-owner row of its Visit, also rows added before the Order existed. `share()` and `unshare()` now read the Visit with the same `FOR UPDATE` lock. A co-owner added or removed while the job runs either sees the linked Order or is seen by the job.
+  - **Failure.** `Database.insert(…, false)`: a rejected Order doesn't throw. The ESS stays created and the SAP panel gets `ESS order not created (<reason>)`. When a later run succeeds after such a note, it adds `ESS order created`. A lock wait that runs out (another transaction is saving this ESS's Order) is "busy", not a failure. `ensureOrders` never throws.
+  - Before: a rejected Order made the whole create fail with that error. Now the ESS is created and the Hub shows the failure.
+- **Submit guard** (`demo_p_EssService.requireOrderOnSubmit`, Visit before update): `New`/`Incomplete` → `Submitted` is refused while `demo_p_Order__c` is null ("This ESS is still being prepared…"). The Hub can't submit without lines anyway; this covers other edits.
+
+**Hub (`demo_p_essHub`).** The wire configs are unchanged.
+- **Preparing.** An open ESS without an Order (LDS Visit, cached `getEssContext` and the poll all lack it) shows **Preparing the ESS…** with a spinner instead of the tabs. `editable` now also needs the Order, so nothing can add a line, change one or submit without it.
+- **Polling.** Online, `getOrderState(visitId)` (imperative, not cacheable) runs every 2.5 s.
+  - Found: the Order Id is used at once (a third source for `orderId`). `notifyRecordUpdateAvailable` on the Visit (the lines wire chains on its `demo_p_Order__c`) and `refreshApex` on the context then update the caches, so the next open, also offline, has it. The tabs appear.
+  - After 40 s without it: *This is taking longer than usual* and **Try again**.
+- **Failed** (the SAP panel's last order note is a failure): "The ESS could not be prepared", the reason, **Try again** and Close. Polling stops.
+- **Try again** calls `retryOrder(visitId)` (not cacheable; owner or back office; kill switch on). It runs `ensureOrders` in the request and returns ready, failed (with the reason) or pending (busy: the job is saving it right now).
+- **Offline with no Order:** "This ESS isn't ready on this phone yet. Open it once while you're online. After that you can add products offline too." and Close. No poll. Reconnecting restarts the check.
+- *Add Products* and *Replenishment* (`demo_p_essAddProducts`, `demo_p_essLines`) and *Submit* (`demo_p_essReview`) are unchanged. They are only rendered once the Order exists (or for a closed ESS, read-only), and the Hub sets `OrderId` on every line.
+
+**Every path that assumed the Order right after create:**
+
+| Path | Now |
+|---|---|
+| Hub add line (`createRecord` OrderItem, online and offline drafts: `OrderId` required) | Tabs hidden and `editable` false until the Order Id is known; offline without it → the "open it once online" message |
+| Hub `getLines` / lines wire | Already guarded on `orderId`; the poll's notify gives the wire its parent |
+| Hub submit | Needs `editable` (so the Order); server guard as well |
+| `demo_p_EssSharingService` co-owner shares | Order share made by `ensureOrders`; share / unshare take the Visit lock |
+| `demo_p_EssLineHandler` (OrderItem trigger, the server side of add line) | No line can exist without an Order; unchanged |
+| `demo_p_EssSubmitService` | Unchanged (other agent's file). Lines are queried through `Order.demo_p_Visit__c`, so no Order means no lines, and the submit guard stops that case first |
+| ESS PDF (`demo_p_EssPdfController`) | Already handled a null Order (no lines); unchanged |
+| Approval (`demo_p_EssApprovalController.getPending`, `demo_p_EssApprovalService.decide`), back office discard | Only after submit, which needs the Order; `getPending` already returned early on a null Order |
+| Submit tab order number, `demo_p_visitViewer` | Show "—" while there's no Order (unchanged) |
+
+**Existing ESSs** (00001913, 00001992, …) already have `demo_p_Order__c`: the Hub never shows *Preparing* for them, the job never runs for them (only on insert), and their co-owner shares are unchanged.
+
+**Tests.**
+- The existing tests that use the Order right after `createEss` call `demo_p_EssService.ensureOrders` after the create: `demo_p_EssTest` (4 tests), `demo_p_EssPdfTest.openEss`, `demo_p_Stage5Test.submittedEss`, `demo_p_Stage6Test.trunkAuditAccountsForEssUse` and `demo_p_HospitalSummaryTest`. Their one `startTest`/`stopTest` already runs the submit's PDF job.
+- New in `demo_p_EssTest`, running the real job through `startTest`/`stopTest`:
+  - `orderComesRightAfterTheCreate`: no Order in the create request, `getOrderState` pending, submit refused; after the job, Order linked (Draft, Standard Price Book, owner, account), the co-owner added at create can read it, state ready, nothing on the SAP panel.
+  - `orderJobIsIdempotent`: an unlinked Order made earlier is adopted; the job twice, `ensureOrders` again and the trigger's enqueue again → still one Order.
+  - `coOwnerAddedBeforeTheOrderGetsItsShare`: a co-owner added from the ESS page before the Order gets the Order share from the job; removing them removes both shares.
+  - `failedOrderIsReportedAndRetried`: a rejected Order (test flag) gives the SAP note and state failed; *Try again* still failing returns the reason; another user is refused; *Try again* after the fix makes it, notes "ESS order created" and a second *Try again* returns the same Order.
+  - `noQueueableSlotMakesTheOrderAtOnce`.
+- **Not deployed** (the user is testing with the kill switch on). The Apex and the Hub ship together in the next release.
+- **Check-only validation** `0Afak00000wZ4TxCAK`: the changed Apex, the 5 test classes and the Hub; compile only.
+  - Validated with git HEAD's `demo_p_EssCreateController` (commit 91c9fd2, not in the org yet) and a Stage6Test copy without the Audit agent's `expiringDays` assert (it needs their `demo_p_AuditController`).
+  - A dry run with `RunSpecifiedTests` (`0Afak00000wZ3hZCAS`) ran 0 tests, as validations do in this org.
+  - So **tests and coverage are unverified** until the release runs our tests.

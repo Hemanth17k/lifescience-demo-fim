@@ -15,6 +15,7 @@ private class demo_p_Stage5Test {
         Id visitId;
         System.runAs(rep) {
             visitId = demo_p_EssCreateController.createEss(hosp('HOSP-A'), new List<Id>());
+            demo_p_EssService.ensureOrders(new Set<Id>{ visitId }); // demo_p_EssOrderJob's work, now (the Order comes after the create)
             Id orderId = [SELECT demo_p_Order__c FROM Visit WHERE Id = :visitId].demo_p_Order__c;
             List<OrderItem> lines = new List<OrderItem>();
             for (List<String> s : specs) {

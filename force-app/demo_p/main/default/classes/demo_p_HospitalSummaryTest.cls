@@ -25,6 +25,7 @@ private class demo_p_HospitalSummaryTest {
         System.runAs(tm) {
             essId = demo_p_EssCreateController.createEss(northgate, new List<Id>());
             submittedId = demo_p_EssCreateController.createEss(northgate, new List<Id>());
+            demo_p_EssService.ensureOrders(new Set<Id>{ essId, submittedId }); // demo_p_EssOrderJob's work, now (the Order comes after the create)
         }
         // a submitted ESS: one line from the TM's own trunk
         Id orderId = [SELECT demo_p_Order__c FROM Visit WHERE Id = :submittedId].demo_p_Order__c;

@@ -1,6 +1,8 @@
 /**
  * demo_p lightweight FIM demo, Stage 4 (D22): ESS co-owners. Each co-owner row gives that user Read on the ESS Visit
  * and its Order (Manual shares; lines follow the Order). Rows are owned by the co-owner.
+ * The Order comes right after the create (2026-12-13): rows added before it only share the Visit here, and
+ * demo_p_EssService.ensureOrders shares the Order with them once it exists (shareOrders).
  */
 public without sharing class demo_p_EssSharingService {
     public static final Set<String> FIELD_ROLES = new Set<String>{ 'TM', 'ATM', 'CS' };
@@ -65,8 +67,29 @@ public without sharing class demo_p_EssSharingService {
         }
     }
 
+    /**
+     * The ESS's Order, read with the Visit locked (2026-12-13). The Order is made right after the create
+     * (demo_p_EssService.ensureOrders, which holds the same lock and then shares it with every co-owner row), so a co-owner
+     * added or removed meanwhile either sees the linked Order here or is seen by it: never neither.
+     */
+    static Map<Id, Visit> lockedVisits(List<demo_p_ESS_Co_Owner__c> rows) {
+        Set<Id> ids = new Set<Id>();
+        for (demo_p_ESS_Co_Owner__c r : rows) ids.add(r.demo_p_Visit__c);
+        return new Map<Id, Visit>([SELECT Id, demo_p_Order__c FROM Visit WHERE Id IN :ids FOR UPDATE]);
+    }
+
+    /** demo_p_EssService.ensureOrders: Read on each new Order for every co-owner of its Visit (rows added before the Order existed). */
+    public static void shareOrders(Map<Id, Id> orderByVisit) {
+        List<OrderShare> shares = new List<OrderShare>();
+        for (demo_p_ESS_Co_Owner__c r : [SELECT demo_p_Visit__c, demo_p_User__c FROM demo_p_ESS_Co_Owner__c
+                                         WHERE demo_p_Visit__c IN :orderByVisit.keySet() AND demo_p_User__c != null]) {
+            shares.add(new OrderShare(OrderId = orderByVisit.get(r.demo_p_Visit__c), UserOrGroupId = r.demo_p_User__c, OrderAccessLevel = 'Read', RowCause = 'Manual'));
+        }
+        Database.insert(shares, false); // a user who already has access (e.g. through the hierarchy) needs no share
+    }
+
     static void share(List<demo_p_ESS_Co_Owner__c> rows) {
-        Map<Id, Visit> visits = visitsOf(rows);
+        Map<Id, Visit> visits = lockedVisits(rows);
         List<SObject> shares = new List<SObject>();
         for (demo_p_ESS_Co_Owner__c r : rows) {
             Visit v = visits.get(r.demo_p_Visit__c);
@@ -77,7 +100,7 @@ public without sharing class demo_p_EssSharingService {
     }
 
     static void unshare(List<demo_p_ESS_Co_Owner__c> rows) {
-        Map<Id, Visit> visits = visitsOf(rows);
+        Map<Id, Visit> visits = lockedVisits(rows);
         Set<Id> users = new Set<Id>(), orderIds = new Set<Id>();
         for (demo_p_ESS_Co_Owner__c r : rows) {
             users.add(r.demo_p_User__c);
