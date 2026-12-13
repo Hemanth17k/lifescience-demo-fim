@@ -1,111 +1,157 @@
-# 05 — Narrated demo video script (3:37, 36 scenes)
+# 05 — Narrated demo video script, v2 (about 6 min, 41 scenes)
 
-One continuous story from `01_Demo_Run.md`: Tara Mendez's two-line ESS at Northgate General, Jordan Price's back-office steps and shipment, then the trunk audit and its reconciliation. Shots come from `02_Shot_List.md`. It is built like the reference video (navy background, a label and a white caption under each screenshot, silent title, section and closing cards), with these changes: the label is **teal**, not orange; highlight boxes are **purple**; and a synthetic voice reads each caption.
+v2 replaces the 3:29 cut. The user said v1 only narrated clicks. It did not explain the two workflows, how Salesforce is used, or how to navigate. v2 explains first and then shows:
+- what Field Inventory is, with explainer cards built from PDF page 1;
+- how a rep and Back Office find their way;
+- the stock screens;
+- each workflow, opened by a short flow card;
+- the offline rule.
 
-**Scope (user decisions 2026-12-13):** units are typed, never filmed with a camera (V07 says Scan is the real-phone option and highlights the Scan button); no area director and no approval scenes.
+**Status:** approved by the user on 2026-12-13:
+- length about 5½–6 min is OK;
+- **no on-screen headline or subtitles**;
+- the naming is OK;
+- capture N1 is OK.
 
-## 1. Frame specs (1920 × 1080, 30 fps, H.264 MP4)
+They added one request: **highlight the emails and notifications each workflow sends** (communications). These are verified in the code; see §3a.
 
-| Element | Spec |
-|---|---|
-| Background | Navy `#0A1F32`, all scenes |
-| **Desktop frame** | Screenshot (1920 × 1080) scaled to 1536 × 864, at x 192, y 40; 2 px `#C9D3DC` border, 12 px corner radius |
-| **Phone frame** | Screenshot (1080 × 2400) scaled to 392 × 872, centred at x 764, y 32; 2 px `#C9D3DC` border, 28 px corner radius; no device bezel |
-| Label | "PERSONA \| STEP" in capitals, Arial Bold 22 px, letter spacing 2 px, teal `#62D2C8` (the on-navy teal; `#1F8078` is too dark on navy), centred, top at y 924 (desktop) / 922 (phone) |
-| Caption | Arial 32 px, white, centred, max width 1600 px, up to 2 lines, top at y 962 |
-| Highlight | Purple `#5B45B5` rounded rectangle, 5 px stroke, 10 px radius, with a 2 px white outer stroke so it shows on dark and light screens. Numbers from the shot's callouts in `02`. The first appears 0.4 s into the scene; a second one replaces it at mid-scene. No zoom, no arrows. |
-| Honesty label | Pill, top right (x 1880 right-aligned, y 24), Arial 18 px, `#C9D3DC` text on `#16324B`, 6 px radius. On the scene for its whole duration. |
-| Title / section / closing cards | Navy; 8 px purple `#5B45B5` accent bar on the left (as the reference's orange bar); title Arial Bold 64 px white; subtitle 30 px `#C9D3DC`; Accellor logo `image-1-1.png` (dark version) top left at 48 px. Silent. |
-| Transitions | 0.3 s cross-fade between scenes, inside the scene durations below. No other motion. |
-| Audio | Narration only; no music (none in the reference). −16 LUFS integrated, peaks below −1 dBTP. |
+## 1. Changes from v1
 
-## 2. Scene table
-
-Start times are the running sum of durations. Duration rule for narrated scenes: max(5.0, words ÷ 2.5 + 0.9) seconds, rounded to 0.1 s; title 5 s, section 4 s, closing 6 s. Each caption is one sentence of at most 16 words and is also the narration, word for word. Captions contain no record numbers.
-
-| Scene | Start | Dur (s) | Frame | Shot | Label (teal) | Caption = narration | Words | Highlight (02 callouts) | Honesty label |
-|---|---|---|---|---|---|---|---|---|---|
-| V01 | 0:00.0 | 5.0 | title | — | — | **Title card.** Kicker FIELD INVENTORY FOR SALESFORCE · title "One case, start to finish" · subtitle "Electronic sticker sheet, replenishment and trunk audit" · Accellor logo (dark) | — | — | Synthetic data · SAP integration simulated · synthetic voice |
-| V02 | 0:05.0 | 4.0 | section | — | — | **Section card.** "1 · The field rep: one ESS" · sub "Territory Manager · phone" | — | — | — |
-| V03 | 0:09.0 | 6.9 | phone | P02 | TERRITORY MANAGER \| MY INVENTORY | Tara Mendez, a territory manager, opens My Inventory to see the stock in their trunk. | 15 | 1, 4 | — |
-| V04 | 0:15.9 | 6.9 | phone | P03 | TERRITORY MANAGER \| OFFLINE | With no signal, the saved trunk list still opens, and work syncs once Tara reconnects. | 15 | 1, 2 | — |
-| V05 | 0:22.8 | 6.5 | phone | P05 | TERRITORY MANAGER \| NEW ESS | After a case at Northgate General, Tara starts an electronic sticker sheet, or ESS. | 14 | 1, 5 | — |
-| V06 | 0:29.3 | 6.1 | phone | P06 | TERRITORY MANAGER \| NEW ESS | Casey Shah, the clinical specialist on the case, is added as a co-owner. | 13 | 2 | — |
-| V07 | 0:35.4 | 7.3 | phone | P07 | TERRITORY MANAGER \| ADD PRODUCTS | Tara types each unit's lot or serial; on a real phone, Scan reads the label instead. | 16 | 4, 2 | — |
-| V08 | 0:42.7 | 6.5 | phone | P08 | TERRITORY MANAGER \| ADD PRODUCTS | The microcatheter lot is in Tara's trunk, so the line says From Tara Mendez. | 14 | 1 | — |
-| V09 | 0:49.2 | 6.5 | phone | P08 | TERRITORY MANAGER \| ADD PRODUCTS | The coil came from the hospital's shelf, so it shows Not in TS Inventory. | 14 | 2 | — |
-| V10 | 0:55.7 | 7.3 | phone | P09 | TERRITORY MANAGER \| REPLENISHMENT | Tara asks for both units to be replaced, and the request goes straight to back office. | 16 | 1 | — |
-| V11 | 1:03.0 | 5.7 | phone | P10 | TERRITORY MANAGER \| SUBMIT | The Submit tab lists both lines and a total charge of $1,350. | 12 | 4 | — |
-| V12 | 1:08.7 | 6.9 | phone | P11 | TERRITORY MANAGER \| SIGN AND SUBMIT | The cath lab manager types a signature on the phone, and Tara submits the ESS. | 15 | 4, 5 | — |
-| V13 | 1:15.6 | 6.1 | phone | P12 | TERRITORY MANAGER \| SUBMITTED | Salesforce prices the lines, raises one replenishment request and emails a PDF summary. | 13 | 1 | — |
-| V14 | 1:21.7 | 6.5 | desktop | D04 | SYSTEM \| ESS PDF | The customer PDF lists each unit, its price, the total and the hospital's signature. | 14 | 5, 6 | Synthetic data |
-| V15 | 1:28.2 | 6.5 | desktop | D03 | SYSTEM \| SENT TO SAP | The Sent to SAP panel logs each step; in this demo, SAP is simulated. | 14 | 3 | SAP posting simulated |
-| V16 | 1:34.7 | 4.0 | section | — | — | **Section card.** "2 · Back office: process and ship" · sub "Back Office · desktop" | — | — | — |
-| V17 | 1:38.7 | 5.3 | desktop | D02 | BACK OFFICE \| SUBMITTED ESS | Jordan Price in back office is notified of each submitted ESS. | 11 | 1 | — |
-| V18 | 1:44.0 | 6.1 | desktop | D05 | BACK OFFICE \| PO STATUS | Jordan marks the purchase order pending, then processed, as SAP would confirm it. | 13 | 2 | SAP posting simulated |
-| V19 | 1:50.1 | 5.7 | desktop | D06 | BACK OFFICE \| SHIP | The replacement ships, with a FedEx tracking number typed in by Jordan. | 12 | 2, 3 | Sample tracking number |
-| V20 | 1:55.8 | 5.3 | phone | P13 | TERRITORY MANAGER \| MY DELIVERY | On My Delivery, Tara sees the shipment and its tracking number. | 11 | 1 | Sample tracking number |
-| V21 | 2:01.1 | 5.7 | phone | P13 | TERRITORY MANAGER \| MY DELIVERY | The three cards below it are fixed sample cards for the demo. | 12 | 5 | Sample cards |
-| V22 | 2:06.8 | 4.0 | section | — | — | **Section card.** "3 · Count the trunk" · sub "Back Office and Territory Manager" | — | — | — |
-| V23 | 2:10.8 | 6.9 | desktop | D09 | BACK OFFICE \| CREATE AUDIT | Back office asks Tara to count their trunk with Create Audit on the trunk's location. | 15 | 1, 2 | — |
-| V24 | 2:17.7 | 6.1 | phone | P14 | TERRITORY MANAGER \| NOTIFICATIONS | Tara gets the audit as a notification and opens it on the phone. | 13 | 1 | — |
-| V25 | 2:23.8 | 6.1 | phone | P16 | TERRITORY MANAGER \| COUNT | Tara counts every unit in the trunk, typing a quantity for each lot. | 13 | 4 | — |
-| V26 | 2:29.9 | 6.1 | phone | P17 | TERRITORY MANAGER \| DISCREPANCY | One microcatheter is missing, and one hospital catheter turned up in the trunk. | 13 | 4, 5 | — |
-| V27 | 2:36.0 | 6.5 | phone | P18 | TERRITORY MANAGER \| EXPIRY | The Expiry tab flags an expired guide sheath and a microcatheter that expires soon. | 14 | 2, 3 | — |
-| V28 | 2:42.5 | 5.3 | phone | P19 | TERRITORY MANAGER \| SUBMIT | Tara submits the count, and it can't be changed after that. | 11 | 1 | — |
-| V29 | 2:47.8 | 6.5 | desktop | D10 | SYSTEM \| AUDIT REPORT | An audit report PDF is saved in Files, and Tara and Jordan are emailed. | 14 | 2 | — |
-| V30 | 2:54.3 | 6.5 | desktop | D11 | BACK OFFICE \| TALLY | The tally compares counted with expected units, and the expired item shows in red. | 14 | 2 | — |
-| V31 | 3:00.8 | 6.9 | desktop | D11 | BACK OFFICE \| TALLY | In this demo, ESS use isn't taken off the trunk, so the microcatheter shows missing. | 15 | 3, 6 | Demo rule: ESS lines don't deduct trunk stock |
-| V32 | 3:07.7 | 6.1 | desktop | D12 | BACK OFFICE \| RECONCILE | Jordan enters plus one and minus one in Recon, and the audit completes. | 13 | 1, 3 | — |
-| V33 | 3:13.8 | 6.5 | desktop | D13 | BACK OFFICE \| AUDIT REPORT | The report is saved again as a new version, now with a Recon column. | 14 | 2 | — |
-| V34 | 3:20.3 | 5.3 | desktop | D14 | BACK OFFICE \| RECEIVE AND CLOSE | Jordan receives both units into Tara's trunk and closes the ESS. | 11 | 1 | — |
-| V35 | 3:25.6 | 5.0 | phone | P20 | TERRITORY MANAGER \| MY DELIVERY | On Tara's phone, the replacement now shows as Delivered. | 9 | 1 | — |
-| V36 | 3:30.6 | 6.0 | closing | — | — | **Closing card.** "Field Inventory for Salesforce" · "Accellor · Demo org · December 2026" · Accellor logo (dark) | — | — | Synthetic data · SAP integration simulated · synthetic voice |
-
-**Total: 3:36.6 (216.6 s), 36 scenes, 31 narrated.**
-
-## 3. Voice note
-
-- **Narrated scenes:** 31 of 36 (title, 3 section cards and the closing card are silent).
-- **Words:** 413 in total; longest captions 16 words (V07, V10).
-- **Estimated speech at 150 wpm:** 165.2 s (2:45). **Video length: 216.6 s (3:36.6)**, so speech fills about 76 % of the runtime and every narrated scene leaves at least 0.9 s of quiet.
-- **Voice:** one cloud neural text-to-speech voice for every caption (for example an en-US neural voice from the chosen cloud provider). Natural, calm, mid-pace; rate 1.0. The same voice and settings for every line.
-- **Timing:** each caption's audio starts 0.3 s after its scene starts. If a rendered clip runs longer than (scene duration − 0.6 s), lengthen that scene to fit and shift every later start; keep the total between 3:30 and 4:00.
-- **Disclosure:** the title and closing cards say "synthetic voice".
-
-**Pronunciation (use SSML or a lexicon; the caption text on screen stays as written):**
-
-| Written | Say |
-|---|---|
-| ESS | "E S S" (letters) |
-| TS (in "Not in TS Inventory") | "T S" |
-| SAP | "S A P" (letters) |
-| $1,350 | "one thousand three hundred fifty dollars" |
-| Recon | "REE-con" |
-| FedEx | "fed ex" |
-| Tara Mendez · Casey Shah · Jordan Price | "TAH-ruh men-DEZ" · "KAY-see SHAH" · "JOR-dun PRICE" |
-
-## 4. Honesty labels
-
-| Where | Label | Why |
+| | v1 | v2 |
 |---|---|---|
-| V01, V36 | Synthetic data · SAP integration simulated · synthetic voice | All demo records are made up; there is no live SAP; the voice is generated |
-| V14 | Synthetic data | The customer PDF looks real; the hospital, signer and prices are demo data |
-| V15, V18 | SAP posting simulated | The Sent to SAP panel only logs; nothing is sent |
-| V19, V20 | Sample tracking number | 794600151213 is made up; the Track link is not filmed |
-| V21 | Sample cards | The three lower My Delivery cards are fixed demo samples |
-| V31 | Demo rule: ESS lines don't deduct trunk stock | Explains why the microcatheter shows as missing |
+| Narration | One 16-word caption per scene, read aloud | 1–3 sentences per scene that say where you are, what you do and what Salesforce does next |
+| On screen | The caption = the narration | **No headline and no subtitles on screen** (user decision). Only the small teal label (PERSONA \| STEP) and the honesty pills stay. The caption band is removed, so screenshots get the space. The full narration goes in the `.srt`, timed per sentence; TTS is generated per sentence so the timing is exact. The Headline column below is for the label and the editor only. |
+| Communications | Mentioned in passing | Each workflow card has an **Emails and notifications** row. Each workflow has an email scene showing the sent email on the record's activity timeline (N2, N3), and the bells are named where they fire. |
+| Cards | Silent title and section cards | **Narrated explainer cards** in the look of PDF page 1 (navy / teal / purple cards). Each tile lights up as the voice reaches it. |
+| Names | "audit", "back office" | Glossary below. Always: **ESS, Audit, Audit Trunk, Audit Consignment, Back Office** |
+| Length | 3:29 | About 6 min (about 830 narrated words) |
 
-V07 needs no label: its caption says the units are typed and that Scan is the real-phone option.
+Unchanged:
+- the frame specs from v1: navy background, purple highlight, honesty pills, phone frame with a zoom card;
+- the voice (`en-US-AndrewMultilingualNeural`) and the pronunciation table;
+- screenshots used as captured, with no pixel edits;
+- no approval process and no camera view;
+- no offline My Inventory, and no P03.
 
-## 5. Production notes
+## 2. Glossary (names as written on cards, labels and headlines)
 
-1. **No camera view.** Every unit in the run is typed with Add (the emulator has no working camera). The video never shows a camera scanner; V07 highlights the typed lot first, then the Scan button.
-2. **No approval.** Both ESS lines are charged at the best price, so no area director step exists in the run or the video.
-3. **Shots.** Use the final P / D images from `02` (after callouts are placed, but without the deck's numbered circles: the video uses the purple outline only).
-4. **Scenes that reuse a shot** (V08–V09 on P08, V20–V21 on P13, V30–V31 on D11): keep the image still; only the highlight moves.
-5. **Shots not in the video:** P01, P04, P15, D01, D07, D08 (deck only). Shots only in the video: P06, P20, D10.
-6. **Order vs. the run.** V04 shows P03 (offline) right after P02; both are captured in R02. V14 (ESS PDF) comes before V15 (the ESS page) to follow the paper first. Otherwise the story order is the run order.
-7. **Tokens.** No caption contains a record number, so the script doesn't change after the run. Screens will show the real `00002343`, `00002344` and `PR-0621` values.
-8. **Captions as subtitles.** Also export an SRT with the same text and times (start + 0.3 s to the scene end − 0.3 s).
-9. **Check before export:** total between 3:30 and 4:00; no caption over 2 lines at 32 px; every label in teal; no API names, no client name; they/them for every person.
+| Name | Meaning |
+|---|---|
+| **Field Inventory** | The Salesforce app: the mobile menu on the phone, the Field Inventory app on the desktop |
+| **ESS** (Electronic Sticker Sheet) | Workflow 1: the units used in one hospital case, priced, signed, with replacements ordered |
+| **Audit** | Workflow 2: a count of stock against what Salesforce expects |
+| **Audit Trunk** | An Audit of a rep's own trunk. The screens show it as Audit Type "Trunk". |
+| **Audit Consignment** | An Audit of a hospital's consignment stock. The screens show it as Audit Type "Consignment". |
+| **Back Office** | The desktop team that processes, ships, receives and reconciles |
+| **Territory Manager, Associate TM, Clinical Specialist** | The reps, all on the phone |
+| **My Inventory · Hospital Inventory · New ESS · My Delivery · Visits** | The phone screens |
+| **Locations · Back Office action · Create Audit · Recon · Sent to SAP · Files** | Desktop screens and actions |
+
+## 3a. Communications (verified in the code on 2026-12-13; the approval emails are out of scope)
+
+| Workflow | When | Who | What |
+|---|---|---|---|
+| ESS | Rep submits | The rep and the co-owners | **Email** "ESS ‹n› submitted — ‹hospital›", **with the ESS PDF attached**. It is logged on the ESS activity timeline with the PDF. |
+| ESS | Rep submits | Back Office | **Bell** "ESS submitted — ‹hospital› — ‹rep›" |
+| ESS | Back Office receives the replacement | The rep | **Bell** "Replenishment received — ‹n› units" |
+| Audit | Back Office creates it | The rep (the Audit owner) | **Bell** "Audit assigned — ‹location› — due ‹date›" |
+| Audit | Rep submits | The rep and the Back Office user who created the Audit | **Email** "Audit ‹n› submitted — ‹location›", with the result (e.g. "Discrepancy — 1 missing, 1 extra") and an expiry summary. **No attachment**: the Audit Report PDF is in Files. It is logged on the Audit activity timeline. |
+| Audit | The result changes (at submit, and after Recon) | The rep | **Bell** "Audit result — Discrepancy (2 items)" / "Audit result — Completed" |
+| Audit | After Recon | — | A new version of the Audit Report PDF; **no second email** |
+
+## 3. Scenes
+
+Narration is what the voice says; the headline is what's written on screen. Durations are set from the rendered audio: the voice starts 0.3 s into the scene, there is at least 0.8 s of quiet after it, and each sentence gets its own subtitle cue.
+
+### Part 0 · Introduction (cards)
+
+| # | Visual | Headline | Narration |
+|---|---|---|---|
+| S01 | **Title card**: "Field Inventory for Salesforce" · "Two workflows · phone and desktop" · Accellor logo | — | Field Inventory for Salesforce. Reps work on their phones, and Back Office works on the desktop. |
+| S02 | **Card "Two workflows"**: ESS tile (navy); Audit tile (navy) with two sub-tiles, Audit Trunk and Audit Consignment | Two workflows | Field Inventory has two workflows. The ESS, or Electronic Sticker Sheet, records the units used in a hospital case and orders replacements. The Audit counts stock: an Audit Trunk counts a rep's trunk, and an Audit Consignment counts a hospital's shelf stock. |
+| S03 | **Card "Phone and desktop"**: Rep · Phone (teal) and Back Office · Desktop (purple), as on PDF page 1, plus a strip "Salesforce record · status · bell · Files" | Phone and desktop | Reps, that is Territory Managers, Associate TMs and Clinical Specialists, use the Salesforce mobile app. Back Office uses the desktop. Each ESS and Audit is a Salesforce record with a status, bell notifications and PDFs saved in Files. |
+
+### Part 1 · Finding your way and seeing stock
+
+The part opens with a silent 3 s section card, "Finding your way".
+
+| # | Shot | Label | Headline | Narration |
+|---|---|---|---|---|
+| S04 | P01 | TERRITORY MANAGER \| MENU | The Field Inventory menu | On the phone, the Field Inventory menu holds the rep's screens: My Inventory, Hospital Inventory, New ESS, My Delivery and Visits. |
+| S05 | P02 | TERRITORY MANAGER \| MY INVENTORY | My Inventory: your own trunk | My Inventory shows the rep's own trunk: each product, lot or serial number, expiry date and quantity, with expired units in red. |
+| S06 | P04 | TERRITORY MANAGER \| HOSPITAL INVENTORY | Hospital Inventory: consignment stock | Hospital Inventory shows the consignment stock at each of the rep's hospitals, so they know what is on the shelf before a case. |
+| S07 | D02 | BACK OFFICE \| LIST VIEWS | Back Office works from list views | Back Office works from list views in the Field Inventory app, such as ESS Submitted for new orders and Audits Discrepancy for counts to explain. |
+| S08 | D08 | BACK OFFICE \| LOCATIONS | Locations: stock across the business | Locations show stock across the business: every rep's trunk and every hospital's consignment, lot by lot, with its Audits. |
+
+### Part 2 · Workflow 1: ESS
+
+| # | Shot | Label | Headline | Narration |
+|---|---|---|---|---|
+| S09 | **Card "Workflow 1 · ESS"**: three-lane strip. Rep (create → add units → Replenishment → sign and submit) · Salesforce (price lines, PDF, replenishment request, Sent to SAP) · Back Office (PO Pending → PO Processed → Ship → Receive → Close) · a fourth row, **Emails and notifications**: "Submit → email with the ESS PDF to the rep and co-owners · bell to Back Office", "Receive → bell to the rep" | — | Workflow 1 · ESS | Workflow one, the ESS. The rep records and signs the case on the phone, Salesforce prices it and orders the replacements, and Back Office ships them and closes the ESS. |
+| S10 | P05 | TERRITORY MANAGER \| NEW ESS | Start an ESS | After a case at Northgate General, Tara Mendez, a Territory Manager, taps New ESS and picks the hospital. |
+| S11 | P06 | TERRITORY MANAGER \| NEW ESS | Co-owners | Casey Shah, the Clinical Specialist on the case, is added as a co-owner. |
+| S12 | P07b | TERRITORY MANAGER \| ADD PRODUCTS | Add each unit | On Add Products, Tara adds each unit by its lot or serial number. On a real phone, Scan reads the barcode; here the numbers are typed. |
+| S13 | P08 | TERRITORY MANAGER \| ADD PRODUCTS | Where each unit came from | Each line shows where the unit came from: the microcatheter from Tara's trunk, the coil from the hospital's shelf. The reason for charge sets the price. |
+| S14 | P09 | TERRITORY MANAGER \| REPLENISHMENT | Order replacements | On Replenishment, Tara chooses which units to replace. This is how a rep orders replacements. |
+| S15 | P10 | TERRITORY MANAGER \| SUBMIT | Review the total: $1,350 | The Submit tab lists both lines and the total charge of one thousand three hundred fifty dollars. |
+| S16 | P11 | TERRITORY MANAGER \| SIGN AND SUBMIT | Customer signature | The cath lab manager signs on the phone, and Tara submits the ESS. |
+| S17 | P12a | TERRITORY MANAGER \| SUBMITTED | What happens at submit | At submit, Salesforce checks each line, raises the replenishment request and saves the customer PDF in Files. |
+| S17b | **E1 (Outlook) → N2** | SYSTEM \| EMAIL | Email to the rep and co-owners | An email with the ESS PDF goes to Tara and Casey, and is logged on the ESS's activity timeline. Back Office gets a bell notification. |
+| S18 | D04 | SYSTEM \| ESS PDF | The customer PDF | The customer PDF lists each unit, its price, the total and the hospital's signature. *Pill: Synthetic data* |
+| S19 | D03 | BACK OFFICE \| ESS | Back Office opens the ESS | On the desktop, Jordan Price in Back Office opens the ESS. Sent to SAP logs every step; in this demo, SAP is simulated. *Pill: SAP posting simulated* |
+| S20 | D05 | BACK OFFICE \| PO STATUS | The next valid step | The Back Office button offers only the next valid step: PO Pending, then PO Processed. |
+| S21 | D06 | BACK OFFICE \| SHIP | Ship with tracking | Jordan ships the replacement with its FedEx tracking number. *Pill: Sample tracking number* |
+| S22 | P13 | TERRITORY MANAGER \| MY DELIVERY | My Delivery | On the phone, My Delivery shows Tara each replacement on its way, with its tracking number. *Pill: Sample tracking number* |
+| S23 | D14 | BACK OFFICE \| RECEIVE AND CLOSE | Receive and close | When the box arrives, Jordan receives the units into Tara's trunk and closes the ESS. Tara gets a Replenishment received notification. |
+| S24 | P20 | TERRITORY MANAGER \| MY DELIVERY | Delivered | On Tara's phone, the replacement now shows as Delivered. |
+
+### Part 3 · Workflow 2: Audit
+
+| # | Shot | Label | Headline | Narration |
+|---|---|---|---|---|
+| S25 | **Card "Workflow 2 · Audit"**: four steps (Back Office asks → rep counts → Salesforce compares → Back Office explains), with Audit Trunk and Audit Consignment tiles underneath and a note "An Audit never changes stock" · an **Emails and notifications** row: "Create → bell to the rep", "Submit → email with the result to the rep and Back Office", "Result → bell to the rep", "Recon → new PDF version, no second email" | — | Workflow 2 · Audit | Workflow two, the Audit. Back Office asks for a count, the rep counts on the phone, Salesforce compares it with the stock it expects, and Back Office explains each difference. An Audit never changes stock. |
+| S26 | D09 | BACK OFFICE \| CREATE AUDIT | Create Audit | Jordan opens Tara's trunk in Locations and clicks Create Audit. This Audit Trunk is assigned to Tara, due in seven days. |
+| S27 | P14 | TERRITORY MANAGER \| NOTIFICATIONS | Audit assigned | Tara gets an Audit assigned notification and opens the Audit from it. |
+| S28 | P16 | TERRITORY MANAGER \| COUNT | Count every unit | On the Scan tab, Tara counts every unit in the trunk, typing a quantity for each lot. |
+| S29 | P17 | TERRITORY MANAGER \| DISCREPANCY | See the differences | The Discrepancy tab previews what differs: one microcatheter is missing, and one hospital catheter turned up in the trunk. |
+| S30 | P18 | TERRITORY MANAGER \| EXPIRY | Check expiry | The Expiry tab flags an expired guide sheath and a microcatheter expiring within ninety days. |
+| S31 | P19 | TERRITORY MANAGER \| SUBMIT | Submit the count | Tara submits the count; after that, it can't be changed. |
+| S32 | D12 | SYSTEM \| AUDIT REPORT | Audit Report PDF | Salesforce saves an Audit Report PDF in Files. Two items differ, so the Audit moves to Discrepancy. |
+| S32b | **E2 (Outlook) → N3** | SYSTEM \| EMAIL | Email to the rep and Back Office | An email with the result goes to Tara and to Jordan, who created the Audit, and is logged on its activity timeline. |
+| S32c | P19c | TERRITORY MANAGER \| NOTIFICATIONS | Audit result | On the phone, Tara gets an Audit result notification. |
+| S33 | D11 | BACK OFFICE \| TALLY | The tally | The tally compares counted with expected units. In this demo, ESS units aren't taken off the trunk, so the microcatheter shows as missing. *Pill: Demo rule: ESS lines don't deduct trunk stock* |
+| S34 | D12b → D12c | BACK OFFICE \| RECON | Recon | Jordan explains each difference in Recon, plus one and minus one, and runs it again. Every difference is now zero, so the Audit is Completed. |
+| S35 | D13 | BACK OFFICE \| AUDIT REPORT | A new report version | The report is saved again as a new version, now with a Recon column. No second email is sent; Tara is notified that the Audit is Completed. |
+| S36 | **N1 (new)** | BACK OFFICE \| AUDIT CONSIGNMENT | Audit Consignment | An Audit Consignment works the same way, on a hospital's consignment location. This one, at Northgate General, is already Completed. |
+
+### Part 4 · Offline and close
+
+| # | Visual | Headline | Narration |
+|---|---|---|---|
+| S37 | **Card "Offline and online"**: the PDF page 1 block (Works offline: an open ESS, an open Audit → When the phone reconnects → Online only: New ESS co-owners, My Inventory, Hospital Inventory, My Delivery, Back Office action, Create Audit) | Offline and online | On the phone, an open ESS or Audit keeps working without signal and uploads when the phone reconnects. My Inventory, Hospital Inventory, My Delivery and every Back Office step need a connection. |
+| S38 | **Closing card**: recap of the two workflows + Accellor logo · "Synthetic data · SAP integration simulated · synthetic voice" | — | Two workflows on one platform: reps record and count on their phones, and Back Office processes, ships and reconciles in Salesforce. |
+
+## 4. New captures
+
+**Outlook (the user captures them).** The demo users' email address is the user's own mailbox, so the received emails are real:
+- **E1:** the email "ESS 00002343 submitted — Northgate General", with the PDF attachment visible.
+- **E2:** the email "Audit 00002344 submitted — TM Trunk - Tara Mendez".
+
+Before use, Claude crops out the user's name and address and the inbox list; no pixel edits. The emails are not forwarded. In S17b and S32b, the Outlook shot shows "the email goes to…", then the scene cross-fades to the activity-timeline shot (N2 / N3) for "…and is logged on the record". If E1 or E2 is missing, the scene uses N2 or N3 alone.
+
+**Salesforce (captured 2026-12-13 as Jordan, read-only; Expand All on the activity timeline only):**
+
+- **N2: ESS email.** ESS 00002343, activity timeline: the email "ESS 00002343 submitted — Northgate General" expanded, showing the recipients and the PDF.
+- **N3: Audit email.** Audit 00002344, activity timeline: the email "Audit 00002344 submitted — …" expanded, showing the recipients and the result line.
+- **N1: Audit Consignment.**
+  - Record: Audit 00001655, Consignment, Completed, Northgate General. It is an earlier test record, used as-is.
+  - What to capture: the Audit record page with Audit Type "Consignment" and status Completed visible; its tally if it reads well.
+  - How: the Playwright driver (`demo_p_deploy/capture/live.js`) as Jordan. Nothing is created or changed.
+
+## 5. Not in v2
+
+- P03, offline My Inventory: My Inventory is online only.
+- The "sample cards" scene.
+- D01: it shows another app's permission pop-up.
+- The approval process.
+- Pixel edits to any screenshot.
