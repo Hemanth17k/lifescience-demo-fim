@@ -111,16 +111,26 @@ private class demo_p_EssPdfTest {
         System.assertEquals(2, pdfs(visitId).size(), 'resubmit gets a new PDF');
     }
 
-    /** The signature is removed only after the PDF exists: a failed PDF keeps it for the retry. */
+    /**
+     * A submitted, signed ESS without the submit's own work (approval, billing, emails), so the setup stays far from the
+     * SOQL limit: status straight to PO Pending with the bypass, and the signature file saved as the submit does (as the
+     * rep, who then owns it). The submit path itself is covered by submitSavesAndEmailsOnePdf.
+     */
+    static Id signedSubmittedEss(User tm, User cs) {
+        Id visitId = openEss(tm, cs);
+        demo_p_EssLock.withBypass(new List<Visit>{ new Visit(Id = visitId, demo_p_ESS_Status__c = 'PO Pending', demo_p_Submitted_On__c = System.now(), demo_p_Signature__c = PNG,
+            demo_p_Signed_By__c = 'Dr. Jane Roe', demo_p_Signer_Title__c = 'Head of Cath Lab', demo_p_Signed_On__c = System.now()) });
+        System.runAs(tm) { demo_p_EssPdfJob.saveSignatures(new Set<Id>{ visitId }); }
+        System.assertEquals(1, files(visitId, 'png').size());
+        return visitId;
+    }
+
+    /** The signature is removed only after the PDF exists: a failed PDF keeps it, the retry renders it and then removes it. */
     @IsTest
     static void signatureKeptWhenThePdfFailsAndRemovedAfterTheRetry() {
         User tm = u('dptm'), cs = u('dpcs');
-        Id visitId = openEss(tm, cs);
-        System.runAs(tm) { // the submit saves the signature file; its queued job doesn't run outside start / stop test
-            update new Visit(Id = visitId, demo_p_ESS_Status__c = 'Submitted', demo_p_Submitted_Offline__c = false, demo_p_Signature__c = PNG,
-                             demo_p_Signed_By__c = 'Dr. Jane Roe', demo_p_Signer_Title__c = 'Head of Cath Lab', demo_p_Signed_On__c = System.now());
-        }
-        System.assertEquals(1, files(visitId, 'png').size());
+        Id visitId = signedSubmittedEss(tm, cs);
+        Test.startTest(); // the job runs below in limits of their own
         demo_p_EssPdfJob.failRenderForTest = true;
         System.runAs(tm) { demo_p_EssPdfJob.run(new Set<Id>{ visitId }); } // the job, with a failing render
         Visit v = [SELECT demo_p_Signature__c, demo_p_SAP_Log__c FROM Visit WHERE Id = :visitId];
@@ -138,26 +148,41 @@ private class demo_p_EssPdfTest {
         System.runAs(tm) { demo_p_EssPdfJob.run(new Set<Id>{ visitId }); }
         System.assertEquals(1, pdfs(visitId).size());
         System.assertEquals(0, files(visitId, 'png').size());
-        String sapNow = [SELECT demo_p_SAP_Log__c FROM Visit WHERE Id = :visitId].demo_p_SAP_Log__c;
-        System.assert(!sapNow.contains('Signature file not'), sapNow);
+        Visit after = [SELECT demo_p_Signature__c, demo_p_Signed_By__c, demo_p_Signer_Title__c, demo_p_Signed_On__c, demo_p_SAP_Log__c FROM Visit WHERE Id = :visitId];
+        System.assert(!after.demo_p_SAP_Log__c.contains('Signature file not'), after.demo_p_SAP_Log__c);
         System.assertEquals(0, [SELECT COUNT() FROM ContentDocument WHERE Id = :sigDoc AND IsDeleted = false ALL ROWS], 'deleted');
-        System.assertEquals(purged + 1, demo_p_EssPdfJob.signaturesPurged, 'and purged from the Recycle Bin: ' + sapNow);
-        System.assertEquals(null, [SELECT demo_p_Signature__c FROM Visit WHERE Id = :visitId].demo_p_Signature__c);
+        System.assertEquals(purged + 1, demo_p_EssPdfJob.signaturesPurged, 'and purged from the Recycle Bin: ' + after.demo_p_SAP_Log__c);
+        System.assertEquals(null, after.demo_p_Signature__c);
+        System.assertEquals('Dr. Jane Roe', after.demo_p_Signed_By__c, 'name, title and date stay');
+        System.assertEquals('Head of Cath Lab', after.demo_p_Signer_Title__c);
+        System.assertNotEquals(null, after.demo_p_Signed_On__c);
         System.runAs(tm) { demo_p_EssPdfJob.run(new Set<Id>{ visitId }); }
         System.assertEquals(1, pdfs(visitId).size());
+        Test.stopTest();
+    }
 
-        // a signature left over from a failed clean-up is removed by the next run (the PDF already exists)
+    /** A signature left over from a failed clean-up is removed by the next run; a delete that fails is a note, never an exception. */
+    @IsTest
+    static void leftoverSignatureRemovedByTheNextRun() {
+        User tm = u('dptm'), cs = u('dpcs');
+        Id visitId = signedSubmittedEss(tm, cs);
+        Test.startTest(); // own limits for the job runs
+        System.runAs(tm) { demo_p_EssPdfJob.run(new Set<Id>{ visitId }); } // the PDF, then the signature is removed
+        System.assertEquals(1, pdfs(visitId).size());
+        System.assertEquals(0, files(visitId, 'png').size());
+
+        // the signature comes back (a clean-up that failed): the next run, which finds the PDF, removes it
         demo_p_EssLock.withBypass(new List<Visit>{ new Visit(Id = visitId, demo_p_Signature__c = PNG) });
         System.runAs(tm) { demo_p_EssPdfJob.saveSignatures(new Set<Id>{ visitId }); }
         System.assertEquals(1, files(visitId, 'png').size());
         System.runAs(tm) { demo_p_EssPdfJob.run(new Set<Id>{ visitId }); }
         System.assertEquals(0, files(visitId, 'png').size());
-        Visit after = [SELECT demo_p_Signature__c, demo_p_Signed_By__c, demo_p_SAP_Log__c FROM Visit WHERE Id = :visitId];
+        Visit after = [SELECT demo_p_Signature__c, demo_p_Signed_By__c FROM Visit WHERE Id = :visitId];
         System.assertEquals(null, after.demo_p_Signature__c);
         System.assertEquals('Dr. Jane Roe', after.demo_p_Signed_By__c);
         System.assertEquals(1, pdfs(visitId).size(), 'still one PDF');
 
-        // a delete that fails is a SAP line, never an exception
+        // nothing to delete: no note
         Map<Id, List<String>> notes = new Map<Id, List<String>>{ visitId => new List<String>() };
         demo_p_EssPdfJob.deleteSignatureFiles(new Set<Id>(), notes);
         demo_p_EssPdfJob.deleteSignatureFiles(new Set<Id>{ visitId }, notes);
@@ -168,11 +193,12 @@ private class demo_p_EssPdfTest {
             System.runAs(cs) {
                 insert new ContentVersion(Title = 'Signature_ESS-x', PathOnClient = 'Signature_ESS-x.png', VersionData = Blob.valueOf('x'), FirstPublishLocationId = visitId);
             }
-        } catch (Exception e) { csFile = false; }
+        } catch (Exception ex) { csFile = false; }
         System.runAs(tm) { demo_p_EssPdfJob.deleteSignatureFiles(new Set<Id>{ visitId }, notes); }
         Integer left = files(visitId, 'png').size();
         System.assert(!csFile || left == 0 || (left == 1 && notes.get(visitId).size() == 1 && notes.get(visitId)[0].startsWith('Signature file not deleted')),
             left + ' ' + notes);
+        Test.stopTest();
     }
 
     /** A reopened ESS (status back to New / Incomplete by Back Office or an admin) loses its old signature: the next PDF says Not signed. */
