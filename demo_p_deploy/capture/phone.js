@@ -380,6 +380,8 @@ function lumaGrid(img, cell, skipTop) {
 }
 const changedCells = (a, b, tol) => { if (!a || !b || a.length !== b.length) return Infinity; let n = 0; for (let i = 0; i < a.length; i++) if (Math.abs(a[i] - b[i]) > tol) n++; return n; };
 const hhmmss = (d) => [d.getHours(), d.getMinutes(), d.getSeconds()].map((x) => String(x).padStart(2, '0')).join('-');
+// Local wall-clock time (same clock as the file names), e.g. 2026-12-13 18:52:03.
+const localStamp = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${hhmmss(d).replace(/-/g, ':')}`;
 
 async function autocap(folder, intervalSec, opts) {
   const dir = path.resolve(cfg.outDir, 'phone', folder || 'autocap'); // absolute paths are kept as given
@@ -387,7 +389,7 @@ async function autocap(folder, intervalSec, opts) {
   const stopFile = path.join(dir, 'STOP');
   if (fs.existsSync(stopFile)) { fs.unlinkSync(stopFile); console.log('removed an old STOP file'); }
   const index = path.join(dir, 'index.csv');
-  if (!fs.existsSync(index)) fs.writeFileSync(index, 'seq,time,file,changed_cells\n');
+  if (!fs.existsSync(index)) fs.writeFileSync(index, 'seq,local_time,file,changed_cells\n');
   let seq = Math.max(0, ...fs.readdirSync(dir).map((f) => (f.match(/^(\d{4,})_.*\.png$/) || [])[1]).filter(Boolean).map(Number));
   const interval = Math.max(0.3, +intervalSec || 1.5) * 1000;
   const cell = +(opts.cell || 16), tol = +(opts.tol || 6), minCells = +(opts['min-cells'] || 2);
@@ -421,7 +423,7 @@ async function autocap(folder, intervalSec, opts) {
         const now = new Date();
         const file = `${String(seq).padStart(4, '0')}_${hhmmss(now)}.png`;
         fs.writeFileSync(path.join(dir, file), buf);
-        fs.appendFileSync(index, `${seq},${now.toISOString()},${file},${minDiff === Infinity ? '' : minDiff}\n`);
+        fs.appendFileSync(index, `${seq},${localStamp(now)},${file},${minDiff === Infinity ? '' : minDiff}\n`);
         recent.unshift(g); if (recent.length > 3) recent.pop();
         saved++;
         console.log(`${file}${minDiff === Infinity ? ' (first)' : ` (${minDiff} cells changed)`}`);

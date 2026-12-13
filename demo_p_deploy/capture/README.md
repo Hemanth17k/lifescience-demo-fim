@@ -67,13 +67,13 @@ node phone.js pick run1 picks.txt         # many: lines "12 P05_ess_lines" (seq 
 
 How it works:
 - It takes a screencap every interval and saves it only when the screen changed. It decodes the PNG, builds a 16 px luminance grid and ignores the status bar, so a clock tick is not a change.
-- A frame is compared with the last 3 saved frames, so a blinking text cursor doesn't keep adding frames.
+- A frame is compared with the last 3 saved frames, so a blinking text cursor doesn't keep adding frames. The flip side: going back to a screen saved within the last 3 frames (A, B, A) doesn't save it again.
 - adb errors are retried with back-off.
-- Running it again on the same folder continues the numbering.
+- Running it again on the same folder continues the numbering. `index.csv` has `seq,local_time,file,changed_cells`; the time uses the same local clock as the file names.
 
 Measured results:
-- An idle screen gave 1 frame in 30 s, across a clock-minute change.
-- Different screens differ in thousands of grid cells. A status-bar-only change (demo mode) gives 0.
+- Live on the device, an idle screen gave 1 frame in 30 s, across a clock-minute change.
+- Offline, on saved screenshots: different screens differ in thousands of grid cells, and a status-bar-only change (demo mode) gives 0.
 - Each check takes about 0.1 s plus the screencap.
 
 ### Phone findings (emulator, Android 15, Salesforce app)
@@ -82,7 +82,7 @@ Measured results:
 - **First load of an LWC tab** can show "Hmm, something isn't right … Try Again". `tapText "Try Again"` reloads it (it's just a refresh).
 - **Typing.** `input text` goes to the focused field. Spaces become `%s`, the text is quoted for the device shell, and only printable ASCII works. `type` sends 8-character chunks, then reads the field back. If a WebView dropped keys, it clears the field and types one character at a time, then fails loudly if the field still differs. `type` never presses Enter: the ESS manual-add field submits on Enter, so send `key ENTER` only when you mean it. An empty field reports its placeholder as text (this uiautomator build has no `hint` attribute). `clear` handles that.
   - Verified in the Accounts search box (native): `LMC2402`, `SNCOIL0001`, `Tara Mendez`, `0123456789`, `Lakeside Med's`.
-  - LWC input fields were not typed into during the proof, because the phone was handed to the user.
+  - **Not yet verified in an LWC field**, for example the ESS manual-add "lot / serial" box: the phone was handed to the user before that test. The check depends on uiautomator marking the inner input as focused. If it marks only the WebView, `type` would clear, retype and report a false failure. Until someone checks on the device, use `type "..." --noverify` in LWC fields and confirm with a `shot`.
 - **Gboard stylus sheet.** The emulator's touchscreen reports a STYLUS source, so Gboard may show a one-time "Try out your stylus" sheet, or a small floating stylus toolbar, when a field gets focus. That sheet is an IME window that uiautomator can't see, and it swallowed the first typed text. Dismiss it with its Cancel button (`tap` by coordinates) or `key BACK`, then type again. On the emulator laptop you can turn it off in Gboard settings › Write with stylus.
 - **Status bar demo mode works** on this emulator: `sysui_demo_allowed` plus `com.android.systemui.demo` broadcasts. The mobile-signal icon showed as a faded "3G" in demo mode, so `demo on` hides it and shows wifi only. `demo off` restores the real bar and sets `sysui_demo_allowed` back to 0.
 
@@ -109,6 +109,8 @@ node desktop.js plan shots_jordan.json     # many shots in one login session (fo
 Findings:
 - **"All ESS" list view.** Jordan (Back Office) can't see it ("The requested resource does not exist"). Use a list view shared with them, for example `demo_p_ESS_Submitted` (proof shot) or `demo_p_ESS_Awaiting_Approval`.
 - **Speed.** A run takes about 1–3 minutes: sf CLI calls plus Lightning first load. Put several shots in one plan to share the login.
+- **Login-As side effect.** Pages opened as another user show up in that user's recently viewed items, as with any Login-As. Nothing else changes. Avoid `--as tara` while Tara's phone session is being recorded, because her recent lists could change on screen.
+- **Tested paths.** Tested: admin and Jordan, list views, a record page, a custom `/lightning/n/` tab, `clip`, a navigation `click` step and the click guard. Not yet tested: Login-As as Dana or Tara.
 
 ## tts.js
 
