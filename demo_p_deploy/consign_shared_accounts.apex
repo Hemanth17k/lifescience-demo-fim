@@ -74,6 +74,24 @@ for (demo_p_Non_Serialized_Product__c r : [SELECT Id, demo_p_Location__r.Name, d
         + r.demo_p_Lot_Number__c + '/' + r.demo_p_Serial_Number__c + ' exp=' + r.demo_p_Expiration_Date__c + ' qty=' + r.demo_p_Quantity__c
         + ' pi=' + r.demo_p_Product_Item__c + ' owner=' + r.Owner.Name);
 }
+// visibility under the new logic: per-user read access (Tara owner, Dana AD, Alex ATM, Casey CS, Jordan Back Office) + rule shares
+Map<String, Id> who = new Map<String, Id>();
+for (User x : [SELECT Id, Alias FROM User WHERE Alias IN ('dptm', 'dpatm', 'dpcs', 'dpad', 'dpbo') AND Username LIKE '%.demo_p@%']) who.put(x.Alias, x.Id);
+Set<Id> piIds = new Map<Id, ProductItem>([SELECT Id FROM ProductItem WHERE LocationId IN :locIds]).keySet();
+List<Id> probe = new List<Id>(locIds);
+probe.addAll(new List<Id>(piIds));
+for (demo_p_Non_Serialized_Product__c r : rows) probe.add(r.Id);
+for (String a : new List<String>{ 'dptm', 'dpad', 'dpatm', 'dpcs', 'dpbo' }) {
+    Integer lr = 0, pr = 0, sr = 0;
+    for (UserRecordAccess x : [SELECT RecordId, HasReadAccess FROM UserRecordAccess WHERE UserId = :who.get(a) AND RecordId IN :probe]) {
+        if (!x.HasReadAccess) continue;
+        if (locIds.contains(x.RecordId)) lr++; else if (piIds.contains(x.RecordId)) pr++; else sr++;
+    }
+    System.debug(LoggingLevel.ERROR, 'ACCESS ' + a + ' locations=' + lr + '/' + locIds.size() + ' productItems=' + pr + '/' + piIds.size() + ' stock=' + sr + '/' + rows.size());
+}
+for (LocationShare s : [SELECT Parent.Name, UserOrGroupId, RowCause, AccessLevel FROM LocationShare WHERE ParentId IN :locIds AND RowCause NOT IN ('Owner', 'Manual')]) {
+    System.debug(LoggingLevel.ERROR, 'RULESHARE ' + s.Parent.Name + ' -> ' + s.UserOrGroupId + ' ' + s.RowCause + ' ' + s.AccessLevel);
+}
 if (DRY_RUN) {
     Database.rollback(sp);
     System.assert(false, 'DRY RUN: everything above was rolled back. Set DRY_RUN = false to keep it.');
