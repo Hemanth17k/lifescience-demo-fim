@@ -44,11 +44,11 @@ The New ESS hospital picker lists **6 accounts**: our 3 hospitals plus 3 account
 - **Co-owner rule** (`demo_p_EssSharingService.candidates`):
   - Candidates are the team rows with roles `TM` / `ATM` / `CS`.
   - The account owner counts as `TM` **only on `demo_p_Hospital` accounts**, so another demo's owner is never offered as a co-owner and is rejected if added.
-- **Consignment stock on the shared accounts** (option (b), approved 2026-12-13). The code is committed but **not deployed yet**; it ships with the next combined Apex release. Stage 3 §3.2 has the detail:
+- **Consignment stock on the shared accounts** (option (b), approved 2026-12-13). Live since the 2026-12-13 combined Apex release (deploy `0Afak00000wZGEzCAO`). Stage 3 §3.2 has the detail:
   - A `CONSIGN` on such an account is owned by its `TM` team row (Tara), not by the account owner.
   - It is shared Read with the account's team rows in our roles (`TM` / `ATM` / `CS` / `AD`).
   - The Hospital Inventory tab lists it.
-  - The 3 Locations and their stock are created after the release by `demo_p_deploy/consign_shared_accounts.apex` (Stage 8 §8.2).
+  - The 3 Locations and their stock were created on 2026-12-13 by `demo_p_deploy/consign_shared_accounts.apex` (Stage 8 §8.2).
 - **Unchanged, by design:** trunk sharing (Stage 3, `demo_p_InventorySharingService`) still comes only from `demo_p_Hospital` teams.
   - Rows on the shared accounts share no trunks, so the demo moment above still works.
   - Consequence: Alex (ATM on B only) and Casey (CS on A only) may co-own each other's ESS on a shared account, yet neither sees the other's trunk. The creator can then only take stock from their own trunk; units from the co-owner's trunk show as *Not in TS Inventory* and are replenished to the creator's trunk.
