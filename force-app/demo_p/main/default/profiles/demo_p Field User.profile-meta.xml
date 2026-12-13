@@ -8,6 +8,9 @@
     <custom>true</custom>
     <description>demo_p lightweight FIM demo (TM, ATM, CS, AD)</description>
     <layoutAssignments>
+        <layout>OrderItem-Order Product Layout</layout>
+    </layoutAssignments>
+    <layoutAssignments>
         <layout>Account-demo_p Hospital Layout</layout>
         <recordType>Account.demo_p_Hospital</recordType>
     </layoutAssignments>

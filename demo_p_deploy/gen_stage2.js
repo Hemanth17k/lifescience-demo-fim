@@ -292,16 +292,18 @@ ${(o.props || []).map(([k, v]) => `                <componentInstanceProperties>
         </itemInstances>
 `;
   };
+  // singleCol: one full-width column; the sidebar item (if any) goes under the main region
+  const single = !!extra.singleCol;
   const region = (name, comp) => `    <flexiPageRegions>
-${[...(extra[name] || []), (extra.base || {})[name] || comp].map(item).join('')}        <name>${name}</name>
+${[...(extra[name] || []), (extra.base || {})[name] || comp, ...(single && name === 'main' && (extra.base || {}).sidebar ? [extra.base.sidebar] : [])].map(item).join('')}        <name>${name}</name>
         <type>Region</type>
     </flexiPageRegions>
 `;
   w(`flexipages/${api}.flexipage-meta.xml`, `${H}<FlexiPage ${NS}>
-${extra.highlights ? dynamicHighlights(extra.highlights) : region('header', 'force:highlightsPanel')}${extra.facets || ''}${region('main', 'force:detailPanel')}${region('sidebar', 'force:relatedListContainer')}    <masterLabel>${esc(label)}</masterLabel>
+${extra.highlights ? dynamicHighlights(extra.highlights) : region('header', 'force:highlightsPanel')}${extra.facets || ''}${region('main', 'force:detailPanel')}${single ? '' : region('sidebar', 'force:relatedListContainer')}    <masterLabel>${esc(label)}</masterLabel>
     <sobjectType>${sobject}</sobjectType>
     <template>
-        <name>flexipage:recordHomeTemplateDesktop</name>
+        <name>${single ? 'flexipage:recordHomeSingleColTemplateDesktop' : 'flexipage:recordHomeTemplateDesktop'}</name>
     </template>
     <type>RecordPage</type>
 </FlexiPage>
@@ -550,8 +552,10 @@ recordPage('demo_p_Visit_Audit_Page', 'FIM Audit', 'Visit', {
   },
 });
 // ESS Order: header (Order Number; Order.Name has no FLS here), the ESS lines as an enhanced list (columns = the layout's
-// RelatedOrderItemList fields; no action bar, so no Add / Edit Products), then details. Sidebar: Files on desktop only.
+// RelatedOrderItemList fields; no action bar, so no Add / Edit Products), then details, then Files (desktop only).
+// One full-width column (2026-12-13: the two-column page left the right side empty).
 recordPage('demo_p_Order_ESS_Page', 'FIM ESS Order', 'Order', {
+  singleCol: true,
   main: [{ name: 'force:relatedListSingleContainer', id: 'demo_p_orderItemsList', props: [['parentFieldApiName', 'Order.Id'], ['relatedListApiName', 'OrderItems'],
     ['relatedListComponentOverride', 'ADVGRID'], ['rowsToDisplay', '10'], ['showActionBar', 'false']] }],
   base: { sidebar: { name: 'force:relatedListSingleContainer', id: 'demo_p_orderFilesList', vis: 'desktop', props: [['parentFieldApiName', 'Order.Id'],
