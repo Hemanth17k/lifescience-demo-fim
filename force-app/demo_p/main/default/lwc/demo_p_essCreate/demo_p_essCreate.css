@@ -1,0 +1,22 @@
+/*
+ * "Visit is scheduled" details: a block centered on screen, labels right-aligned, values left-aligned.
+ * The value column shrinks to the space left, so a long hospital or co-owner list wraps inside the block.
+ */
+.details {
+    display: grid;
+    grid-template-columns: max-content minmax(0, max-content);
+    justify-content: center;
+    column-gap: 0.75rem;
+    row-gap: 0.25rem;
+}
+
+.details dt {
+    text-align: right;
+    white-space: nowrap;
+}
+
+.details dd {
+    margin: 0;
+    text-align: left;
+    overflow-wrap: anywhere;
+}

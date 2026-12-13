@@ -6,16 +6,17 @@
                     <lightning-icon icon-name="utility:success" variant="success" size="small" alternative-text="Success"></lightning-icon>
                     <p class="slds-text-heading_medium slds-m-top_x-small">Visit is scheduled</p>
                 </div>
-                <dl class="slds-list_horizontal slds-wrap slds-m-top_small">
-                    <dt class="slds-item_label slds-text-color_weak">Date</dt>
-                    <dd class="slds-item_detail"><lightning-formatted-date-time value={created.visitDate} year="numeric" month="short" day="numeric" time-zone="UTC"></lightning-formatted-date-time></dd>
-                    <dt class="slds-item_label slds-text-color_weak">Visit number</dt>
-                    <dd class="slds-item_detail">{created.visitName}</dd>
-                    <dt class="slds-item_label slds-text-color_weak">Hospital</dt>
-                    <dd class="slds-item_detail">{created.hospital}</dd>
+                <!-- centered two-column block: labels right-aligned, values left-aligned (see the bundle's CSS) -->
+                <dl class="details slds-m-top_small">
+                    <dt class="slds-text-color_weak">Date</dt>
+                    <dd><lightning-formatted-date-time value={created.visitDate} year="numeric" month="short" day="numeric" time-zone="UTC"></lightning-formatted-date-time></dd>
+                    <dt class="slds-text-color_weak">Visit number</dt>
+                    <dd>{created.visitName}</dd>
+                    <dt class="slds-text-color_weak">Hospital</dt>
+                    <dd>{created.hospital}</dd>
                     <template lwc:if={hasCreatedCoOwners}>
-                        <dt class="slds-item_label slds-text-color_weak">Co-owners</dt>
-                        <dd class="slds-item_detail">{createdCoOwners}</dd>
+                        <dt class="slds-text-color_weak">Co-owners</dt>
+                        <dd>{createdCoOwners}</dd>
                     </template>
                 </dl>
                 <div class="slds-m-top_medium slds-text-align_right">
