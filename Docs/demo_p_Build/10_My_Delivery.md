@@ -1,6 +1,6 @@
 # 10 — My Delivery (rep's replenishment shipments)
 
-**Status:** built 2026-12-13, **not deployed**. It ships with the next kill-switch Apex release, because the LWC needs the new Apex and fields. **Depends on:** Stage 5 (replenishment, §5.4), Stage 7 (refresh, offline).
+**Status:** built 2026-12-13, **live** since 2026-12-13 (deploy 0Afak00000wZbMfCAK; tests 66/66 ours, 51/51 others). **Depends on:** Stage 5 (replenishment, §5.4), Stage 7 (refresh, offline).
 
 ## 10.1 Goal
 
