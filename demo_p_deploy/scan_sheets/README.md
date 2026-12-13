@@ -100,7 +100,7 @@ This is what `lwc/demo_p_scanLib` reads:
   | 144 | 1/4 | 4/4 | 4/4 | 4/4 | 4/4 | 4/4 | 74/112 → 112/112 | 104/104 |
 
   - Decoded at 288 dpi, every GS1-128 and every DataMatrix reads back exactly:
-    - all 28 linear codes, as Code128 with `]C1`;
+    - all 28 linear codes: 26 GS1-128 with `]C1`, plus the 2 plain Code 128 tests;
     - all 26 GS1 DataMatrix, with `]d2` and no GS, not mirrored;
     - `parseGs1` gives the same GTIN, expiry, lot and serial as the printed text.
 - **Scan one code per line.** The ESS / Audit camera runs with multi-scan on (`demo_p_scanLib.scanWithCamera`). If one session captures both codes of a line:
