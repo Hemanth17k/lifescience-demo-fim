@@ -215,7 +215,7 @@ function visuals(s) {
       timeline.states[1].cue = s.then.at;
       return { overlay: wp('frames', `${s.id}_ov.png`), parts: [timeline], note: 'Outlook crops missing: activity timeline only' };
     }
-    const email = { kind: 'kb', cam: { from: [960, 540, 1800], to: [780, 545, 1450] }, states: [
+    const email = { kind: 'kb', cam: { from: [960, 540, 1800], to: [745, 545, 1450] }, states: [
       { file: fr(0, 0), cue: null, render: { email: s.card, hl: [] } },
       { file: fr(0, 1), cue: s.card.at, render: { email: s.card, hl: s.card.hl } }] };
     return { overlay: wp('frames', `${s.id}_ov.png`), parts: [email, timeline] };
@@ -242,6 +242,7 @@ function stepPlan() {
   let t = 0;
   const out = [];
   const warn = [];
+  const covered = [];
   ALL.forEach((s, i) => {
     const last = i === ALL.length - 1;
     // 1. sentences, placed by measured speech: first audio at VOICE_AT, then GAP between speech end and next start
@@ -302,6 +303,7 @@ function stepPlan() {
       parts.push({ kind: p.kind, t0: states[0].t, states, cam: p.cam ? { from: clampCam(p.cam.from, s.id), to: clampCam(p.cam.to, s.id) } : null });
     });
     parts.forEach((p, pi) => { p.t1 = pi < parts.length - 1 ? parts[pi + 1].t0 : L; });
+    for (const hit of coverCheck(s, vis, parts)) covered.push(hit);
     const rec = {
       id: s.id, type: s.type, start: roundFrame(t), slot, L, parts, overlay: vis.overlay, placeholder: !!vis.placeholder, note: vis.note || null,
       voices: sent.map((m, j) => ({ j, file: m.file, at: roundMs(t + m.fileAt), onset: roundMs(t + m.onset), end: roundMs(t + m.speechEnd), text: m.written })),
@@ -315,8 +317,55 @@ function stepPlan() {
   for (const w of warn) console.log('  ' + w);
   const words = out.reduce((a, r) => a + r.voices.reduce((b, v) => b + v.text.split(/\s+/).length, 0), 0);
   console.log(`total ${fmt(total)} (${total.toFixed(2)} s), ${out.length} scenes (${out.filter((r) => r.voices.length).length} narrated), ${out.reduce((a, r) => a + r.voices.length, 0)} sentences, ${words} words`);
+  const unchecked = ALL.filter((s) => s.label && !fs.existsSync(wp('frames', `${s.id}_ov.json`))).map((s) => s.id);
+  if (unchecked.length) console.log(`  label/pill cover check skipped (run render first): ${unchecked.join(' ')}`);
+  if (covered.length) throw new Error(`the label or honesty pill covers a highlight:\n  ${covered.join('\n  ')}`);
+  console.log('label/pill cover check: no highlight under the label or a pill');
 }
 const roundMs = (x) => Math.round(x * 1000) / 1000;
+
+// The label (bottom left) and the honesty pill (top right) sit on top of the picture: no highlight may be under them
+// at any time it is shown, with the camera where it is then. Label and pill rectangles are measured by render.
+function rectsMeet(a, b) { return a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]; }
+function coverCheck(s, vis, parts) {
+  const f = wp('frames', `${s.id}_ov.json`);
+  if (!fs.existsSync(f)) return [];
+  const ov = readJson(f);
+  const blockers = [ov.label, ov.tag].filter(Boolean).map(([l, t, r, b]) => [l - 4, t - 4, r + 4, b + 4]);
+  const hits = [];
+  const note = (k, pi, t, box, bl) => hits.push(`${s.id} p${pi}s${k} at ${t.toFixed(2)} s: box ${box.map(Math.round).join(',')} under ${bl === blockers[0] ? 'label' : 'pill'}`);
+  parts.forEach((p, pi) => {
+    const hasNext = pi < parts.length - 1;
+    const Np = frames(p.t1 - p.t0 + (hasNext ? XF : 0));
+    const camAt = (t) => {
+      const on = Math.min(Math.max(frames(t - p.t0), 0), Np - 1);
+      const E = 0.5 - 0.5 * Math.cos(Math.PI * on / Math.max(1, Np - 1));
+      const [cx0, cy0, w0] = p.cam.from, [cx1, cy1, w1] = p.cam.to;
+      return [cx0 + (cx1 - cx0) * E, cy0 + (cy1 - cy0) * E, w0 + (w1 - w0) * E];
+    };
+    p.states.forEach((st, k) => {
+      const src = vis.parts[pi].states[k].render || {};
+      const tEnd = k < p.states.length - 1 ? p.states[k + 1].t : p.t1;
+      let boxes = [];
+      if (s.type === 'phone' && src.phone > 0) boxes = [phoneGeom(s, src.phone).card];
+      else if (src.email) { const e = emailLayout(src.email); boxes = (src.hl || []).map(([a, b, c, d]) => [e.bx + a * EC.s, e.by + b * EC.s, e.bx + c * EC.s, e.by + d * EC.s]); }
+      else if (src.hl) boxes = src.hl;
+      for (const box0 of boxes) {
+        for (let q = 0; q <= 6; q++) {
+          const t = st.t + (tEnd - st.t) * q / 6;
+          let box = box0;
+          if (p.kind === 'kb') {
+            const [cx, cy, w] = camAt(t), sc = W / w, x0 = cx - w / 2, y0 = cy - w / ASPECT / 2;
+            box = [(box0[0] - 9 - x0) * sc, (box0[1] - 9 - y0) * sc, (box0[2] + 9 - x0) * sc, (box0[3] + 9 - y0) * sc];
+          }
+          const bl = blockers.find((b) => rectsMeet(box, b));
+          if (bl) { note(k, pi, t, box, bl); break; }
+        }
+      }
+    });
+  });
+  return hits;
+}
 
 // ---- render --------------------------------------------------------------------------------------------------------
 const BASE_CSS = `
@@ -335,6 +384,20 @@ function placeholderHtml(title) {
   return page(`.t{position:absolute;left:0;top:0;width:${W}px;height:${H}px;display:flex;align-items:center;justify-content:center;color:#3E5468;font-size:44px;font-weight:700}`, `<div class="t">${esc(title)}</div>`);
 }
 
+// Outline on the phone and the zoom card for focus k (display px).
+function phoneGeom(s, k) {
+  const sx = PH.x + PH.bezel, sy = PH.y + PH.bezel;
+  const [x1, y1, x2, y2] = s.focus[k - 1].r;
+  const rw = x2 - x1, rh = y2 - y1;
+  const oL = Math.max(sx, sx + x1 * PH.scale - 3), oT = Math.max(sy, sy + y1 * PH.scale - 3);
+  const oR = Math.min(sx + PH.w, sx + x2 * PH.scale + 3), oB = Math.min(sy + PH.h, sy + y2 * PH.scale + 3);
+  const z = Math.min(PH.cardW / rw, PH.cardMaxH / rh, PH.zMax);
+  const cw = Math.round(rw * z), ch = Math.round(rh * z);
+  const cL = Math.round(PH.cardX + (PH.cardW - cw) / 2) - 4;
+  const cT = Math.round(Math.min(Math.max((oT + oB) / 2 - ch / 2, 24), H - 24 - ch - 8));
+  return { x1, y1, z, cw, ch, ol: [oL, oT, oR, oB], card: [cL, cT, cL + cw + 8, cT + ch + 8] };
+}
+
 function phoneHtml(s, k) {
   const shot = path.join(SHOTS, 'phone', s.shot);
   const sx = PH.x + PH.bezel, sy = PH.y + PH.bezel;
@@ -348,15 +411,7 @@ function phoneHtml(s, k) {
 svg{position:absolute;left:0;top:0}`;
   let extra = '';
   if (k > 0) {
-    const [x1, y1, x2, y2] = s.focus[k - 1].r;
-    const rw = x2 - x1, rh = y2 - y1;
-    const oL = Math.max(sx, sx + x1 * PH.scale - 3), oT = Math.max(sy, sy + y1 * PH.scale - 3);
-    const oR = Math.min(sx + PH.w, sx + x2 * PH.scale + 3), oB = Math.min(sy + PH.h, sy + y2 * PH.scale + 3);
-    const z = Math.min(PH.cardW / rw, PH.cardMaxH / rh, PH.zMax);
-    const cw = Math.round(rw * z), ch = Math.round(rh * z);
-    const cL = Math.round(PH.cardX + (PH.cardW - cw) / 2) - 4;
-    const cT = Math.round(Math.min(Math.max((oT + oB) / 2 - ch / 2, 24), H - 24 - ch - 8));
-    const cBot = cT + ch + 8;
+    const { x1, y1, z, cw, ch, ol: [oL, oT, oR, oB], card: [cL, cT, , cBot] } = phoneGeom(s, k);
     extra = `<svg width="${W}" height="${H}"><polygon points="${oR},${oT} ${cL},${cT} ${cL},${cBot} ${oR},${oB}" fill="rgba(124,102,224,.13)"/>
 <line x1="${oR}" y1="${oT}" x2="${cL}" y2="${cT}" stroke="rgba(167,155,235,.9)" stroke-width="2"/><line x1="${oR}" y1="${oB}" x2="${cL}" y2="${cBot}" stroke="rgba(167,155,235,.9)" stroke-width="2"/></svg>
 <div class="ol" style="left:${oL}px;top:${oT}px;width:${oR - oL}px;height:${oB - oT}px"></div>
@@ -406,6 +461,14 @@ async function stepRender() {
     if (bad.length) throw new Error('image did not load: ' + bad.join(', '));
     await pg.screenshot({ path: file, omitBackground: !!transparent });
   }
+  // label and pill rectangles, for the cover check in plan
+  async function measureOv(pg, s) {
+    const m = await pg.evaluate(() => {
+      const r = (id) => { const e = document.getElementById(id); if (!e) return null; const b = e.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom].map(Math.round); };
+      return { label: r('label'), tag: r('tag') };
+    });
+    fs.writeFileSync(wp('frames', `${s.id}_ov.json`), JSON.stringify(m));
+  }
   for (const s of ALL.filter(want)) {
     const vis = visuals(s);
     for (const p of vis.parts) {
@@ -413,12 +476,12 @@ async function stepRender() {
         const r = st.render;
         if (!r) continue; // a card from shots/cards
         if (r.placeholder !== undefined) await shoot(p1, placeholderHtml(r.placeholder), st.file);
-        else if (r.phone !== undefined) await shoot(p1, phoneHtml(s, r.phone), st.file);
+        else if (r.phone !== undefined) { await shoot(p1, phoneHtml(s, r.phone), st.file); if (r.phone === 0) await measureOv(p1, s); }
         else if (r.email) await shoot(p2, emailHtml(r.email, r.hl), st.file);
         else await shoot(p2, desktopStateHtml(r.img, r.hl), st.file);
       }
     }
-    if (vis.overlay) await shoot(p1, overlayHtml(s), vis.overlay, true);
+    if (vis.overlay) { await shoot(p1, overlayHtml(s), vis.overlay, true); await measureOv(p1, s); }
     console.log(`rendered ${s.id}${vis.placeholder ? ' (placeholder card)' : ''}${vis.note ? ' (' + vis.note + ')' : ''}`);
   }
   await browser.close();

@@ -74,7 +74,7 @@ const scenes = [
       { img: 'D08_trunk_location.png', hl: [[20, 276, 1282, 664]], at: '0:lot by lot' },
       { img: 'D08_trunk_location.png', hl: [[20, 716, 1282, 792]], at: '0:with its Audits' },
     ],
-    cam: { from: [960, 540, 1920], to: [700, 420, 1400] } },
+    cam: { from: [960, 540, 1920], to: [700, 480, 1400] } },
 
   // ---- Part 2 · Workflow 1: ESS ----
   { id: 'S09', type: 'card', card: 'S09', title: 'Workflow 1 · ESS',
@@ -229,7 +229,7 @@ const scenes = [
       { img: 'N1_audit_consignment.png', hl: [[40, 212, 256, 262], [36, 786, 250, 828]], at: '0:An Audit Consignment' },
       { img: 'N1_audit_consignment.png', hl: [[570, 212, 662, 262], [36, 834, 250, 876], [60, 308, 282, 344]], at: '1:is already Completed' },
     ],
-    cam: { from: [960, 540, 1920], to: [640, 560, 1280] } },
+    cam: { from: [960, 540, 1920], to: [700, 574, 1400] } },
 
   // ---- Part 4 · Offline and close ----
   { id: 'S37', type: 'card', card: 'S37', title: 'Offline and online',
@@ -240,7 +240,8 @@ const scenes = [
 ];
 
 // Spoken form for the voice only (pronunciation table of the script): letters for ESS, TS, PO and TMs.
-// "Recon" stays as written: the voice says REE-con (checked with a recogniser against "reckon").
+// "Recon" and "SAP" stay as written. A speech recogniser heard "recon", not "reckon" (it does not tell REE-con from
+// re-CON), and SAP runs as long as the spelled-out PDF, so it is read as letters; neither is verified by ear yet.
 function spoken(text) {
   return text
     .replace(/\bESS's\b/g, "E S S's")
