@@ -194,7 +194,7 @@ table.mx th.fld { background: var(--teal); }
 .card .cs { font-size: 11.5px; color: var(--grey); line-height: 14px; }
 .card .cd { font-size: 13px; line-height: 17px; color: var(--navy); margin-bottom: 7px; }
 .card ul { margin: 0; padding: 0; list-style: none; }
-.card li { position: relative; padding-left: 14px; font-size: 12.5px; line-height: 17px; color: var(--ink); margin-bottom: 4.5px; }
+.card li { position: relative; padding-left: 14px; font-size: 12.5px; line-height: 17px; color: var(--ink); margin-bottom: 4px; }
 .card li::before { content: ""; position: absolute; left: 2px; top: 6px; width: 5px; height: 5px; border-radius: 50%; background: var(--navy); }
 .card.c-rep li::before { background: var(--teal); }
 .card.c-bo li::before { background: var(--purple); }

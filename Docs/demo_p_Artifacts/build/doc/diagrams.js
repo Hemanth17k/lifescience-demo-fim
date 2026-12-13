@@ -242,7 +242,7 @@
     d.node('S2', C(1), sy1, BW, 82, 'Price each line', 'by reason for charge');
     d.node('S3', C(2), sy1, 100, 76, 'Replenish on?', '', 'diamond');
     d.node('S4', sx4, sy1, BW, 82, 'Replenishment request', 'to the unit’s trunk');
-    d.node('S8', C(0), sy2, BW, 62, 'Bell to back office', 'ESS submitted');
+    d.node('S8', C(0), sy2, BW, 62, 'Bell to <span class="nw">Back Office</span>', 'ESS submitted');
     d.node('S7', C(1), sy2, BW, 62, 'Sent to SAP log', '(simulated)', 'sim');
     d.node('S6', C(2), sy2, BW, 62, 'ESS PDF saved in Files', 'emailed to rep and <span class="nw">co-owners</span>');
     d.node('S5', sx4, sy2, BW, 40, 'No replacement', '', 'stadium');
@@ -347,7 +347,7 @@
     d.panel('off', ox, py, ow, ph, 'Works offline · open it online first');
     const oy = py + 22 + 36;
     [['O2', 'An open ESS', 'lines, reasons, replenishment, sign, submit'],
-     ['O3', 'An open audit', 'count, quantities, submit']].forEach(([id, t, s], i) =>
+     ['O3', 'An open Audit', 'count, quantities, submit']].forEach(([id, t, s], i) =>
       d.node(id, ox + 10 + obw / 2 + i * (obw + 8), oy, obw, 62, t, s, 'small'));
     // when the phone reconnects (stacked)
     const sx = ox + ow + 104, sw = 184;
