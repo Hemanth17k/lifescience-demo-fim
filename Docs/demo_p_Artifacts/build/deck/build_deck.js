@@ -433,7 +433,7 @@ async function build() {
       iconCircle(s, x, 4.6, 0.9, PERSONA[p].icon, C.teal, 0.5);
       txt(s, [[{ t: PERSONA[p].name, size: 12 }]], { x: x - 0.35, y: 5.6, w: 1.6, h: 0.5, color: C.white, align: 'center', label: 'persona' });
     });
-    s.addNotes('This guide follows one scripted demo run, so every screenshot shows the same ESS at Northgate General and the same trunk audit. It has one section per role, in the order the work flows. All names, hospitals, products and numbers are synthetic demo data.');
+    s.addNotes('This guide follows one scripted demo run, so every screenshot shows the same ESS at Northgate General and the same Audit Trunk. It has one section per role, in the order the work flows. All names, hospitals, products and numbers are synthetic demo data.');
   }
 
   // 2 ---------------------------------------------------------- what it does
@@ -442,20 +442,25 @@ async function build() {
     const cards = [
       ['phone', 'A rep records what was used', 'After a case, the rep adds each unit to an electronic sticker sheet (ESS) on the phone, even without signal.'],
       ['check', 'Salesforce checks and prices it', "Each line is checked against the rep's trunk, priced by its reason for charge and logged for SAP."],
-      ['truck', 'Back office ships replacements', 'A replacement request is raised at submit; back office ships it with a tracking number and receives it into the trunk.'],
-      ['count', 'Stock is counted and reconciled', 'Back office asks for an audit; the rep counts, Salesforce compares, and the office explains each difference.'],
+      ['truck', 'Back Office ships replacements', 'A replacement request is raised at submit; Back Office ships it with a tracking number and receives it into the trunk.'],
+      ['count', 'The Audit counts stock', 'Back Office creates an Audit Trunk or an Audit Consignment; the rep counts, Salesforce compares, and Back Office explains each difference.'],
     ];
+    const B = (t) => ({ t, size: 15, bold: true, color: C.navy });
+    const R = (t) => ({ t, size: 15 });
+    txt(s, [[R('Two workflows: the '), B('ESS'), R(' (record a case and order replacements) and the '), B('Audit'), R(' (count stock: '), B('Audit Trunk'), R(" for a rep's trunk, "), B('Audit Consignment'), R(" for a hospital's consignment).")]],
+      { x: 0.5, y: 1.28, w: 12.3, h: 0.55, color: C.body, label: 'two workflows' });
+    const cy = 1.98, ch = 3.57;
     cards.forEach(([ic, h, t], i) => {
       const x = 0.5 + i * 3.15;
-      s.addShape(SH().ROUNDED_RECTANGLE, { x, y: 1.6, w: 2.9, h: 3.9, fill: { color: C.card }, line: { color: C.card, width: 0.5 }, rectRadius: 0.12 });
-      iconCircle(s, x + 0.3, 1.9, 0.8, ic, i === 3 ? C.purple : C.teal);
-      txt(s, [[{ t: h, size: 17, bold: true }]], { x: x + 0.3, y: 2.9, w: 2.4, h: 0.7, color: C.navy, valign: 'top' });
-      txt(s, [[{ t, size: 14 }]], { x: x + 0.3, y: 3.65, w: 2.4, h: 1.75, color: C.body });
-      if (i < 3) txt(s, [[{ t: '›', size: 32, bold: true }]], { x: x + 2.9, y: 3.1, w: 0.25, h: 0.6, color: C.teal, align: 'center', valign: 'middle', noCheck: true });
+      s.addShape(SH().ROUNDED_RECTANGLE, { x, y: cy, w: 2.9, h: ch, fill: { color: C.card }, line: { color: C.card, width: 0.5 }, rectRadius: 0.12 });
+      iconCircle(s, x + 0.3, cy + 0.25, 0.8, ic, i === 3 ? C.purple : C.teal);
+      txt(s, [[{ t: h, size: 17, bold: true }]], { x: x + 0.3, y: cy + 1.15, w: 2.4, h: 0.62, color: C.navy, valign: 'top' });
+      txt(s, [[{ t, size: 14 }]], { x: x + 0.3, y: cy + 1.8, w: 2.4, h: 1.65, color: C.body });
+      if (i < 2) txt(s, [[{ t: '›', size: 32, bold: true }]], { x: x + 2.9, y: cy + 1.4, w: 0.25, h: 0.6, color: C.teal, align: 'center', valign: 'middle', noCheck: true });
     });
     txt(s, [[{ t: 'Demo note  ', size: 15, bold: true, color: C.purple }, { t: 'All data is synthetic. SAP posting is simulated: the Sent to SAP panel shows what would be sent. In this demo, units used on an ESS are not taken off the trunk count.', size: 15 }]],
       { x: 0.5, y: 5.8, w: 12.3, h: 0.75, color: C.body, valign: 'middle', label: 'demo note' });
-    s.addNotes("Field Inventory covers the loop a device rep lives in: use a unit, get it replaced, keep the trunk right. Salesforce does the checking, pricing and routing, and people make the decisions. Point out the demo note now, so the simulated SAP posting and the trunk-count rule don't surprise anyone later.");
+    s.addNotes("Field Inventory has two workflows: the ESS, where a rep records a unit used and gets it replaced (the first three tiles), and the Audit, which keeps a trunk or a hospital's consignment right. Salesforce does the checking, pricing and routing, and people make the decisions. Point out the demo note now, so the simulated SAP posting and the trunk-count rule don't surprise anyone later.");
   }
 
   // 3 ---------------------------------------------------------- who uses it
@@ -467,7 +472,7 @@ async function build() {
       ['cs', 'Clinical Specialist', "Same tasks; often a co-owner on a TM's ESS.", 'Where: phone · same screens', 'Demo user: Casey Shah'],
     ];
     const bottom = [
-      ['bo', 'Back Office', 'Moves each ESS to closed, ships and receives replacements, runs audits and reconciles them.', 'Where: desktop · Visits, Locations, Back Office action', 'Demo user: Jordan Price'],
+      ['bo', 'Back Office', 'Moves each ESS to closed, ships and receives replacements, creates Audits and reconciles them.', 'Where: desktop · Visits, Locations, Back Office action', 'Demo user: Jordan Price'],
       ['admin', 'Admin (demo only)', 'Sets up users, teams and data; not part of the daily flow.', null, null],
     ];
     const card = (c, x, y, w, h) => {
@@ -481,7 +486,7 @@ async function build() {
     };
     top.forEach((c, i) => card(c, 0.5 + i * 4.15, 1.45, 3.95, 2.3));
     bottom.forEach((c, i) => card(c, 0.5 + i * 6.225, 4.0, 6.025, 1.95));
-    s.addNotes('Three field roles share the same phone screens; what differs is which hospitals and trunks each one sees. Back office works on the desktop. Access comes from the hospital account teams, which page 3 of the end-to-end PDF shows in detail.');
+    s.addNotes('Three field roles share the same phone screens; what differs is which hospitals and trunks each one sees. Back Office works on the desktop. Access comes from the hospital account teams, which page 3 of the end-to-end PDF shows in detail.');
   }
 
   // 4 ---------------------------------------------------------- phone navigation
@@ -492,9 +497,9 @@ async function build() {
       { n: 2, h: 'My Inventory and Hospital Inventory', t: 'Your trunk, and the consignment stock at your hospitals.', box: [20, 2015, 820, 2280], b: [880, 2147] },
       { n: 3, h: 'New ESS', t: 'Starts an electronic sticker sheet; it needs a connection.', box: [20, 2300, 820, 2430], b: [880, 2365] },
       { n: 4, h: 'My Delivery', t: 'Replacements on their way to your trunk, with tracking.', box: [20, 2450, 820, 2585], b: [880, 2517] },
-      { n: 5, h: 'Visits', t: 'Your ESSs and audits, in lists such as My ESS – Open.', box: [20, 1865, 820, 1995], b: [880, 1930] },
+      { n: 5, h: 'Visits', t: 'Your ESSs and Audits, in lists such as My ESS – Open.', box: [20, 1865, 820, 1995], b: [880, 1930] },
     ],
-    tip: 'Associate TMs and clinical specialists see the same menu.',
+    tip: 'Associate TMs and Clinical Specialists see the same menu.',
     notes: "The rep's whole day fits in this menu. Inventory tabs are for looking, New ESS and Visits are for doing, and My Delivery closes the loop. The same app runs on the desktop, but reps mostly use the phone.",
   });
 
@@ -503,12 +508,12 @@ async function build() {
     title: 'Finding your way on the desktop', persona: BO, shot: 'D02',
     callouts: [
       { n: 1, h: 'App Launcher', t: 'The dotted square opens the app list; pick Field Inventory.', box: [14, 52, 200, 92], b: [214, 112] },
-      { n: 2, h: 'Tabs', t: 'Each role sees only its own tabs; back office has Accounts, Contacts, Visits and Locations.', box: [212, 52, 660, 92], b: [684, 40] },
-      { n: 3, h: 'Search', t: 'Type an ESS or audit number to jump to it.', box: [712, 6, 1118, 44], b: [1152, 25] },
+      { n: 2, h: 'Tabs', t: 'Each role sees only its own tabs; Back Office has Accounts, Contacts, Visits and Locations.', box: [212, 52, 660, 92], b: [684, 40] },
+      { n: 3, h: 'Search', t: 'Type an ESS or Audit number to jump to it.', box: [712, 6, 1118, 44], b: [1152, 25] },
       { n: 4, h: 'Notifications', t: 'The bell lists new ESSs and other updates.', box: [1810, 3, 1860, 45], b: [1790, 72] },
     ],
     tip: 'Pin the list views you use most, such as ESS – Submitted.',
-    notes: "Back office doesn't need the inventory tabs; they work from Visits list views and record pages. Locations is where audits start. Search by record number is the fastest way to an ESS someone mentions on the phone.",
+    notes: "Back Office doesn't need the inventory tabs; they work from Visits list views and record pages. Locations is where Audits start. Search by record number is the fastest way to an ESS someone mentions on the phone.",
   });
 
   // 6 ---------------------------------------------------------- TM section
@@ -519,7 +524,7 @@ async function build() {
     where: 'Field Inventory on the Salesforce mobile app  ·  My Inventory, Hospital Inventory, New ESS, My Delivery, Visits',
     login: 'Tara Mendez  ·  username starts with dptm  ·  password from the demo admin',
     steps: ['Check your trunk', 'Start an ESS for the case', 'Add each unit and check the lines', 'Choose replacements, sign and submit', 'Follow deliveries', 'Count your trunk when asked'],
-    notes: 'Tara owns the trunk and the three Field Inventory hospitals in this demo. The next ten slides follow one case at Northgate General from the trunk check to the delivery. Counting an audit has its own section later.',
+    notes: 'Tara owns the trunk and the three Field Inventory hospitals in this demo. The next ten slides follow one case at Northgate General from the trunk check to the delivery. Counting an Audit has its own section later.',
   });
 
   // 7
@@ -532,7 +537,7 @@ async function build() {
       { n: 4, h: 'Expired tag', t: 'Each expired lot or serial is tagged in red, here Guide Sheath 8F LGS2311.', box: [930, 1898, 1132, 1992], b: [865, 1945] },
       { n: 5, h: 'Updated', t: 'When the list was last loaded; the arrow beside it reloads.', box: [668, 510, 1086, 600], b: [605, 555] },
     ],
-    tip: 'In this demo, units used on an ESS stay on this list; back office reconciles them at the next audit.',
+    tip: 'In this demo, units used on an ESS stay on this list; Back Office reconciles them at the next Audit.',
     notes: "Tara's trunk has 13 units in 7 rows, and one guide sheath has expired. Trunks shared by teammates are not listed here. My Inventory is an online screen, so it needs signal.",
   });
 
@@ -543,11 +548,11 @@ async function build() {
       { n: 1, h: 'Hospital', t: "Pick the hospital; you see the hospitals where you're on the team.", box: [25, 615, 1255, 800], b: [1150, 615] },
       { n: 2, h: 'Date', t: 'Today is filled in; change it for an earlier case.', box: [25, 840, 1255, 1060], b: [1150, 840] },
       { n: 3, h: 'Co-owners (optional)', t: 'Tick a colleague from the hospital team to share the ESS read-only.', box: [25, 1110, 520, 1295], b: [585, 1202] },
-      { n: 4, h: 'Type', t: 'A short label for the case, here Cath Labs Neuro Case(demo). Notes, below, is for anything back office should know.', box: [25, 1385, 1255, 1595], b: [1150, 1385] },
+      { n: 4, h: 'Type', t: 'A short label for the case, here Cath Labs Neuro Case(demo). Notes, below, is for anything Back Office should know.', box: [25, 1385, 1255, 1595], b: [1150, 1385] },
       { n: 5, h: 'Create ESS', t: 'Needs signal; after that you can add lines offline.', box: [305, 2262, 665, 2410], b: [730, 2336] },
     ],
     tip: 'After Create ESS, “Visit is scheduled” shows the ESS number; tap Open.',
-    notes: 'Here Tara picks Northgate General and adds Casey Shah, the clinical specialist on the case, as co-owner. Co-owners can read the ESS and get its PDF by email. The ESS number in this run is 00002343; Patient Details stays blank because the demo uses synthetic data only.',
+    notes: 'Here Tara picks Northgate General and adds Casey Shah, the Clinical Specialist on the case, as co-owner. Co-owners can read the ESS and get its PDF by email. The ESS number in this run is 00002343; Patient Details stays blank because the demo uses synthetic data only.',
   });
 
   // 9
@@ -585,7 +590,7 @@ async function build() {
       { n: 2, h: '− / +', t: 'Set how many units of each product you want back.', box: [835, 840, 1225, 1205], b: [770, 1022] },
     ],
     tip: 'A replacement goes back to the trunk the unit came from; Not in TS lines go to your own trunk.',
-    notes: 'Every line is set to be replaced by default, so Tara leaves both on: two of two units. At submit, one replenishment request goes straight to back office. Unknown barcodes never appear here, because there is no real product to send.',
+    notes: 'Every line is set to be replaced by default, so Tara leaves both on: two of two units. At submit, one replenishment request goes straight to Back Office. Unknown barcodes never appear here, because there is no real product to send.',
   });
 
   // 12
@@ -593,7 +598,7 @@ async function build() {
     title: 'Step 6 · Review the ESS', persona: TM, shot: 'P10', where: 'ESS → Submit',
     callouts: [
       { n: 1, h: 'Visit', t: 'Hospital, date, rep, co-owners, type and notes.', box: [25, 655, 1255, 1135], b: [1150, 655] },
-      { n: 2, h: 'Order', t: 'The ESS order back office will see, here 00000838; the ESS itself is 00002343.', box: [250, 962, 460, 1018], b: [1190, 990], lead: true },
+      { n: 2, h: 'Order', t: 'The ESS order Back Office will see, here 00000838; the ESS itself is 00002343.', box: [250, 962, 460, 1018], b: [1190, 990], lead: true },
       { n: 3, h: 'Lines', t: 'Each unit with its lot or serial, where it came from, its reason and price.', box: [25, 1255, 1255, 2025], b: [760, 1255] },
       { n: 4, h: 'Total charge', t: 'Here $1,350.00: $450 for the microcatheter and $900 for the coil.', box: [25, 2080, 1255, 2165], b: [760, 2080] },
     ],
@@ -637,9 +642,9 @@ async function build() {
       { n: 3, h: 'Customer PDF', t: 'Saved in Files on the ESS a moment later and emailed to you and the co-owners; open it there when online.' },
     ];
     const colX = 8.85, colW = 12.85 - colX;
-    const tipTop = tipBox(s, 'A submitted ESS is locked; ask back office if something must change.', colX, colW);
+    const tipTop = tipBox(s, 'A submitted ESS is locked; ask Back Office if something must change.', colX, colW);
     calloutList(s, callouts, colX, 1.32, colW, tipTop - 0.25);
-    s.addNotes('At submit Salesforce checks each line against the trunk, prices it and raises one replenishment request for both units. It also emails the PDF to Tara and Casey and notifies back office. Nothing is taken off a trunk in this demo.');
+    s.addNotes('At submit Salesforce checks each line against the trunk, prices it and raises one replenishment request for both units. It also emails the PDF to Tara and Casey and notifies Back Office. Nothing is taken off a trunk in this demo.');
   }
 
   // 15
@@ -654,29 +659,29 @@ async function build() {
       { n: 6, h: 'Refresh', t: 'Gets the latest; works only online.', box: [1148, 498, 1245, 578], b: [1060, 538] },
     ],
     tip: 'A card shows for three days from its latest step; the newest is on top.',
-    notes: "The top card is this ESS's request, shipped by back office with tracking number 794600151213. The cards below it are older requests left from earlier demo runs. My Delivery is an online screen.",
+    notes: "The top card is this ESS's request, shipped by Back Office with tracking number 794600151213. The cards below it are older requests left from earlier demo runs. My Delivery is an online screen.",
   });
 
   // 16
   stepPhone({
     title: 'Step 10 · Read your notifications', persona: TM, shot: 'P14', where: 'Bell icon, top right',
     callouts: [
-      { n: 1, h: 'Audit assigned', t: 'Back office wants your trunk counted by the due date, here 12/20/2026.', box: [20, 470, 1260, 805], b: [1185, 795] },
+      { n: 1, h: 'Audit assigned', t: 'Back Office wants your trunk counted by the due date, here 12/20/2026.', box: [20, 470, 1260, 805], b: [1185, 795] },
       { n: 2, h: 'Older notifications', t: 'Audit messages from earlier demo runs; the newest is always on top.', box: [20, 830, 1260, 2565], b: [1185, 1400] },
     ],
-    tip: 'You are also notified when an audit result is ready and when a replacement is received.',
-    notes: 'Notifications tell the rep when someone else has acted. Tapping one opens the record. Here back office has asked Tara to count the trunk, which the counting section shows.',
+    tip: 'You are also notified when an Audit result is ready and when a replacement is received.',
+    notes: 'Notifications tell the rep when someone else has acted. Tapping one opens the record. Here Back Office has asked Tara to count the trunk, which the Counting an Audit section shows.',
   });
 
   // 17 ---------------------------------------------------------- Back office section
   SECTION = 'Back Office';
   sectionSlide({
     persona: BO, name: 'Back Office',
-    desc: 'You move each ESS from submitted to closed, ship and receive replacements, ask for audits and explain differences.',
+    desc: 'You move each ESS from submitted to closed, ship and receive replacements, create Audits and explain differences.',
     where: 'Field Inventory app on the desktop  ·  Visits, Locations  ·  Back Office action on the ESS',
     login: 'Jordan Price  ·  username starts with dpbo  ·  password from the demo admin',
-    steps: ['Find submitted ESSs', 'Mark PO Pending, then PO Processed', 'Ship with tracking, later Receive', 'Create audits on a location', 'Reconcile and close'],
-    notes: 'In the demo one back-office user holds all four office roles: processing, admin, reconciliation and audit creation. They can be split between people later. Jordan sees every Field Inventory record read-only and changes it only through these actions.',
+    steps: ['Find submitted ESSs', 'Mark PO Pending, then PO Processed', 'Ship with tracking, later Receive', 'Create Audits on a location', 'Reconcile and close'],
+    notes: 'In the demo one Back Office user holds all four office roles: processing, admin, reconciliation and Audit creation. They can be split between people later. Jordan sees every Field Inventory record read-only and changes it only through these actions.',
   });
 
   // 18
@@ -696,7 +701,7 @@ async function build() {
     title: 'Step 2 · Open a submitted ESS', persona: BO, shot: 'D03',
     callouts: [
       { n: 1, h: 'Status', t: 'Submitted; the next steps are yours.', box: [1098, 212, 1252, 264], b: [1285, 238] },
-      { n: 2, h: 'Back Office', t: 'One button for every back-office step.', box: [1782, 128, 1894, 172], b: [1748, 150] },
+      { n: 2, h: 'Back Office', t: 'One button for every Back Office step.', box: [1782, 128, 1894, 172], b: [1748, 150] },
       { n: 3, h: 'Sent to SAP', t: 'What would go to SAP; SAP posting is simulated.', box: [1296, 298, 1904, 440], b: [1580, 298] },
       { n: 4, h: 'Signature', t: 'Who signed at the hospital, and when.', box: [30, 742, 1268, 882], b: [1240, 742] },
       { n: 5, h: 'Activity', t: 'Each email the ESS sends is logged.', box: [1372, 700, 1890, 756], b: [1730, 690] },
@@ -730,7 +735,7 @@ async function build() {
       { n: 2, h: 'Mark PO Pending', t: 'Then Mark PO Processed, then Close ESS: only the next valid step shows.', box: [1214, 404, 1360, 444], b: [1175, 424] },
       { n: 3, h: 'Replenishment', t: 'The request on this ESS, PR-0621, to ship and later receive.', box: [556, 557, 1364, 676], b: [1100, 557] },
     ],
-    tip: 'Discard ESS shows only for back-office admins; it changes no stock.',
+    tip: 'Discard ESS shows only for Back Office admins; it changes no stock.',
     notes: 'PO Pending stands for asking SAP for the purchase order, and PO Processed for SAP confirming it; SAP posting is simulated here. Each step adds a line to the Sent to SAP panel. Steps only move forward.',
   });
 
@@ -743,18 +748,18 @@ async function build() {
       { n: 3, h: 'Ship', t: "The rep's My Delivery then shows Shipped with a Track link.", box: [1292, 597, 1359, 635], b: [1325, 664] },
     ],
     tip: "Receive, later, adds the units to the rep's trunk and notifies the rep.",
-    notes: 'Shipping is done inside the ESS Back Office action, so back office never needs the product request pages. The tracking number in this demo is a sample. Only digits are accepted; spaces are removed.',
+    notes: 'Shipping is done inside the ESS Back Office action, so Back Office never needs the product request pages. The tracking number in this demo is a sample. Only digits are accepted; spaces are removed.',
   });
 
   // 23
   stepDesktop({
-    title: "Step 6 · See a hospital's locations", persona: BO, shot: 'D07',
+    title: "Step 6 · See a hospital's Locations", persona: BO, shot: 'D07',
     callouts: [
-      { n: 1, h: 'Locations', t: "On the hospital's Details tab; shown to back office and admins only.", box: [34, 575, 1264, 773], b: [1100, 575] },
+      { n: 1, h: 'Locations', t: "On the hospital's Details tab; shown to Back Office and admins only.", box: [34, 575, 1264, 773], b: [1100, 575] },
       { n: 2, h: 'Consignment - Northgate General', t: "The hospital's consignment stock location.", box: [88, 696, 905, 723], b: [500, 709] },
     ],
-    tip: 'Click a location to see its stock and audits.',
-    notes: 'Reps see consignment stock through Hospital Inventory; back office goes through Locations. From a location page back office can also start an audit. Trunks are locations too, owned by their rep.',
+    tip: 'Click a location to see its stock and Audits.',
+    notes: 'Reps see consignment stock through Hospital Inventory; Back Office goes through Locations. From a location page Back Office can also create an Audit. Trunks are locations too, owned by their rep.',
   });
 
   // 24
@@ -764,45 +769,45 @@ async function build() {
       { n: 1, h: 'Location', t: 'TM Trunk - Tara Mendez, type TRUNK.', box: [25, 120, 385, 242], b: [420, 180] },
       { n: 2, h: 'Create Audit', t: 'Asks the owner to count this location.', box: [1778, 128, 1890, 164], b: [1745, 146] },
       { n: 3, h: 'Inventory', t: 'Stock rows with lot, serial, quantity and expiry.', box: [17, 280, 1282, 656], b: [1100, 280] },
-      { n: 4, h: 'Audits', t: 'Past and open audits of this location.', box: [17, 712, 1282, 794], b: [1100, 712] },
+      { n: 4, h: 'Audits', t: 'Past and open Audits of this location.', box: [17, 712, 1282, 794], b: [1100, 712] },
     ],
     tip: 'Find trunks and consignments under Locations → FIM Locations.',
-    notes: 'Audits can be asked for any trunk or hospital consignment. This trunk holds 13 units in 7 rows on the day of the run. Create Audit appears only for users allowed to create audits.',
+    notes: 'An Audit can be created for any trunk (Audit Trunk) or hospital consignment (Audit Consignment). This trunk holds 13 units in 7 rows on the day of the run. Create Audit appears only for users allowed to create Audits.',
   });
 
   // 25
   stepDesktop({
-    title: 'Step 8 · Create the audit', persona: BO, shot: 'D09',
+    title: 'Step 8 · Create the Audit', persona: BO, shot: 'D09',
     callouts: [
       { n: 1, h: 'Assign to', t: "Defaults to the location's owner, here Tara Mendez.", box: [554, 482, 1366, 537], b: [1100, 482] },
       { n: 2, h: 'Due date', t: 'Defaults to seven days from today.', box: [554, 549, 1366, 605], b: [1100, 549] },
-      { n: 3, h: 'Create', t: 'Opens the new audit; the rep gets a notification.', box: [1290, 633, 1366, 669], b: [1325, 702] },
+      { n: 3, h: 'Create', t: 'Opens the new Audit; the rep gets a notification.', box: [1290, 633, 1366, 669], b: [1325, 702] },
     ],
-    tip: "If the location already has an open audit, you're warned first.",
-    notes: 'Jordan asks Tara to count the trunk; the audit in this run is 00002344, due 12/20/2026. Tara gets "Audit assigned" on the phone. The next section shows the count from Tara\'s side.',
+    tip: "If the location already has an open Audit, you're warned first.",
+    notes: 'Create Audit on a trunk makes an Audit Trunk, and on a hospital consignment location an Audit Consignment; it is assigned by default to the location\'s owner and due in 7 days. In this run Jordan creates Audit Trunk 00002344 for Tara, due 12/20/2026, and Tara gets "Audit assigned" on the phone. The next section shows the count from Tara\'s side.',
   });
 
   // 26 ---------------------------------------------------------- counting section
-  SECTION = 'Counting an audit';
+  SECTION = 'Counting an Audit';
   sectionSlide({
-    persona: TM, kicker: 'TERRITORY MANAGER', name: 'Counting an audit',
-    desc: 'When back office asks, you count every unit in your trunk or at a hospital and submit. Salesforce does the comparison.',
+    persona: TM, kicker: 'TERRITORY MANAGER', name: 'Counting an Audit',
+    desc: 'When Back Office asks, you count every unit in your trunk or at a hospital and submit. The same screens serve an Audit Trunk and an Audit Consignment.',
     where: 'Phone  ·  the notification, or Visits → My Audits – Open → Open Audit',
     login: 'Tara Mendez  ·  username starts with dptm',
-    steps: ['Open the audit', 'Add each item and set quantities', 'Check differences and expiry', 'Submit'],
-    notes: 'An audit never changes stock: it records a count and explains differences. The same screen counts a trunk or a hospital consignment. Counting also works offline once the audit has been opened online.',
+    steps: ['Open the Audit', 'Add each item and set quantities', 'Check differences and expiry', 'Submit'],
+    notes: 'An Audit never changes stock: it records a count and explains differences. The same screens count an Audit Trunk or an Audit Consignment, and Salesforce does the comparison. Counting also works offline once the Audit has been opened online.',
   });
 
   // 27
   stepPhone({
-    title: 'Step 1 · Open the audit', persona: TM, shot: 'P15', where: 'The notification, or Visits → My Audits – Open',
+    title: 'Step 1 · Open the Audit', persona: TM, shot: 'P15', where: 'The notification, or Visits → My Audits – Open',
     callouts: [
       { n: 1, h: 'Audit', t: '00002344 for TM Trunk - Tara Mendez.', box: [25, 330, 1255, 665], b: [1150, 330] },
       { n: 2, h: 'Due date', t: '12/20/2026.', box: [25, 2345, 700, 2480], b: [765, 2412] },
-      { n: 3, h: 'Open Audit', t: 'Shows only to you, while the audit is open.', box: [15, 1045, 1265, 1190], b: [1150, 1190] },
+      { n: 3, h: 'Open Audit', t: 'Shows only to you, while the Audit is open.', box: [15, 1045, 1265, 1190], b: [1150, 1190] },
     ],
-    tip: 'Counting works offline once you have opened the audit online.',
-    notes: 'Tapping the notification opens the audit record. Open Audit starts the counting screen; the first count moves the audit to In Progress. Reps cannot change counts once the audit is submitted.',
+    tip: 'Counting works offline once you have opened the Audit online.',
+    notes: 'Tapping the notification opens the Audit record. Open Audit starts the counting screen; the first count moves the Audit to In Progress. Reps cannot change counts once the Audit is submitted.',
   });
 
   // 28
@@ -830,7 +835,7 @@ async function build() {
       { n: 4, h: 'Matched', t: 'Tap to see the six items that match.', box: [28, 1505, 1255, 1600], b: [800, 1552] },
     ],
     tip: 'This is a preview; the tally made at submit is what counts.',
-    notes: "The Discrepancy tab lets the rep recount before submitting. Both differences are real and explainable, which is exactly what back office will do with Recon. In this demo the ESS doesn't take the used microcatheter off the trunk, so it shows as missing.",
+    notes: "The Discrepancy tab lets the rep recount before submitting. Both differences are real and explainable, which is exactly what Back Office will do with Recon. In this demo the ESS doesn't take the used microcatheter off the trunk, so it shows as missing.",
   });
 
   // 30
@@ -842,7 +847,7 @@ async function build() {
       { n: 3, h: 'Expiring within 90 days', t: 'Microcatheter 021 LMC2402, in amber.', box: [28, 1262, 1255, 1525], b: [1150, 1525] },
       { n: 4, h: 'OK', t: 'Tap to expand the rest.', box: [28, 1600, 1255, 1705], b: [800, 1652] },
     ],
-    tip: 'Pull expired units from the trunk; the audit itself never changes stock.',
+    tip: 'Pull expired units from the trunk; the Audit itself never changes stock.',
     notes: 'The Expiry tab covers the location stock, plus counted items whose barcode carried an expiry date. The 90-day window is a setting. This screenshot was taken just before the last item was counted, so its tab labels read 12 and 3.',
   });
 
@@ -853,12 +858,12 @@ async function build() {
       { n: 1, h: 'Message', t: 'Tells you how many items differ.', box: [180, 1340, 1050, 1468], b: [1110, 1404] },
       { n: 2, h: 'OK', t: "Submits the count; after this you can't add counts.", box: [676, 1534, 852, 1688], b: [920, 1611] },
     ],
-    tip: 'A report PDF is saved on the audit and emailed to you and back office.',
-    notes: 'At submit Salesforce snapshots the expected stock and builds the tally. Here two items differ, so the audit becomes Discrepancy and Tara is notified. The report is saved in Files and one email goes to Tara and to Jordan, who created the audit.',
+    tip: 'A report PDF is saved on the Audit and emailed to you and Back Office.',
+    notes: 'At submit Salesforce snapshots the expected stock and builds the tally. Here two items differ, so the Audit becomes Discrepancy and Tara is notified. The report is saved in Files and one email goes to Tara and to Jordan, who created the Audit.',
   });
 
   // 32 ---------------------------------------------------------- back office: audit results
-  SECTION = 'Back Office · audit results';
+  SECTION = 'Back Office · Audit results';
   stepDesktop({
     title: 'Step 9 · Read the tally', persona: BO, shot: 'D11',
     callouts: [
@@ -869,7 +874,7 @@ async function build() {
       { n: 5, h: 'Recon', t: 'Your column: units you can explain.', box: [936, 360, 1188, 818], b: [1060, 345] },
       { n: 6, h: 'Formula', t: 'Diff = Scanned + Accounted + Recon − Expected.', box: [24, 828, 1252, 866], b: [700, 884] },
     ],
-    tip: 'Audits – Discrepancy lists every audit waiting for you.',
+    tip: 'Audits – Discrepancy lists every Audit waiting for you.',
     notes: 'Expected is the stock Salesforce had at submit; Scanned is the rep count. Accounted only covers ESSs from before 13 December 2026, so it is zero here. Jordan explains the two differences in Recon.',
   });
 
@@ -883,31 +888,31 @@ async function build() {
       { n: 4, h: 'Run', t: 'While you type Recon values it reads Save Recon & Run, which saves and recalculates in one click.', box: [1205, 308, 1265, 341], b: [1168, 324] },
     ],
     tip: 'Recon only explains differences; it never changes stock.',
-    notes: 'The Diff updates while you type, and Save Recon & Run stores it. When every Diff is zero, the audit is Completed and Tara gets "Audit result — Completed". The reasons are given in the narration; Recon itself stores numbers only.',
+    notes: 'The Diff updates while you type, and Save Recon & Run stores it. When every Diff is zero, the Audit is Completed and Tara gets "Audit result — Completed". The reasons are given in the narration; Recon itself stores numbers only.',
   });
 
   // 34
   stepDesktop({
-    title: 'Step 11 · Read the audit report', persona: BO, shot: 'D13', alt: 'Audit report PDF, version 2 (demo org, synthetic data)',
+    title: 'Step 11 · Read the Audit Report', persona: BO, shot: 'D13', alt: 'Audit Report PDF, version 2 (demo org, synthetic data)',
     callouts: [
-      { n: 1, h: 'Reconciled', t: 'The date back office reconciled.', box: [610, 328, 692, 366], b: [730, 347] },
+      { n: 1, h: 'Reconciled', t: 'The date Back Office reconciled.', box: [610, 328, 692, 366], b: [730, 347] },
       { n: 2, h: 'Recon column', t: '+1 and −1, next to Expected and Counted.', box: [1255, 424, 1307, 682], b: [1225, 398] },
-      { n: 3, h: 'Status', t: 'Stays Submitted; the audit result is on the audit record.', box: [610, 280, 684, 318], b: [722, 299] },
+      { n: 3, h: 'Status', t: 'Stays Submitted; the Audit result is on the Audit record.', box: [610, 280, 684, 318], b: [722, 299] },
     ],
     tip: 'The first version, made at submit, has no Recon column; both versions stay in Files.',
-    notes: 'Reconciling saves a new version of the same report, so the history is kept. No second email is sent. A trunk audit shows a dash for the account.',
+    notes: 'Reconciling saves a new version of the same report, so the history is kept. No second email is sent. An Audit Trunk shows a dash for the account.',
   });
 
   // 35
   stepDesktop({
     title: 'Step 12 · Receive and close', persona: BO, shot: 'D14',
     callouts: [
-      { n: 1, h: 'ESS Closed', t: 'The last back-office step.', box: [1098, 212, 1252, 264], b: [1285, 238] },
-      { n: 2, h: 'Sent to SAP', t: 'Every back-office step leaves a line. SAP posting is simulated.', box: [1296, 298, 1904, 500], b: [1580, 298] },
+      { n: 1, h: 'ESS Closed', t: 'The last Back Office step.', box: [1098, 212, 1252, 264], b: [1285, 238] },
+      { n: 2, h: 'Sent to SAP', t: 'Every Back Office step leaves a line. SAP posting is simulated.', box: [1296, 298, 1904, 500], b: [1580, 298] },
       { n: 3, h: 'Files', t: 'The customer PDF stays on the ESS.', box: [1300, 935, 1902, 1035], b: [1580, 935] },
     ],
     tip: "Receive adds a new stock row per unit, with a new lot or serial, to the rep's trunk and notifies the rep.",
-    notes: "Jordan receives the request, which adds lot R261213011 and serial S261213012 to Tara's trunk and turns the My Delivery card to Delivered. Then Jordan closes the ESS. The audit ran before the receive, so the new units were never part of its count.",
+    notes: "Jordan receives the request, which adds lot R261213011 and serial S261213012 to Tara's trunk and turns the My Delivery card to Delivered. Then Jordan closes the ESS. The Audit ran before the receive, so the new units were never part of its count.",
   });
 
   // 36 ---------------------------------------------------------- ATM and CS
@@ -928,17 +933,17 @@ async function build() {
       txt(s, [[{ t: h, size: 16, bold: true, color: C.navy }], [{ t, size: 14 }]], { x: x + 1.2, y: y + 0.14, w: w - 1.4, h: 0.95, label: h });
     });
     tipBox(s, "A co-owner's trunk is offered under Stock from only if you share one of the three Field Inventory hospitals; otherwise their units show as Not in TS Inventory.", 3.95, 8.9, 6.4, 0.8);
-    s.addNotes('Associate TMs and clinical specialists use exactly the same phone screens and can create and submit their own ESSs. What changes is what they see, which follows the hospital teams. The shot shows Hospital Inventory as the TM sees it; the others see fewer hospitals.');
+    s.addNotes('Associate TMs and Clinical Specialists use exactly the same phone screens and can create and submit their own ESSs. What changes is what they see, which follows the hospital teams. The shot shows Hospital Inventory as the TM sees it; the others see fewer hospitals.');
   }
 
   // 37 ---------------------------------------------------------- offline
   {
     const s = newSlide('CONTENT', 'Working without signal');
     const map = placeShot(s, 'P08', 0.85, 1.4, 4, 4.95, { alt: 'An open ESS with two lines on the phone (demo org, synthetic data)' });
-    txt(s, [[{ t: 'An open ESS or audit keeps working without signal', size: 12 }]], { x: 0.25, y: 6.42, w: map.w + 1.2, h: 0.42, color: C.grey, align: 'center' });
+    txt(s, [[{ t: 'An open ESS or Audit keeps working without signal', size: 12 }]], { x: 0.25, y: 6.42, w: map.w + 1.2, h: 0.42, color: C.grey, align: 'center' });
     const cards = [
-      ['offline', 'Works offline (after opening it once online)', 'An open ESS: add lines, reasons, replenishment, sign and submit. An open audit: count, quantities, submit.'],
-      ['online', 'Needs a connection', 'My Inventory, Hospital Inventory, New ESS, co-owners, My Delivery, every back-office step, the tally and Recon, Create Audit.'],
+      ['offline', 'Works offline (after opening it once online)', 'An open ESS: add lines, reasons, replenishment, sign and submit. An open Audit: count, quantities, submit.'],
+      ['online', 'Needs a connection', 'My Inventory, Hospital Inventory, New ESS, co-owners, My Delivery, every Back Office step, the tally and Recon, Create Audit.'],
       ['sync', 'When you reconnect', 'Changes upload in order, and Salesforce runs the same checks as online; the ESS shows Submitted Offline.'],
     ];
     cards.forEach(([ic, h, t], i) => {
@@ -947,8 +952,8 @@ async function build() {
       iconCircle(s, x + 0.25, y + 0.2, 0.75, ic, i === 0 ? C.purple : C.teal);
       txt(s, [[{ t: h, size: 16, bold: true, color: C.navy }], [{ t, size: 14 }]], { x: x + 1.2, y: y + 0.14, w: w - 1.4, h: 0.95, label: h });
     });
-    tipBox(s, 'Each morning, open your open ESSs and audits once with signal.', 3.95, 8.9, 6.4, 0.8);
-    s.addNotes('Offline work is saved on the phone as drafts and sent when the signal returns. All the business rules run on the server after the upload, so offline and online give the same result. My Inventory and Hospital Inventory are online screens; only an open ESS or an open audit keeps working without signal.');
+    tipBox(s, 'Each morning, open your open ESSs and Audits once with signal.', 3.95, 8.9, 6.4, 0.8);
+    s.addNotes('Offline work is saved on the phone as drafts and sent when the signal returns. All the business rules run on the server after the upload, so offline and online give the same result. My Inventory and Hospital Inventory are online screens; only an open ESS or an open Audit keeps working without signal.');
   }
 
   // 38 ---------------------------------------------------------- glossary
@@ -963,9 +968,9 @@ async function build() {
       ['Reason for charge', 'Why a unit is charged or free, such as Invoice at Best Price - Charge.'],
       ['Replenish', 'Ask for a replacement unit for the trunk.'],
       ['Tracking number', "The carrier's number for a shipment; My Delivery links to it."],
-      ['PO Pending → PO Processed → ESS Closed', "Back office's steps after submit."],
+      ['PO Pending → PO Processed → ESS Closed', "Back Office's steps after submit."],
       ['Sent to SAP', 'The log of what would go to SAP; SAP posting is simulated in this demo.'],
-      ['Recon / Diff', 'Units back office explains / what is still unexplained.'],
+      ['Recon / Diff', 'Units Back Office explains / what is still unexplained.'],
       ['Expired / Expiring', 'Past expiry / expiring within 90 days.'],
     ];
     words.forEach(([h, t], i) => {
@@ -993,7 +998,7 @@ async function build() {
       circle(s, 0.8, y + 0.05, 0.5, C.teal, i + 1, { size: 16 });
       txt(s, [[{ t: h, size: 16, bold: true, color: C.white }], [{ t, size: 16 }]], { x: 1.55, y, w: 10.5, h: 0.9, color: C.light, label: h });
     });
-    s.addNotes('Most questions are about access, and access follows the hospital teams and the role permission set. The ESS and audit screens save in the background and retry safely. Point people to the demo admin for logins.');
+    s.addNotes('Most questions are about access, and access follows the hospital teams and the role permission set. The ESS and Audit screens save in the background and retry safely. Point people to the demo admin for logins.');
   }
 
   // ---------------------------------------------------------- write
