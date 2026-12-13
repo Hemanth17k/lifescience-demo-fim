@@ -53,7 +53,7 @@ The phone is the main screen. Approved mockup:
 | 1 | **Real cards first, newest first** | ProductRequests with record type `demo_p_Replenishment` whose `DestinationLocation` is a trunk the user **owns** (demo `TRUNK` Location, `OwnerId` = me: the same test as `getTrunks().isMine`). This includes requests raised when a co-owner's ESS used my stock: `raise()` sends those to my trunk and makes me the owner (§5.4). Trunks shared with me read-only don't count. Newest first = by the **latest step date** (rule 4). |
 | 2 | **Status map** | `Submitted` → Requested; `In Progress` → Shipped; `Received` → Delivered (the statuses `ship()` and `receive()` set). `Cancelled` is not shown. |
 | 3 | **Dates** | Requested = `CreatedDate`. Shipped = **`demo_p_Shipped_On__c`** (new, DateTime), stamped by `ship()`. Delivered = **`demo_p_Delivered_On__c`** (new, DateTime), stamped by `receive()`. When `receive()` runs straight from `Submitted`, it also stamps Shipped On if that is empty. Receive from `In Progress` keeps the ship date. |
-| 4 | **3-day window** | A card shows while its latest step date (the date of its current status) is today or one of the 2 days before, in the user's time zone. Older ones drop off; nothing is deleted. The server applies the rule; the LWC applies it again with the phone's date, so a list cached offline days ago doesn't keep old cards. |
+| 4 | **3-day window** | A card shows while its latest step date (the date of its current status) is today or one of the 2 days before, in the user's time zone. Older ones drop off; nothing is deleted. The server applies the rule. The LWC applies it again with today in the user's Salesforce time zone (`@salesforce/i18n/timeZone`; the phone's date only if that fails), so a list cached offline days ago doesn't keep old cards. |
 | 5 | **Lines** | `ProductRequestLineItem` → `Product2.ProductCode`, `Product2.Name`, `QuantityRequested`. `raise()` writes **one line per unit**, so lines are grouped by product and their quantities added up ("× 2"), in the order of each product's first line. |
 | 6 | **Tracking** | **`demo_p_Tracking_Number__c`** (new, Text 40) on ProductRequest. Typed by Back Office at Ship (§5.8). Spaces are dropped; anything else that is not a digit (0–9) is refused. |
 
@@ -67,6 +67,7 @@ The phone is the main screen. Approved mockup:
   - Delivered: tracking 552109371046, DP-GS8F Guide Sheath 8F × 3 and DP-THROMB Thrombectomy System × 1.
 - Dates come from the **phone's date** each time the tab renders: Requested = today, Shipped = yesterday, Delivered = 2 days ago. There is no scheduled job.
 - They need no server data, so they also show offline and when the Apex call fails.
+- **Two clocks (per spec):** real cards use the user's Salesforce time zone, demo cards the phone's date. On a phone set to another zone than the user (e.g. India vs Los Angeles), they differ by a day for part of the day: a real request made "today" can show the day before the demo Requested card.
 - To change them, edit `DEMO_CARDS` in `lwc/demo_p_myDelivery/demoDeliveries.js`: `daysAgo`, `status`, `trackingNumber`, `lines`.
 
 ## 10.4 Build
@@ -81,7 +82,7 @@ The phone is the main screen. Approved mockup:
 | `demo_p_myDelivery` | LWC, `lightning__Tab` | Cards, progress line, ⟳. `demoDeliveries.js` holds the static cards. Offline-safe template: conditional blocks use `if:true` (Komaci, §7.9); one wire without parameters (primeable). |
 | `demo_p_trackLink` | LWC (not exposed) | The **Track ↗** button (`NavigationMixin`, `standard__webPage`). It is a child component so that `demo_p_myDelivery` extends `LightningElement` directly: Komaci can't resolve a mixin parent class (`no-unresolved-parent-class-reference`), which would leave the tab's wire unanalyzable. It has no wires. |
 | `demo_p_My_Delivery` | Lightning component tab | Label *My Delivery*, motif `Custom98: Box`. In the Field Inventory app nav after *New ESS* (the phone's navigation menu shows the app's items). |
-| Tab access | Permission sets | `demo_p_TM`, `demo_p_ATM`, `demo_p_CS` (tabSettings Visible), and `demo_p_Admin_Setup` for the admin. **Not** through profiles: the shared Admin profile and our two profiles are unchanged. AD and Back Office don't get the tab: they have no trunk. |
+| Tab access | Permission sets | `demo_p_TM`, `demo_p_ATM`, `demo_p_CS` (tabSettings Visible), and `demo_p_Admin_Setup` for the admin. **Not** through profiles: the shared Admin profile and our two profiles are unchanged. AD and Back Office get no tab setting for it (they have no trunk). Check after the release that it is not in their nav (§10.7). |
 | `demo_p_essBackOffice` | LWC | Optional *Tracking Number* input on each request that can ship (§5.8). |
 | `demo_p_DeliveryTest` | Apex test | See §10.6. Added to the list of our tests. |
 
@@ -113,7 +114,7 @@ The phone is the main screen. Approved mockup:
 
 `demo_p_EssTest.receiveAddsStock` (ship / receive) is unchanged and still holds: statuses and stock rows are as before.
 
-**Check-only validation** `0Afak00000wZKSICA4`: all release paths (the list in `scratchpad\release2\paths_delivery.txt`), succeeded. It ran 0 tests, as validations do in this org, so it only proves the code compiles. The tests and the ≥ 90 % coverage on the touched classes are **unverified until the release runs our tests**.
+**Check-only validation** `0Afak00000wZayTCAS`: all release paths (the list in `scratchpad\release2\paths_delivery.txt`), succeeded. It ran 0 tests, as validations do in this org, so it only proves the code compiles. The tests and the ≥ 90 % coverage on the touched classes are **unverified until the release runs our tests**.
 
 ## 10.7 Phone checks (after the release)
 
@@ -127,3 +128,4 @@ The phone is the main screen. Approved mockup:
    - The tab opening offline at all (as a tab, not a quick action) is **not verified**. The mobile app runs LWCs offline mainly as quick actions (§7.9). If the tab doesn't open offline, note it here.
 8. Co-owner case: CS's ESS uses a unit of Tara's stock (*Stock from: Tara*). After submit, Tara's My Delivery shows the request and Casey's doesn't.
 9. Desktop (admin): the tab is in the app nav and works the same.
+10. As **dpad** and **dpbo**: *My Delivery* is not in the Field Inventory nav (they get no tab setting; a profile default could still show it).
