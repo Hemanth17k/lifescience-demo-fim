@@ -158,7 +158,10 @@ private class demo_p_Stage6Test {
         // what the submit did before 2026-12-13: take the unit and link the row
         update new demo_p_Non_Serialized_Product__c(Id = coil.Id, demo_p_Quantity__c = 0);
         demo_p_EssLock.withBypass(new List<OrderItem>{ new OrderItem(Id = used.Id, demo_p_Stock__c = coil.Id) });
+        // the audit submit in its own limits: the setup above (ESS open + submit, other demos' Visit flows) uses most of the 100 SOQL
+        Test.startTest();
         System.runAs(tm) { update new Visit(Id = visitId, demo_p_Audit_Status__c = 'Submitted'); }
+        Test.stopTest();
         demo_p_Scan_Line__c row = tallyRow(visitId, null, 'SNCOIL0001');
         System.assertEquals(1, row.demo_p_Scanned__c);
         System.assertEquals(0, row.demo_p_Expected__c);
