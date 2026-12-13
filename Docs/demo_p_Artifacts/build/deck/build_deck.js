@@ -137,15 +137,14 @@ async function loadLogos() {
 }
 
 // ---------------------------------------------------------------- screenshots
-// Every shot used, with its edits. Masks hide text the guide doesn't cover (the approval notes in
-// the Back Office dialog); "copy" moves the rest of a sentence left so no gap is left behind.
+// Every shot used. Shots are placed as captured: no pixel edits. The only changes are a crop
+// (the two PDF shots, for legibility), downscaling, and rounded corners on phone shots.
 const SHOT_DEFS = {
   P01: { f: 'phone/P01_menu.png' },
   P02: { f: 'phone/P02_my_inventory.png' },
-  P03: { f: 'phone/P03_my_inventory_offline.png' },
   P04: { f: 'phone/P04_hospital_inventory.png' },
   P05: { f: 'phone/P05_new_ess_form.png' },
-  P07: { f: 'phone/P07_add_typed_lot.png' },
+  P07b: { f: 'phone/P07b_add_panel_clean.png' },
   P08: { f: 'phone/P08_ess_lines.png' },
   P09: { f: 'phone/P09_replenishment.png' },
   P10: { f: 'phone/P10_submit_summary.png' },
@@ -163,15 +162,8 @@ const SHOT_DEFS = {
   D02: { f: 'desktop/D02_ess_submitted_list.png' },
   D03: { f: 'desktop/D03_ess_record.png' },
   D04: { f: 'desktop/D04_ess_pdf.png', crop: [563, 73, 1357, 830] },
-  D05: { f: 'desktop/D05_back_office_dialog.png', edits: [
-    { fill: [733, 423, 245, 24] },                       // "Lines still waiting for the AD are not affected."
-    { copy: [895, 485, 150, 22, 643, 485] },             // "Trunk stock is not changed." moved after "Stops this ESS."
-    { fill: [793, 485, 255, 22] },
-  ] },
-  D06: { f: 'desktop/D06_ship_with_tracking.png', edits: [
-    { copy: [895, 485, 150, 22, 643, 485] },
-    { fill: [793, 485, 255, 22] },
-  ] },
+  D05: { f: 'desktop/D05_back_office_dialog.png' },
+  D06: { f: 'desktop/D06_ship_with_tracking.png' },
   D07: { f: 'desktop/D07_account_details_locations.png' },
   D08: { f: 'desktop/D08_trunk_location.png' },
   D09: { f: 'desktop/D09_create_audit_dialog.png' },
@@ -191,14 +183,7 @@ async function prepShots() {
     const img = await loadImage(src);
     const crop = d.crop ? { x: d.crop[0], y: d.crop[1], w: d.crop[2] - d.crop[0], h: d.crop[3] - d.crop[1] }
       : { x: 0, y: 0, w: img.width, h: img.height };
-    const cv = createCanvas(img.width, img.height);
-    const g = cv.getContext('2d');
-    g.drawImage(img, 0, 0);
-    for (const e of d.edits || []) {
-      if (e.fill) { g.fillStyle = '#FFFFFF'; g.fillRect(...e.fill); }
-      if (e.copy) { const [sx, sy, w, h, dx, dy] = e.copy; const part = g.getImageData(sx, sy, w, h); g.putImageData(part, dx, dy); }
-    }
-    let buf = cv.toBuffer('image/png');
+    let buf = fs.readFileSync(src);
     let pipe = sharp(buf).extract({ left: crop.x, top: crop.y, width: crop.w, height: crop.h });
     const phone = d.f.startsWith('phone/');
     let outW = crop.w, outH = crop.h;
@@ -548,7 +533,7 @@ async function build() {
       { n: 5, h: 'Updated', t: 'When the list was last loaded; the arrow beside it reloads.', box: [668, 510, 1086, 600], b: [605, 555] },
     ],
     tip: 'In this demo, units used on an ESS stay on this list; back office reconciles them at the next audit.',
-    notes: "Tara's trunk has 13 units in 7 rows, and one guide sheath has expired. Trunks shared by teammates are not listed here. The list also opens offline, as slide 37 shows.",
+    notes: "Tara's trunk has 13 units in 7 rows, and one guide sheath has expired. Trunks shared by teammates are not listed here. My Inventory is an online screen, so it needs signal.",
   });
 
   // 8
@@ -567,12 +552,13 @@ async function build() {
 
   // 9
   stepPhone({
-    title: 'Step 3 · Add each unit', persona: TM, shot: 'P07', where: 'ESS → Add Products → Add',
+    title: 'Step 3 · Add each unit', persona: TM, shot: 'P07b', where: 'ESS → Add Products → Add',
     callouts: [
-      { n: 1, h: 'Stock from', t: "Whose trunk the next unit comes from: yours or a co-owner's.", box: [25, 925, 1255, 1105], b: [1150, 925] },
-      { n: 2, h: 'Scan', t: 'On a real phone, tap Scan and point at the label; one scan fills the line.', box: [310, 1128, 1250, 1272], b: [1150, 1128] },
-      { n: 3, h: 'Add', t: 'Type the lot or serial number instead, then Enter.', box: [30, 1128, 300, 1272], b: [300, 1128] },
-      { n: 4, h: 'Lot / Serial box', t: 'Here LMC2402, a microcatheter lot from your trunk.', box: [30, 1412, 1250, 1695], b: [1150, 1412] },
+      { n: 1, h: 'Stock from', t: "Whose trunk the next unit comes from: yours or a co-owner's.", box: [35, 312, 1246, 466], b: [700, 322] },
+      { n: 2, h: 'Scan', t: 'On a real phone, tap Scan and point at the label; one scan fills the line.', box: [312, 495, 1246, 634], b: [1180, 500] },
+      { n: 3, h: 'Add', t: 'Opens the Lot / Serial box, to type a number instead of scanning.', box: [35, 495, 298, 634], b: [60, 495] },
+      { n: 4, h: 'Lot / Serial box', t: 'Type the lot or serial, then Enter; here LMC2402.', box: [55, 815, 1225, 1045], b: [1150, 815] },
+      { n: 5, h: 'Added line', t: 'The unit appears below with its price and trunk; here Microcatheter 021 from your trunk.', box: [40, 1417, 1245, 1838], b: [700, 1417] },
     ],
     tip: 'A lot added twice adds a second unit; the same serial twice is refused.',
     notes: 'In these screenshots each unit is typed with Add; Scan is greyed out because the test phone had no camera. On a real phone, Scan reads the label barcode, which carries the product, lot or serial and expiry. Both ways give the same line.',
@@ -741,7 +727,7 @@ async function build() {
     title: 'Step 4 · Move the PO status', persona: BO, shot: 'D05',
     callouts: [
       { n: 1, h: 'Status', t: 'Where the ESS is now.', box: [550, 364, 692, 390], b: [722, 377] },
-      { n: 2, h: 'Mark PO Pending', t: 'Then Mark PO Processed, then Close ESS: only the next valid step shows.', box: [556, 398, 1364, 451], b: [1100, 398] },
+      { n: 2, h: 'Mark PO Pending', t: 'Then Mark PO Processed, then Close ESS: only the next valid step shows.', box: [1214, 404, 1360, 444], b: [1175, 424] },
       { n: 3, h: 'Replenishment', t: 'The request on this ESS, PR-0621, to ship and later receive.', box: [556, 557, 1364, 676], b: [1100, 557] },
     ],
     tip: 'Discard ESS shows only for back-office admins; it changes no stock.',
@@ -948,11 +934,11 @@ async function build() {
   // 37 ---------------------------------------------------------- offline
   {
     const s = newSlide('CONTENT', 'Working without signal');
-    const map = placeShot(s, 'P03', 0.85, 1.4, 4, 4.95, { alt: 'My Inventory in airplane mode, showing saved data (demo org, synthetic data)' });
-    txt(s, [[{ t: 'In airplane mode: “Saved data”', size: 12 }]], { x: 0.25, y: 6.45, w: map.w + 1.2, h: 0.3, color: C.grey, align: 'center' });
+    const map = placeShot(s, 'P08', 0.85, 1.4, 4, 4.95, { alt: 'An open ESS with two lines on the phone (demo org, synthetic data)' });
+    txt(s, [[{ t: 'An open ESS or audit keeps working without signal', size: 12 }]], { x: 0.25, y: 6.42, w: map.w + 1.2, h: 0.42, color: C.grey, align: 'center' });
     const cards = [
-      ['offline', 'Works offline (after opening it once online)', 'My Inventory (Saved data). An open ESS: add lines, reasons, replenishment, sign and submit. An open audit: count, quantities, submit.'],
-      ['online', 'Needs a connection', 'New ESS, co-owners, My Delivery, every back-office step, the tally and Recon, Create Audit.'],
+      ['offline', 'Works offline (after opening it once online)', 'An open ESS: add lines, reasons, replenishment, sign and submit. An open audit: count, quantities, submit.'],
+      ['online', 'Needs a connection', 'My Inventory, Hospital Inventory, New ESS, co-owners, My Delivery, every back-office step, the tally and Recon, Create Audit.'],
       ['sync', 'When you reconnect', 'Changes upload in order, and Salesforce runs the same checks as online; the ESS shows Submitted Offline.'],
     ];
     cards.forEach(([ic, h, t], i) => {
@@ -962,7 +948,7 @@ async function build() {
       txt(s, [[{ t: h, size: 16, bold: true, color: C.navy }], [{ t, size: 14 }]], { x: x + 1.2, y: y + 0.14, w: w - 1.4, h: 0.95, label: h });
     });
     tipBox(s, 'Each morning, open your open ESSs and audits once with signal.', 3.95, 8.9, 6.4, 0.8);
-    s.addNotes('Offline work is saved on the phone as drafts and sent when the signal returns. All the business rules run on the server after the upload, so offline and online give the same result. In these screenshots only My Inventory is shown offline.');
+    s.addNotes('Offline work is saved on the phone as drafts and sent when the signal returns. All the business rules run on the server after the upload, so offline and online give the same result. My Inventory and Hospital Inventory are online screens; only an open ESS or an open audit keeps working without signal.');
   }
 
   // 38 ---------------------------------------------------------- glossary
