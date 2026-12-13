@@ -221,7 +221,7 @@ flowchart LR
 | ESS: Add Products, Replenishment, Submit | Phone | ✓ creator · R co-owner | ✓ creator · R co-owner | ✓ creator · R co-owner | R | 9–14 |
 | My Delivery | Phone, online | ✓ | ✓ | ✓ | — | 15 |
 | Notifications (bell) | Both | Audit assigned · Audit result · Replenishment received | same | same | ESS submitted | 16, 18 |
-| Visits list views for ESSs and audits | Both | My ESS – Open · My ESS – Submitted · My Audits – Open | same | same | ESS – Submitted · PO Pending · Closed & Discarded · Audits – Open, Discrepancy, No Scan Submitted, Completed | 18 |
+| Visits list views for ESSs and audits | Both | My ESS – Open · My ESS – Submitted · My Audits – Open | same | same | ESS – Submitted · PO Pending · Closed & Discarded · Audits – Open, Discrepancy, Completed | 18 |
 | ESS record: Sent to SAP, Files, Activity emails | Both | R (own, co-owned) | R (own, co-owned) | R (own, co-owned) | R | 19, 20 |
 | Back Office action: PO Pending, PO Processed, Close ESS, Ship, Receive | Desktop | — | — | — | ✓ | 21, 22, 35 |
 | Back Office action: Discard ESS | Desktop | — | — | — | ✓ back-office admin | 21 |

@@ -38,7 +38,7 @@ Start times are the running sum of durations. Duration rule for narrated scenes:
 | V11 | 1:03.0 | 5.7 | phone | P10 | TERRITORY MANAGER \| SUBMIT | The Submit tab lists both lines and a total charge of $1,350. | 12 | 4 | — |
 | V12 | 1:08.7 | 6.9 | phone | P11 | TERRITORY MANAGER \| SIGN AND SUBMIT | The cath lab manager types a signature on the phone, and Tara submits the ESS. | 15 | 4, 5 | — |
 | V13 | 1:15.6 | 6.1 | phone | P12 | TERRITORY MANAGER \| SUBMITTED | Salesforce prices the lines, raises one replenishment request and emails a PDF summary. | 13 | 1 | — |
-| V14 | 1:21.7 | 6.5 | desktop | D04 | SYSTEM \| ESS PDF | The customer PDF lists each unit, whose trunk it came from, and the signature. | 14 | 3, 6 | Synthetic data |
+| V14 | 1:21.7 | 6.5 | desktop | D04 | SYSTEM \| ESS PDF | The customer PDF lists each unit, its price, the total and the hospital's signature. | 14 | 5, 6 | Synthetic data |
 | V15 | 1:28.2 | 6.5 | desktop | D03 | SYSTEM \| SENT TO SAP | The Sent to SAP panel logs each step; in this demo, SAP is simulated. | 14 | 3 | SAP posting simulated |
 | V16 | 1:34.7 | 4.0 | section | — | — | **Section card.** "2 · Back office: process and ship" · sub "Back Office · desktop" | — | — | — |
 | V17 | 1:38.7 | 5.3 | desktop | D02 | BACK OFFICE \| SUBMITTED ESS | Jordan Price in back office is notified of each submitted ESS. | 11 | 1 | — |

@@ -181,7 +181,7 @@ Five cards (3 + 2):
 ### Slide 20 — STEP · Step 3 · Check the customer PDF · pill: Back Office · shot **D04**
 1. **ESS number** — {ESS#}.
 2. **Account and date** — The hospital and the case date.
-3. **TS Owner** — Whose trunk the unit came from.
+3. **TS Owner** — The trunk owner for each unit; here Tara for both.
 4. **Reason and price** — Each line's reason for charge and unit price.
 5. **Total** — $1,350.00.
 6. **Facility signature** — Name, title, time and signature.

@@ -15,11 +15,13 @@ Every screenshot for the deck (`03`) and the video (`05`). Data, record tokens (
 - Clean status bar (emulator only, nothing in Salesforce): `adb shell settings put global sysui_demo_allowed 1`, then `am broadcast -a com.android.systemui.demo -e command enter`, clock `-e command clock -e hhmm 0941`, full battery, no notification icons. **P03 is the exception:** it must show the airplane-mode icon.
 - Typing: the emulator keyboard, or `adb shell input text <value>`. Hide the keyboard (`adb shell input keyevent 111`) before every shot except P07, where the typed value is the point.
 - Wait for *Saving…* to clear on every line or count before shooting.
+- **P14:** frame or crop to the top "Audit assigned" row; older "AD decided: …" rows from build tests may be in the list (`01` B11).
 
 **Desktop (D..)**
 - Chrome through browser automation, viewport **1920 × 1120** at 100 % zoom (device scale 1). The admin logs in, then **Login-As** Jordan Price.
 - Crop the top **Login-As bar** (about 40 px; measure once) so every D shot is exactly **1920 × 1080**. The bar shows the username, so it never appears in an artifact.
 - App: **Field Inventory**. Close any utility bar or pop-up before shooting. No browser chrome.
+- **No approval text in frame** (`01` B11): in D05 and D06 crop or mask the choice notes that mention "the AD" (Mark PO Pending, Discard ESS) **(confirm)**.
 - PDF shots (D04, D10, D13): open the file from the record's Files, use the preview at 100 %, and crop to the first page. Also export page 1 of the PDF as PNG (from the downloaded file) for a 1:1 inset.
 
 **Callouts (all shots)**
@@ -62,7 +64,7 @@ Every screenshot for the deck (`03`) and the video (`05`). Data, record tokens (
 | **D02** | Jordan (Back Office) | Desktop | Bell open over Visits → *ESS – Submitted* | R15 | 1 "ESS submitted — Northgate General — Tara Mendez" · 2 List view *ESS – Submitted* · 3 Row `{ESS#}` | Deck 18 · Video V17 |
 | **D03** | Jordan (Back Office) | Desktop | ESS `{ESS#}` record page | R16 | 1 Status Submitted · 2 Back Office action · 3 Sent to SAP panel · 4 Co-owners: Casey Shah · 5 Authorization Signature fields · 6 Files: ESS PDF | Deck 19 · Video V15 |
 | **D04** | Jordan (Back Office) | Desktop | ESS → Files → `ESS-{ESS#}_Northgate General_{RUN_DATE}.pdf` (page 1) | R17 | 1 ESS #: `{ESS#}` · 2 Account + Date · 3 TS Owner · 4 Reason for Charge + Unit Price · 5 Total $1,350.00 · 6 Facility Signature · 7 Representative(s) | Deck 20 · Video V14 |
-| **D05** | Jordan (Back Office) | Desktop | ESS → Back Office action dialog (status Submitted) | R18, before choosing | 1 "This ESS is Submitted" · 2 Mark PO Pending + its note · 3 Replenishment request `{PR-A}` | Deck 21 · Video V18 |
+| **D05** | Jordan (Back Office) | Desktop | ESS → Back Office action dialog (status Submitted) | R18, before choosing | 1 "This ESS is Submitted" · 2 Mark PO Pending · 3 Replenishment request `{PR-A}` | Deck 21 · Video V18 |
 | **D06** | Jordan (Back Office) | Desktop | Back Office dialog → Replenishment → `{PR-A}` with tracking typed | R20, before Ship | 1 `{PR-A}` 2 units for TM Trunk - Tara Mendez · 2 Tracking Number 794600151213 · 3 Ship | Deck 22 · Video V19 |
 | **D07** | Jordan (Back Office) | Desktop | Accounts → Northgate General → Details tab → Locations list | R22 | 1 Locations list (Back Office and admin only) · 2 Consignment - Northgate General, CONSIGN | Deck 23 |
 | **D08** | Jordan (Back Office) | Desktop | Locations → *FIM Locations* → TM Trunk - Tara Mendez | R23 | 1 TM Trunk - Tara Mendez, TRUNK · 2 Create Audit · 3 Inventory list · 4 Audits list | Deck 24 |
