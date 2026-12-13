@@ -208,7 +208,8 @@ const E = 'Edit', R = 'Readonly', Q = 'Required';
 // Visit layouts deliberately omit standard Status (we use demo_p_ESS_Status__c / demo_p_Audit_Status__c) and the code-only fields
 // demo_p_Approval_Lines_Pending__c, demo_p_Approver__c, demo_p_Started_Offline__c, demo_p_Submitted_Offline__c (FLS stays; Apex/LWC use them).
 // PlannedVisitStartTime (set by our code) can't leave the Visit layouts: the deploy rejects it ("Layout must contain an item for
-// required layout field: PlannedVisitStartTime", dry run 2026-12-13). It is kept off our highlights panels and the phone viewer.
+// required layout field: PlannedVisitStartTime", dry run 2026-12-13). It is kept off our highlights panels, the phone viewer and the
+// desktop record details (Dynamic Forms sections on the Visit pages, see VISIT_BASE); phones still show it through the layout.
 const ESS_SECTIONS = [
   ['ESS', [['AccountId', E], ['demo_p_Visit_Date__c', Q], ['PlaceId', Q], ['PlannedVisitStartTime', Q], ['demo_p_ESS_Status__c', R], ['demo_p_Order__c', R], ['OwnerId', R],
     ['demo_p_Submitted_On__c', R]]],
@@ -227,10 +228,11 @@ layout('Visit-demo_p ESS Office Layout', ESS_SECTIONS, [['Visit.demo_p_Back_Offi
 const PR_SECTIONS = [['Replenishment', [['ProductRequestNumber', R], ['Status', R], ['DestinationLocationId', R], ['demo_p_Visit__c', R], ['NeedByDate', E], ['OwnerId', R]]]];
 layout('ProductRequest-demo_p Replenishment Layout', PR_SECTIONS, [], ['ProductRequestLineItem']);
 layout('ProductRequest-demo_p Replenishment Office Layout', PR_SECTIONS, [['ProductRequest.demo_p_Replenishment_Action']], ['ProductRequestLineItem']);
-layout('Visit-demo_p Audit Layout', [
+const AUDIT_SECTIONS = [
   ['Audit', [['PlaceId', Q], ['AccountId', E], ['PlannedVisitStartTime', Q], ['demo_p_Audit_Type__c', E], ['demo_p_Audit_Status__c', R], ['demo_p_Due_Date__c', E],
     ['OwnerId', R], ['demo_p_First_Scan_On__c', R], ['demo_p_Submitted_On__c', R]]],
-], [['Visit.demo_p_Open_Audit']], VISIT_RELATED);
+];
+layout('Visit-demo_p Audit Layout', AUDIT_SECTIONS, [['Visit.demo_p_Open_Audit']], VISIT_RELATED);
 layout('Account-demo_p Hospital Layout', [['Hospital', [['Name', Q], ['demo_p_Hospital_Code__c', E], ['OwnerId', R], ['ParentId', E], ['Phone', E]]]], [['Edit', 'StandardButton']]);  // no New ESS action: reps use the New Form tab (an empty list would leave the org's old actions in place)
 const LOC_SECTIONS = [['Location', [['Name', Q], ['LocationType', Q], ['demo_p_Rep__c', E], ['demo_p_Account__c', E], ['IsInventoryLocation', E], ['demo_p_Is_Demo__c', R], ['ParentLocationId', E], ['OwnerId', R]]]];
 layout('Location-demo_p Location Layout', LOC_SECTIONS);
@@ -254,7 +256,7 @@ layout('Order-demo_p ESS Order Layout', [['ESS Order', [['OrderNumber', R], ['Ac
 
 // ---------- record pages ----------
 // Visibility spec (components and highlights actions): falsy = always; a token; or [booleanFilter, ...tokens]. Tokens:
-// 'mobile' / 'desktop' ({!$Client.FormFactor} = Small / Large), 'cperm:X' / '!cperm:X' (custom permission X held / not held),
+// 'mobile' / 'desktop' ({!$Client.FormFactor} = Small / Large; 'Medium' is rejected on these pages), 'cperm:X' / '!cperm:X' (custom permission X held / not held),
 // 'Field=Value' ({!Record.Field} = Value).
 function visRule(v, ind) {
   if (!v) return '';
@@ -293,7 +295,7 @@ ${[...(extra[name] || []), (extra.base || {})[name] || comp].map(item).join('')}
     </flexiPageRegions>
 `;
   w(`flexipages/${api}.flexipage-meta.xml`, `${H}<FlexiPage ${NS}>
-${extra.highlights ? dynamicHighlights(extra.highlights) : region('header', 'force:highlightsPanel')}${region('main', 'force:detailPanel')}${region('sidebar', 'force:relatedListContainer')}    <masterLabel>${esc(label)}</masterLabel>
+${extra.highlights ? dynamicHighlights(extra.highlights) : region('header', 'force:highlightsPanel')}${extra.facets || ''}${region('main', 'force:detailPanel')}${region('sidebar', 'force:relatedListContainer')}    <masterLabel>${esc(label)}</masterLabel>
     <sobjectType>${sobject}</sobjectType>
     <template>
         <name>flexipage:recordHomeTemplateDesktop</name>
@@ -301,6 +303,53 @@ ${extra.highlights ? dynamicHighlights(extra.highlights) : region('header', 'for
     <type>RecordPage</type>
 </FlexiPage>
 `);
+}
+// Dynamic Forms field sections (used on the Visit pages, desktop only). sections = [[label, [[field, layout behavior], ...], vis?], ...];
+// same two-column split as layout(); a one-field section gets one column. Returns { comps (for extra.main), facets (extra.facets) }.
+function fieldSections(prefix, sections, baseVis) {
+  let facets = '';
+  const comps = [];
+  const ui = b => (b === Q ? 'required' : b === R ? 'readonly' : 'none');
+  sections.forEach(([label, items, vis], si) => {
+    const half = Math.ceil(items.length / 2);
+    const cols = items.length > 1 ? [items.slice(0, half), items.slice(half)] : [items];
+    const colIds = cols.map((_, ci) => `Facet-${prefix}_s${si}_c${ci}`);
+    cols.forEach((col, ci) => {
+      facets += `    <flexiPageRegions>
+${col.map(([f, b]) => `        <itemInstances>
+            <fieldInstance>
+                <fieldInstanceProperties>
+                    <name>uiBehavior</name>
+                    <value>${ui(b)}</value>
+                </fieldInstanceProperties>
+                <fieldItem>Record.${f}</fieldItem>
+                <identifier>${prefix}_${f.replace(/_/g, '')}</identifier>
+            </fieldInstance>
+        </itemInstances>
+`).join('')}        <name>${colIds[ci]}</name>
+        <type>Facet</type>
+    </flexiPageRegions>
+`;
+    });
+    facets += `    <flexiPageRegions>
+${colIds.map((fid, ci) => `        <itemInstances>
+            <componentInstance>
+                <componentInstanceProperties>
+                    <name>body</name>
+                    <value>${fid}</value>
+                </componentInstanceProperties>
+                <componentName>flexipage:column</componentName>
+                <identifier>${prefix}_s${si}_col${ci}</identifier>
+            </componentInstance>
+        </itemInstances>
+`).join('')}        <name>Facet-${prefix}_s${si}_cols</name>
+        <type>Facet</type>
+    </flexiPageRegions>
+`;
+    comps.push({ name: 'flexipage:fieldSection', id: `${prefix}_section${si}`, vis: vis || baseVis,
+      props: [['columns', `Facet-${prefix}_s${si}_cols`], ['horizontalAlignment', 'false'], ['label', label]] });
+  });
+  return { comps, facets };
 }
 // Dynamic Highlights Panel header (Visit has no compact layouts in this org, so this is how we pick the header fields).
 // h.primary: primary field (default Name). h.fields: secondary fields in display order. h.actions: [actionName, visibility spec (see visRule)].
@@ -425,6 +474,8 @@ ${items.join('')}        <name>${name}</name>
         <type>Region</type>
     </flexiPageRegions>
 `;
+  // Product Code: a spanning column (demo_p_Product__r.ProductCode) is rejected by lst:dynamicRelatedList (dry run 0Afak00000wZ7TRCA0,
+  // 'Could not find column'); it needs a formula field on the stock object + FLS, pending the user's OK. Zero-quantity rows show (no filter).
   const STOCK_COLUMNS = ['demo_p_Product__c', 'demo_p_Lot_Number__c', 'demo_p_Serial_Number__c', 'demo_p_Quantity__c', 'demo_p_Expiration_Date__c', 'demo_p_Expiry_Band__c'];
   w('flexipages/demo_p_Location_Page.flexipage-meta.xml', `${H}<FlexiPage ${NS}>
 ${reg('header', [comp('force:highlightsPanel', 'force_highlightsPanel', [
@@ -449,7 +500,15 @@ const VISIT_DESKTOP_SIDEBAR = [
   { name: 'force:relatedListSingleContainer', vis: 'desktop', props: [['parentFieldApiName', 'Visit.Id'], ['relatedListApiName', 'AttachedContentDocuments'],
     ['relatedListComponentOverride', 'NONE'], ['rowsToDisplay', '10'], ['showActionBar', 'true']] },
 ];
-const VISIT_BASE = { sidebar: { name: 'force:relatedListContainer', vis: 'mobile' } };
+// Record details: DESKTOP = Dynamic Forms field sections (the layout's sections minus PlannedVisitStartTime, which the platform keeps
+// on the layouts as a required field); PHONES = the layout-driven detail panel as before (it still shows Planned Start Time).
+// The office-only 'Sent to SAP' section uses the SAP panel's rule (no demo_p_Field_Rep, or Back Office / Approver).
+const VISIT_BASE = { sidebar: { name: 'force:relatedListContainer', vis: 'mobile' }, main: { name: 'force:detailPanel', vis: 'mobile' } };
+const noPlanned = secs => secs.map(([label, items]) => [label, items.filter(([f]) => f !== 'PlannedVisitStartTime')]);
+const SAP_VIS = ['1 OR 2 OR 3', '!cperm:demo_p_Field_Rep', 'cperm:demo_p_Back_Office', 'cperm:demo_p_Approver'];
+const ESS_FORM = fieldSections('essdf', noPlanned(ESS_SECTIONS).map(s => s[0] === 'Sent to SAP'
+  ? [s[0], s[1], ['(1 OR 2 OR 3) AND 4', ...SAP_VIS.slice(1), 'desktop']] : s), 'desktop');
+const AUDIT_FORM = fieldSections('auddf', noPlanned(AUDIT_SECTIONS), 'desktop');
 // The ESS screen (c:demo_p_essHub) opens on phones from (a) the Open ESS quick action on the layout (phones read actions from the
 // layout's platformActionList since mobile dynamic actions are off; the mobile app runs LWCs OFFLINE only as quick actions, Mobile
 // Offline Developer Guide) and (b) online, the 'Open ESS' button at the top of the page (c:demo_p_openFormButton, which shows the hub
@@ -461,8 +520,10 @@ const VISIT_BASE = { sidebar: { name: 'force:relatedListContainer', vis: 'mobile
 // (the admin holds every demo_p permission).
 const ESS_HUB_VIS = ['1 AND (2 OR 3)', 'mobile', 'demo_p_ESS_Status__c=New', 'demo_p_ESS_Status__c=Incomplete'];
 recordPage('demo_p_Visit_ESS_Page', 'FIM ESS', 'Visit', {
-  main: [{ name: 'c:demo_p_openFormButton', id: 'demo_p_openEssButton', props: [['formType', 'ESS']], vis: ESS_HUB_VIS }, 'c:demo_p_essApprovalDecision'],
-  sidebar: [{ name: 'c:demo_p_essSapPanel', vis: ['1 OR 2 OR 3', '!cperm:demo_p_Field_Rep', 'cperm:demo_p_Back_Office', 'cperm:demo_p_Approver'] },
+  main: [{ name: 'c:demo_p_openFormButton', id: 'demo_p_openEssButton', props: [['formType', 'ESS']], vis: ESS_HUB_VIS }, 'c:demo_p_essApprovalDecision',
+    ...ESS_FORM.comps],
+  facets: ESS_FORM.facets,
+  sidebar: [{ name: 'c:demo_p_essSapPanel', vis: SAP_VIS },
     { name: 'c:demo_p_essCoOwners', vis: 'mobile' }, ...VISIT_DESKTOP_SIDEBAR],
   base: VISIT_BASE,
   highlights: {
@@ -475,10 +536,12 @@ recordPage('demo_p_Visit_ESS_Page', 'FIM ESS', 'Visit', {
 // In Progress). No actions in the highlights panel. Owner-only is enforced in the LWCs. The tally card stays on the page.
 const AUDIT_OPEN_VIS = ['1 AND (2 OR 3)', 'mobile', 'demo_p_Audit_Status__c=New', 'demo_p_Audit_Status__c=In Progress'];
 recordPage('demo_p_Visit_Audit_Page', 'FIM Audit', 'Visit', {
-  main: [{ name: 'c:demo_p_openFormButton', id: 'demo_p_openAuditButton', props: [['formType', 'Audit']], vis: AUDIT_OPEN_VIS }, 'c:demo_p_auditTally'],
+  main: [{ name: 'c:demo_p_openFormButton', id: 'demo_p_openAuditButton', props: [['formType', 'Audit']], vis: AUDIT_OPEN_VIS }, 'c:demo_p_auditTally',
+    ...AUDIT_FORM.comps],
+  facets: AUDIT_FORM.facets,
   sidebar: VISIT_DESKTOP_SIDEBAR,
   base: VISIT_BASE,
-  // No ESS Order (demo_p_Order__c) on audits; no Planned Start Time on any Visit page.
+  // No ESS Order (demo_p_Order__c) on audits; no Planned Start Time in any Visit header (or in the desktop details, see VISIT_BASE).
   highlights: {
     fields: ['PlaceId', 'VisitTypeId', 'demo_p_Audit_Status__c'],
     actions: [],
