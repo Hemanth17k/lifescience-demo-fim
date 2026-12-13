@@ -161,12 +161,12 @@ Checked in the browser (2026-12-11): Jordan creates a Northgate audit → Tara g
 | Check | Before (old UI) | After |
 |---|---|---|
 | Single add, Enter → row on screen | 1,051–1,621 ms (spinner; `createRecord` 0.6–1.1 s → `getScans` 0.4 s → `getAuditScope` 0.3–0.4 s, per scan) | 37–46 ms; saved in the background |
-| 4 codes in ~140 ms (like a multi-scan batch) | all 4 at 1,100 ms; 4 parallel `createRecord` + 4 `getScans` + 2 `getAuditScope` | 3 rows at 138–144 ms (the 4th, a serial already on the audit, was refused: *Already counted*); 3 `createRecord` one after another (0.54–0.67 s), all saved by ~2.4 s, then one `getScans` |
+| 4 codes in ~140 ms (like a multi-scan batch) | all 4 at 1,100 ms; 4 parallel `createRecord` + 4 `getScans` + 2 `getAuditScope` | 3 rows at 138–144 ms (the 4th, a serial already on the audit, was refused: *Already counted*); 3 `createRecord` one after another (0.54–0.67 s); the last one finished about 1.9 s after the first Enter (network log), then one `getScans` |
 | 5 codes at phone width (390 px), incl. an unknown GS1, an extra lot and a typed lot | — | 5 rows within 205 ms of the first Enter; all saved by 2.8 s |
 | Delete | hidden after 1.9–3.2 s | hidden after 43–62 ms |
 | Reopen | — | every added row still there |
 
-The first run after the deploy saved slowly (2.3 s, 7.4 s, 43.8 s; every call in that run, even `getNotifications`, took 5–7 s); the rows still showed at once. In that run the page navigated away (the harness logs out) while two deletes were still queued, so they never reached the server; the next run found them and the serial dedupe refused the repeat, as designed. Same trade-off as the ESS Hub: the queue lives in the page. Closing the quick action in the mobile app doesn't unload it; offline the calls are local drafts and drain at once.
+The first run after the deploy saved slowly (2.3 s, 7.4 s, 43.8 s; every call in that run, even `getNotifications`, took 5–7 s); the rows still showed at once. In that run the page navigated away (the harness logs out) while two deletes were still queued, so they never reached the server; the next run found them and the serial dedupe refused the repeat, as designed. Same trade-off as the ESS Hub: the queue lives in the page, and nothing warns about writes still queued when the screen closes. In the mobile app, closing the quick action is expected not to unload the page (not tested; see the phone checks); offline the calls are local drafts and drain at once.
 
 **Deploys (Demo, 2026-12-13), LWC only, NoTestRun, kill switch untouched (ON):**
 - `0Afak00000wYzKbCAK`: scanLib, auditLib (new), auditExpiry (new), auditReview, auditScan, auditHub.
@@ -176,7 +176,9 @@ The first run after the deploy saved slowly (2.3 s, 7.4 s, 43.8 s; every call in
 **Phone-width screenshots (390 px desktop Lightning, not the app):** Scan, Discrepancy (+ Matched expanded), Expiry (+ OK expanded); see the hand-over notes.
 
 **Phone-only checks:**
-- the camera opens at 2x on ESS and Audit (and pinch still works);
+- the camera opens at 2x on ESS and Audit (and pinch still works), and the scan sheet still reads at 2x (the guide warns that digital zoom on older Android phones lowers image quality; fallback: `CAMERA_ZOOM = 1`);
+- before testing offline: open Open Audit online once (or re-prime), so the two new modules (auditLib, auditExpiry) are cached;
 - a multi-scan batch: all rows show when the scanner closes, then *Saving…* clears;
 - offline: rows from drafts, qty edit, delete, submit (one Visit draft after the scan drafts);
+- online: scan a batch (or delete a row) and close the screen at once; reopen and check every row was saved (or deleted);
 - after the Apex deploy: open an audit online once, then the Expiry window follows the setting.
