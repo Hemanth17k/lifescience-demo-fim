@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
- * demo_p FIM demo: printable scan sheet ("<Rep> Inventory.pdf") with one GS1-128 barcode per stock line,
- * for testing the ESS / Audit scanner (lwc/demo_p_scanLib) with the Salesforce mobile app.
+ * demo_p FIM demo: printable scan sheet ("<Rep> Inventory.pdf") with, per stock line, a GS1-128 barcode and a
+ * GS1 DataMatrix holding the same element string, for testing the ESS / Audit scanner (lwc/demo_p_scanLib) with the
+ * Salesforce mobile app.
  *
  * Read-only: pulls data from the org with `sf data query --json`, changes nothing.
  * Sections: the rep's trunk(s), then each hospital consignment location of the rep (owned by the rep, or on the
@@ -9,9 +10,12 @@
  *
  * Barcode payload = what demo_p_scanLib.parseGs1 reads: FNC1, (01) GTIN-14 (Product2.demo_p_GTIN__c, 14 digits with a valid
  * GS1 check digit; a shorter GTIN is left-padded with zeros), (17) expiry YYMMDD, then exactly one variable-length AI last:
- * (10) lot, or (21) serial for serialized products, so no FNC1 separator is ever needed.
- * Before the PDF is written, every payload is encoded with bwip-js GS1 lint ON (check digit, dates, AI syntax) and checked
- * against the real demo_p_scanLib.js (resolveScan + matchStock). Any failure stops the script and writes nothing.
+ * (10) lot, or (21) serial for serialized products, so no FNC1 separator is ever needed (in either symbol).
+ * Layout (2026-12-13): each line is one row; product details on top, then the GS1-128 across most of the width
+ * (X >= 1.3 pt, 55 pt bars) and the DataMatrix at the right, both on a white box (quiet zones + HRI) even on expired rows.
+ * Before the PDF is written, every symbol is encoded with bwip-js GS1 lint ON (check digit, dates, AI syntax), the GS1-128
+ * X dimension is checked, and every scan form (GS1-128 and DataMatrix) is checked against the real demo_p_scanLib.js
+ * (resolveScan + matchStock). Any failure stops the script and writes nothing.
  *
  * Usage (needs pdfkit and bwip-js; install them outside the repo and point NODE_PATH at that node_modules):
  *   node gen_scan_pdf.js [--user 005...] [--org Demo] [--out "<file>.pdf"] [--date YYYY-MM-DD]
@@ -135,7 +139,7 @@ function lineOf(s) {
         row: s, productId: s.demo_p_Product__c, name: s.demo_p_Product__r.Name, catalogNumber: s.demo_p_Product__r.demo_p_Catalog_Number__c,
         gtin: s.demo_p_Product__r.demo_p_GTIN__c, serial: s.demo_p_Serial_Number__c, lot: s.demo_p_Lot_Number__c, expiry: exp, qty: s.demo_p_Quantity__c,
         expired: !!exp && exp < TODAY, soon: !!exp && exp >= TODAY && exp <= addDays(TODAY, SOON_DAYS),
-        hri: payloadFor(s), symbology: 'gs1-128'
+        hri: payloadFor(s), symbology: 'gs1-128', dm: true
     };
 }
 
@@ -148,20 +152,21 @@ for (const c of consigns) {
     sections.push({ kind: 'consign', title: `Hospital consignment – ${hospitalName(c)}`, location: c, lines: stock.filter((s) => s.demo_p_Location__c === c.Id).map(lineOf),
         note: 'Hospital-owned stock: scan in an Audit of this location (matches the expected stock). In an ESS these are not in your trunk: added with the label "Not in TS Inventory", not replenished.' });
 }
+// dm = also print a GS1 DataMatrix with the same element string (GS1 payloads only; the plain Code 128 tests stay linear)
 const tests = [
-    { label: 'Unknown product (GTIN not in the catalogue)', hri: `(01)${TEST_GTIN}(17)281231(10)TESTLOT01`, symbology: 'gs1-128',
-      expect: 'Not found: ESS adds an "Unknown product (unmatched barcode)" line (not listed on Replenishment); Audit counts an unknown row.', check: 'unknown' },
-    { label: 'Malformed GS1 (truncated GTIN, plain Code 128 text)', hri: '(01)12345', symbology: 'code128',
+    { label: 'Unknown product (GTIN not in the catalogue)', hri: `(01)${TEST_GTIN}(17)281231(10)TESTLOT01`, symbology: 'gs1-128', dm: true,
+      expect: 'Not found: ESS adds an "Unknown product (unmatched barcode)" line (not listed on Replenishment); Audit counts an unknown row. Same result for the GS1-128 and the DataMatrix.', check: 'unknown' },
+    { label: 'Malformed GS1 (truncated GTIN, plain Code 128 text)', hri: '(01)12345', symbology: 'code128', dm: false,
       expect: 'Not found: treated like an unknown barcode (same as above).', check: 'unknown' }
 ];
 const trunkStock = sections.length && sections[0].kind === 'trunk' ? sections[0].lines : [];
 if (trunkStock.length) {
-    tests.push({ label: `Catalogue number only (${trunkStock[0].catalogNumber})`, hri: trunkStock[0].catalogNumber, symbology: 'code128',
+    tests.push({ label: `Catalogue number only (${trunkStock[0].catalogNumber})`, hri: trunkStock[0].catalogNumber, symbology: 'code128', dm: false,
         expect: `Product found (${trunkStock[0].name}); no lot/serial in the code, so the app asks you to type it and tap Add.`, check: 'catalog', productId: trunkStock[0].productId });
 }
 if (usedUp.length) {
     const u = lineOf(usedUp[0]);
-    tests.push({ label: `Used-up trunk stock (${u.name}, ${u.serial ? 'SN ' + u.serial : 'Lot ' + u.lot}, qty 0)`, hri: u.hri, symbology: 'gs1-128',
+    tests.push({ label: `Used-up trunk stock (${u.name}, ${u.serial ? 'SN ' + u.serial : 'Lot ' + u.lot}, qty 0)`, hri: u.hri, symbology: 'gs1-128', dm: true,
         expect: 'ESS: the lot / serial is in the trunk, so the line is In TS Inventory ("From <rep>") although none is left (any quantity counts since 2026-12-13). Audit: not expected stock (quantity 0), so it counts as extra.', check: 'nostock', productId: u.productId });
 }
 
@@ -177,7 +182,8 @@ for (const c of catalog) {
     if (c.catalogNumber === 'UNKNOWN') continue;
     if (!c.gtin || !lib.gtinValid(gtin14(c.gtin))) errors.push(`${c.catalogNumber}: GTIN ${c.gtin} has a wrong GS1 check digit`);
 }
-// encode every symbol now, with bwip-js GS1 lint on (FNC1, AI syntax, (01) check digit, (17) date), before the PDF is opened
+// encode every symbol now, with bwip-js GS1 lint on (FNC1, AI syntax, (01) check digit, (17) date), before the PDF is opened.
+// sym: 'gs1-128' | 'code128' (linear: enc.sbs = bar/space widths) | 'gs1datamatrix' (enc.pixs = pixx * pixy modules, row-major)
 const encoded = new Map();
 function encode(hri, sym) {
     const k = sym + '|' + hri;
@@ -185,7 +191,7 @@ function encode(hri, sym) {
     return encoded.get(k);
 }
 function tryEncode(tag, hri, sym) {
-    try { encode(hri, sym); } catch (e) { errors.push(`${tag}: bwip-js rejects ${hri}: ${String(e.message || e).split('\n')[0]}`); }
+    try { encode(hri, sym); } catch (e) { errors.push(`${tag}: bwip-js rejects ${hri} as ${sym}: ${String(e.message || e).split('\n')[0]}`); }
 }
 function scanAs(raw, rows) { // the same steps as demo_p_essAddProducts.addFromScan / demo_p_auditScan.addFromScan
     const r = lib.resolveScan(raw, catalog);
@@ -194,62 +200,133 @@ function scanAs(raw, rows) { // the same steps as demo_p_essAddProducts.addFromS
     if (r.product.serialized && !serial && lot) { serial = lot; lot = null; }
     return { product: r.product, lot, serial, expiry: r.expiry, stock: lot || serial ? lib.matchStock(rows, r.product.productId, lot, serial) : null };
 }
+// What the phone returns. GS1-128: FNC1 dropped or sent as GS, "]C1" in front on Tara's phone, or the bracketed text.
+// GS1 DataMatrix: the element string without parentheses (FNC1 in first position is implied; no GS, because the only
+// variable-length AI is last), possibly with the "]d2" symbology identifier in front.
 const rawForms = (hri, sym) => (sym === 'gs1-128' ? [plainOf(hri), ']C1' + plainOf(hri), hri, String.fromCharCode(29) + plainOf(hri)] : [hri]);
-let checked = 0;
+const dmForms = (hri) => [plainOf(hri), ']d2' + plainOf(hri)];
+const scanForms = (x) => [...rawForms(x.hri, x.symbology).map((raw) => ({ raw, sym: x.symbology })),
+    ...(x.dm ? dmForms(x.hri).map((raw) => ({ raw, sym: 'DataMatrix' })) : [])];
+let checked = 0, checkedDm = 0;
 for (const sec of sections) {
     const rows = toEssRows(stock.filter((s) => s.demo_p_Location__c === sec.location.Id));
     for (const l of sec.lines) {
         const tag = `${sec.title} / ${l.catalogNumber} ${l.serial || l.lot}`;
         if (!l.hri) { errors.push(`${tag}: product has no GTIN`); continue; }
         tryEncode(tag, l.hri, l.symbology);
+        if (l.dm) tryEncode(tag, l.hri, 'gs1datamatrix');
         if (!l.row.demo_p_Product_Item__c || !productItemIds.has(l.row.demo_p_Product_Item__c)) errors.push(`${tag}: no ProductItem behind this stock row`);
-        for (const raw of rawForms(l.hri, l.symbology)) {
+        for (const { raw, sym } of scanForms(l)) {
             const s = scanAs(raw, rows);
             checked++;
-            if (s.unknown || s.product.productId !== l.productId) { errors.push(`${tag}: ${JSON.stringify(raw)} resolves to the wrong product`); continue; }
-            if ((s.serial || null) !== (l.serial || null) || (s.lot || null) !== (l.lot || null)) errors.push(`${tag}: lot/serial mismatch`);
-            if (s.expiry !== (l.expiry || null)) errors.push(`${tag}: expiry ${s.expiry} != ${l.expiry}`);
-            if (!s.stock || s.stock.id !== l.row.Id) errors.push(`${tag}: matchStock did not return this stock row`);
+            if (sym === 'DataMatrix') checkedDm++;
+            const where = `${tag} (${sym} ${JSON.stringify(raw)})`;
+            if (s.unknown || s.product.productId !== l.productId) { errors.push(`${where}: resolves to the wrong product`); continue; }
+            if ((s.serial || null) !== (l.serial || null) || (s.lot || null) !== (l.lot || null)) errors.push(`${where}: lot/serial mismatch`);
+            if (s.expiry !== (l.expiry || null)) errors.push(`${where}: expiry ${s.expiry} != ${l.expiry}`);
+            if (!s.stock || s.stock.id !== l.row.Id) errors.push(`${where}: matchStock did not return this stock row`);
         }
     }
 }
 const trunkRows = toEssRows(stock.filter((s) => trunks.length && s.demo_p_Location__c === trunks[0].Id));
 for (const t of tests) {
     tryEncode(`Test "${t.label}"`, t.hri, t.symbology);
-    for (const raw of rawForms(t.hri, t.symbology)) {
+    if (t.dm) tryEncode(`Test "${t.label}"`, t.hri, 'gs1datamatrix');
+    for (const { raw, sym } of scanForms(t)) {
         const s = scanAs(raw, trunkRows);
         checked++;
+        if (sym === 'DataMatrix') checkedDm++;
         const ok = t.check === 'unknown' ? s.unknown
             : t.check === 'catalog' ? !s.unknown && s.product.productId === t.productId && !s.lot && !s.serial
             // used-up row: no Audit match (matchStock, quantity left only), but In TS for the ESS (findStockInTrunks, any quantity)
             : !s.unknown && s.product.productId === t.productId && !s.stock
               && !!lib.findStockInTrunks([{ ownerId: null, rows: toEssRows(usedUp) }], s.product.productId, s.lot, s.serial, null);
-        if (!ok) errors.push(`Test "${t.label}": ${JSON.stringify(raw)} did not give the expected result (${t.check})`);
+        if (!ok) errors.push(`Test "${t.label}" (${sym} ${JSON.stringify(raw)}): did not give the expected result (${t.check})`);
     }
 }
 if (errors.length) fail('Validation failed:\n  ' + errors.join('\n  '));
-console.log(`Encoded ${encoded.size} symbols with bwip-js GS1 lint on; validated ${checked} scans against demo_p_scanLib.js: all lines resolve to their product and stock row.`);
+
+// ---------- layout + size check (before the PDF is opened) ----------
+// Each stock line is one row: details on top, then a white box with the GS1-128 across most of the width and the
+// DataMatrix at the right. Expired rows are pink everywhere except that box.
+const PAGE_W = 595.28;                  // A4 width in pt (pdfkit 'A4' = 595.28 x 841.89)
+const L = 40, R = PAGE_W - 40, CW = R - L;
+const PAD = 12;                         // text inset in a row / test card
+const BAND_INSET = 6;                   // white barcode box inset from the row edge
+const BAR_H = 55, BAR_TOP = 4;          // GS1-128 bar height; white above the bars
+const QZ = 10, X_MIN = 1.3, X_MAX = 1.6; // GS1-128 quiet zone (modules) each side; X dimension range (pt)
+const HRI_SIZE = 10, HRI_GAP = 3;       // human-readable text under the bars
+const BAND_H = BAR_TOP + BAR_H + HRI_GAP + HRI_SIZE + 4; // height of the white box
+const DMX = 2.2, DM_QZ = 2;             // GS1 DataMatrix module (pt) and quiet zone (modules) each side
+const GAP = 12;                         // between the GS1-128 quiet zone and the DataMatrix quiet zone
+const isDm = (k) => k.startsWith('gs1datamatrix|');
+const DM_PIX = Math.max(0, ...[...encoded].filter(([k]) => isDm(k)).map(([, e]) => Math.max(e.pixx, e.pixy)));
+const DM_BOX = (DM_PIX + 2 * DM_QZ) * DMX; // width of the DataMatrix column (largest symbol + quiet zones), same on every row
+const modulesOf = (enc) => enc.sbs.reduce((a, b) => a + b, 0);
+function xOf(hri, sym, dm) { // GS1-128 / Code 128 X dimension: as wide as the slot allows, capped at X_MAX
+    const slot = CW - 2 * BAND_INSET - (dm ? DM_BOX + GAP : 0);
+    return Math.min(slot / (modulesOf(encode(hri, sym)) + 2 * QZ), X_MAX);
+}
+const gs1Items = [...sections.flatMap((s) => s.lines), ...tests].filter((x) => x.symbology === 'gs1-128');
+const xs = gs1Items.map((x) => ({ x: xOf(x.hri, x.symbology, x.dm), hri: x.hri, mods: modulesOf(encode(x.hri, x.symbology)) }));
+for (const v of xs) if (v.x < X_MIN) errors.push(`${v.hri}: GS1-128 X = ${v.x.toFixed(3)} pt (${v.mods} modules) is below ${X_MIN} pt`);
+if (DM_BOX > BAR_H + 2 * BAR_TOP) errors.push(`DataMatrix ${DM_PIX}x${DM_PIX} at ${DMX} pt (${DM_BOX.toFixed(1)} pt with quiet zone) is taller than the barcode band`);
+if (errors.length) fail('Layout check failed:\n  ' + errors.join('\n  '));
+const xMin = xs.reduce((a, v) => (v.x < a.x ? v : a), xs[0] || { x: 0 }), xMax = xs.reduce((a, v) => (v.x > a.x ? v : a), xs[0] || { x: 0 });
+const mm = (pt) => (pt / 72 * 25.4).toFixed(2);
+const nDm = [...encoded.keys()].filter(isDm).length;
+console.log(`Encoded ${encoded.size} symbols (${encoded.size - nDm} linear, ${nDm} DataMatrix) with bwip-js GS1 lint on; validated ${checked} scans against demo_p_scanLib.js ` +
+    `(${checked - checkedDm} linear forms, ${checkedDm} DataMatrix forms): all lines resolve to their product and stock row.`);
+if (xs.length) console.log(`GS1-128: X ${xMin.x.toFixed(3)} pt (${mm(xMin.x)} mm, ${xMin.mods} modules, ${xMin.hri}) to ${xMax.x.toFixed(3)} pt (${mm(xMax.x)} mm, ${xMax.mods} modules), bars ${BAR_H} pt (${mm(BAR_H)} mm). ` +
+    `DataMatrix: up to ${DM_PIX}x${DM_PIX} at ${DMX} pt/module (${mm(DMX)} mm), symbol ${mm(DM_PIX * DMX)} mm, ${DM_QZ}-module quiet zone.`);
 
 // ---------- PDF ----------
 const OUT = args.out || path.join(__dirname, `${user.Name} Inventory.pdf`);
 const doc = new PDFDocument({ size: 'A4', margins: { top: 40, bottom: 50, left: 40, right: 40 }, bufferPages: true,
     info: { Title: `${user.Name} Inventory`, Author: 'demo_p FIM demo', Subject: 'Demo data – demo_p scan sheet' } });
 doc.pipe(fs.createWriteStream(OUT));
-const W = doc.page.width, L = 40, R = W - 40, CW = R - L;
-const C = { ink: '#1b1f24', muted: '#6b7280', line: '#9aa1ab', band: '#f4f5f7', red: '#c0262d', redBg: '#fdecec', amber: '#a15c00', amberBg: '#fff4e0' };
+const C = { ink: '#1b1f24', muted: '#6b7280', line: '#9aa1ab', red: '#c0262d', redBg: '#fdecec', amber: '#a15c00', amberBg: '#fff4e0' };
 const BOTTOM = () => doc.page.height - 50;
-const ROW_H = 76, HEAD_H = 40, BC_W = 300, BC_H = 40;
+const DETAILS_H = 40, ROW_H = DETAILS_H + BAND_H + 6, ROW_GAP = 8; // row: two lines of details, then the barcode band
 
-function drawBarcode(hri, sym, x, y, maxW, h) {
+/**
+ * The barcode band at y: a white box (GS1-128 + 10-module quiet zones + HRI, and the DataMatrix column with its quiet zone
+ * and "2D" caption), then the GS1-128 from the left and, if dm, the GS1 DataMatrix at the right, centred on the bars.
+ * Each symbol is one path filled once (abutting rects filled one by one can show hairline seams on screen).
+ */
+function drawBand(hri, sym, dm, y) {
     const enc = encode(hri, sym); // encoded (and GS1-linted) during validation
-    const modules = enc.sbs.reduce((a, b) => a + b, 0) + 20; // + quiet zones
-    const X = Math.min(maxW / modules, 1.6);
-    let cx = x + maxW - modules * X + 10 * X; // right-aligned, 10-module quiet zone on both sides
-    enc.sbs.forEach((w, i) => { if (i % 2 === 0) doc.rect(cx, y, w * X, h).fill('#000'); cx += w * X; });
-    doc.font('Courier-Bold').fontSize(9.5).fillColor('#000').text(hri, x, y + h + 4, { width: maxW - 10 * X, align: 'right', lineBreak: false });
+    const X = xOf(hri, sym, dm), mods = modulesOf(enc);
+    const x0 = L + BAND_INSET, x1 = R - BAND_INSET;
+    const barY = y + BAR_TOP, hriY = barY + BAR_H + HRI_GAP;
+    doc.rect(x0, y, dm ? x1 - x0 : (mods + 2 * QZ) * X, BAND_H).fill('#fff');
+    let cx = x0 + QZ * X;
+    enc.sbs.forEach((w, i) => { if (i % 2 === 0) doc.rect(cx, barY, w * X, BAR_H); cx += w * X; });
+    doc.fill('#000');
+    doc.font('Courier-Bold').fontSize(HRI_SIZE).fillColor('#000').text(hri, x0 + QZ * X, hriY, { width: mods * X, align: 'center', lineBreak: false });
+    if (!dm) return;
+    const d = encode(hri, 'gs1datamatrix');
+    const dx = x1 - DM_BOX / 2 - (d.pixx * DMX) / 2, dy = barY + BAR_H / 2 - (d.pixy * DMX) / 2;
+    for (let r = 0; r < d.pixy; r++) { // one rect per horizontal run of dark modules
+        for (let c = 0; c < d.pixx;) {
+            if (!d.pixs[r * d.pixx + c]) { c++; continue; }
+            let e = c;
+            while (e < d.pixx && d.pixs[r * d.pixx + e]) e++;
+            doc.rect(dx + c * DMX, dy + r * DMX, (e - c) * DMX, DMX);
+            c = e;
+        }
+    }
+    doc.fill('#000');
+    doc.font('Helvetica-Bold').fontSize(7).fillColor(C.muted).text('2D', x1 - DM_BOX, hriY + 1.5, { width: DM_BOX, align: 'center', lineBreak: false });
 }
 function label(t, x, y) { doc.font('Helvetica').fontSize(7).fillColor(C.muted).text(t.toUpperCase(), x, y, { lineBreak: false, characterSpacing: 0.3 }); }
-function value(t, x, y, opt = {}) { doc.font(opt.bold ? 'Helvetica-Bold' : 'Helvetica').fontSize(opt.size || 10.5).fillColor(opt.color || C.ink).text(String(t), x, y, { lineBreak: false, width: opt.width }); }
+function field(lbl, val, x, y, color) { // small-caps label + bold value on one baseline; returns the right edge
+    const t = lbl.toUpperCase();
+    doc.font('Helvetica').fontSize(7).fillColor(C.muted).text(t, x, y + 2.5, { lineBreak: false, characterSpacing: 0.3 });
+    const vx = x + doc.widthOfString(t, { characterSpacing: 0.3 }) + 5;
+    doc.font('Helvetica-Bold').fontSize(10.5).fillColor(color || C.ink).text(String(val), vx, y, { lineBreak: false });
+    return vx + doc.widthOfString(String(val));
+}
 function tag(t, x, y, fg, bg) {
     doc.font('Helvetica-Bold').fontSize(7.5);
     const w = doc.widthOfString(t) + 8;
@@ -272,36 +349,22 @@ function sectionIntro(sec, y) {
     doc.font('Helvetica-Bold').fontSize(8.5).fillColor(C.muted).text(`${n} line${n === 1 ? '' : 's'}: ${n - ex} valid, ${ex} expired (expired = expiry before ${TODAY})`, L, y, { lineBreak: false });
     return y + 18;
 }
-function groupCards(lines) { // one card per product, like the sample
-    const g = new Map();
-    for (const l of lines) { if (!g.has(l.productId)) g.set(l.productId, []); g.get(l.productId).push(l); }
-    return [...g.values()];
-}
-function drawCard(lines, y) {
-    const h = HEAD_H + lines.length * ROW_H;
-    const f = lines[0];
-    doc.save();
-    doc.roundedRect(L, y, CW, h, 6).clip();
-    doc.rect(L, y, CW, HEAD_H).fill(C.band);
-    lines.forEach((l, i) => { if (l.expired) doc.rect(L, y + HEAD_H + i * ROW_H, CW, ROW_H).fill(C.redBg); });
-    doc.restore();
-    doc.roundedRect(L, y, CW, h, 6).lineWidth(0.8).stroke(C.line);
-    doc.moveTo(L, y + HEAD_H).lineTo(R, y + HEAD_H).lineWidth(0.8).stroke(C.line);
-    label('Name', L + 12, y + 8); value(f.name, L + 12, y + 19, { bold: true, size: 11.5, width: 190 });
-    label('Catalogue', L + 215, y + 8); value(f.catalogNumber, L + 215, y + 19, { bold: true, size: 11.5 });
-    label('GTIN', L + 330, y + 8); value(f.gtin || '-', L + 330, y + 19, { size: 10 });
-    label('Tracking', L + 430, y + 8); value(f.serial ? 'Serialized' : 'Lot', L + 430, y + 19, { size: 10 });
-    lines.forEach((l, i) => {
-        const ry = y + HEAD_H + i * ROW_H;
-        if (i > 0) doc.moveTo(L, ry).lineTo(R, ry).lineWidth(0.4).stroke('#d5d9de');
-        label(l.serial ? 'Serial' : 'Lot', L + 12, ry + 14); value(l.serial || l.lot, L + 12, ry + 25, { bold: true });
-        label('Qty', L + 105, ry + 14); value(l.qty, L + 105, ry + 25, { bold: true });
-        label('Expiry', L + 135, ry + 14); value(l.expiry || '-', L + 135, ry + 25, { color: l.expired ? C.red : C.ink, bold: l.expired });
-        if (l.expired) tag('EXPIRED', L + 135, ry + 42, '#fff', C.red);
-        else if (l.soon) tag(`EXPIRES SOON`, L + 135, ry + 42, C.amber, C.amberBg);
-        drawBarcode(l.hri, l.symbology, R - BC_W - 10, ry + 10, BC_W, BC_H);
-    });
-    return y + h + 12;
+function drawRow(l, y) { // one stock line: name, catalogue, GTIN / lot or serial, qty, expiry, tag / barcode band
+    if (l.expired) doc.roundedRect(L, y, CW, ROW_H, 6).fill(C.redBg);
+    doc.roundedRect(L, y, CW, ROW_H, 6).lineWidth(0.8).stroke(C.line);
+    const x = L + PAD;
+    doc.font('Helvetica-Bold').fontSize(11.5).fillColor(C.ink).text(l.name, x, y + 8, { lineBreak: false });
+    const cx = x + doc.widthOfString(l.name) + 10;
+    doc.font('Helvetica-Bold').fontSize(10).fillColor(C.muted).text(l.catalogNumber, cx, y + 9.3, { lineBreak: false });
+    doc.font('Helvetica').fontSize(8.5).fillColor(C.muted)
+        .text(`GTIN ${l.gtin}  ·  ${l.serial ? 'Serialized' : 'Lot-tracked'}`, x, y + 10, { width: CW - 2 * PAD, align: 'right', lineBreak: false });
+    let fx = field(l.serial ? 'Serial' : 'Lot', l.serial || l.lot, x, y + 24) + 20;
+    fx = field('Qty', l.qty, fx, y + 24) + 20;
+    fx = field('Expiry', l.expiry || '-', fx, y + 24, l.expired ? C.red : C.ink) + 10;
+    if (l.expired) tag('EXPIRED', fx, y + 23.5, '#fff', C.red);
+    else if (l.soon) tag('EXPIRES SOON', fx, y + 23.5, C.amber, C.amberBg);
+    drawBand(l.hri, l.symbology, l.dm, y + DETAILS_H);
+    return y + ROW_H + ROW_GAP;
 }
 
 let first = true;
@@ -311,10 +374,12 @@ for (const sec of sections) {
     if (first) {
         doc.font('Helvetica-Bold').fontSize(20).fillColor(C.ink).text(`${user.Name} Inventory`, L, y, { lineBreak: false });
         doc.font('Helvetica').fontSize(9).fillColor(C.muted).text(`Scan sheet for the demo_p FIM demo · ${sections.length} location${sections.length === 1 ? '' : 's'} + test barcodes · ` +
-            `GS1-128: (01) GTIN (17) expiry (10) lot | (21) serial`, L, y + 26, { lineBreak: false });
-        doc.moveTo(L, y + 42).lineTo(R, y + 42).lineWidth(0.6).stroke(C.line);
-        doc.y = y + 52;
-        y = y + 54;
+            `data: (01) GTIN (17) expiry (10) lot | (21) serial`, L, y + 26, { lineBreak: false });
+        doc.font('Helvetica').fontSize(8.5).fillColor(C.ink).text('Each stock line has the same data twice: a GS1-128 (1D) and a GS1 DataMatrix (2D, reads more easily). ' +
+            'Scan one of the two, not both in the same multi-scan (a lot captured twice is added twice).', L, y + 39, { width: CW });
+        y = doc.y + 5;
+        doc.moveTo(L, y).lineTo(R, y).lineWidth(0.6).stroke(C.line);
+        y += 10;
         doc.font('Helvetica-Bold').fontSize(15).fillColor(C.ink).text(sec.title, L, y, { lineBreak: false });
         doc.font('Helvetica').fontSize(9).fillColor(C.muted).text(`Location: ${sec.location.Name}     Rep: ${user.Name}     Generated: ${TODAY}     Demo data – demo_p`, L, y + 21, { lineBreak: false });
         y += 38;
@@ -323,31 +388,32 @@ for (const sec of sections) {
     }
     first = false;
     y = sectionIntro(sec, y);
-    if (!sec.lines.length) { value('No stock with quantity > 0 at this location.', L, y, { color: C.muted }); continue; }
-    for (const card of groupCards(sec.lines)) {
-        const h = HEAD_H + card.length * ROW_H;
-        if (y + h > BOTTOM()) { doc.addPage(); y = pageHeader(sec.title, sec.location, true); }
-        y = drawCard(card, y);
+    if (!sec.lines.length) { doc.font('Helvetica').fontSize(10.5).fillColor(C.muted).text('No stock with quantity > 0 at this location.', L, y, { lineBreak: false }); continue; }
+    for (const l of sec.lines) { // rows are never split: a row that doesn't fit starts the next page
+        if (y + ROW_H > BOTTOM()) { doc.addPage(); y = pageHeader(sec.title, sec.location, true); }
+        y = drawRow(l, y);
     }
 }
 
-// test barcodes
+// test barcodes: same band as the stock rows; GS1 payloads get the DataMatrix too, the plain Code 128 tests stay linear
 doc.addPage();
 let ty = doc.page.margins.top;
 doc.font('Helvetica-Bold').fontSize(17).fillColor(C.ink).text('Test barcodes', L, ty, { lineBreak: false });
 doc.font('Helvetica').fontSize(9).fillColor(C.muted).text(`Negative / edge cases for the scanner     Generated: ${TODAY}     Demo data – demo_p`, L, ty + 24, { lineBreak: false });
 ty += 46;
 for (const t of tests) {
-    const h = 106;
+    const tw = CW - 2 * PAD;
+    const titleH = doc.font('Helvetica-Bold').fontSize(11).heightOfString(t.label, { width: tw });
+    const expH = doc.font('Helvetica').fontSize(8.5).heightOfString(t.expect, { width: tw });
+    const ey = 20 + titleH + 6, bandY = ey + 10 + expH + 8, h = bandY + BAND_H + 6;
     if (ty + h > BOTTOM()) { doc.addPage(); ty = doc.page.margins.top; }
     doc.roundedRect(L, ty, CW, h, 6).lineWidth(0.8).stroke(C.line);
-    label('Test', L + 12, ty + 12);
-    doc.font('Helvetica-Bold').fontSize(10.5).fillColor(C.ink).text(t.label, L + 12, ty + 23, { width: 190 });
-    const ey = doc.y + 6;
-    label('Expected', L + 12, ey);
-    doc.font('Helvetica').fontSize(8.5).fillColor(C.ink).text(t.expect, L + 12, ey + 10, { width: 190 });
-    drawBarcode(t.hri, t.symbology, R - BC_W - 10, ty + 16, BC_W, BC_H);
-    ty += h + 12;
+    label('Test', L + PAD, ty + 9);
+    doc.font('Helvetica-Bold').fontSize(11).fillColor(C.ink).text(t.label, L + PAD, ty + 20, { width: tw });
+    label('Expected', L + PAD, ty + ey);
+    doc.font('Helvetica').fontSize(8.5).fillColor(C.ink).text(t.expect, L + PAD, ty + ey + 10, { width: tw });
+    drawBand(t.hri, t.symbology, t.dm, ty + bandY);
+    ty += h + ROW_GAP;
 }
 
 const range = doc.bufferedPageRange();
