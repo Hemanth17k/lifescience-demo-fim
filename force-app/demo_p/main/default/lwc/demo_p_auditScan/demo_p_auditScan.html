@@ -1,49 +1,66 @@
 <template>
+    <!-- 2026-12-13: laid out like the ESS Add Products tab. New conditional blocks use if:true / if:false (Komaci reads them). -->
     <div class="slds-p-vertical_x-small">
-        <lightning-input class="scan-input" label="Scan or type a barcode / catalogue number, then Enter" value={scanText}
-            onchange={handleScanText} onkeydown={handleScanKey} disabled={disabled}></lightning-input>
-        <template lwc:if={hasCamera}>
-            <lightning-button class="slds-m-top_x-small" label="Scan with camera" icon-name="utility:scan" onclick={handleCamera} disabled={disabled}></lightning-button>
-        </template>
-        <div class="slds-m-top_medium slds-text-title_caps">Add by hand</div>
-        <lightning-combobox label="Product" value={manualProduct} options={productOptions} onchange={handleManualProduct} disabled={disabled}></lightning-combobox>
-        <div class="slds-grid slds-gutters_x-small">
+        <div class="slds-grid slds-gutters_xx-small slds-m-top_small">
+            <div class="slds-col slds-grow-none">
+                <lightning-button class="add-manual" label="Add" icon-name="utility:add" variant={addVariant} onclick={handleToggleManual}
+                    disabled={disabled}></lightning-button>
+            </div>
             <div class="slds-col">
-                <lightning-input class="manual-lot" label={manualPlaceholder} value={manualLotSerial} onchange={handleManualLot} disabled={disabled}></lightning-input>
+                <lightning-button class="scan-main" label="Scan" icon-name="utility:scan" variant="brand" stretch onclick={handleCamera}
+                    disabled={scanDisabled}></lightning-button>
             </div>
-            <template lwc:if={manualShowQty}>
-                <div class="slds-col slds-size_1-of-4">
-                    <lightning-input type="number" label="Qty" min="1" value={manualQty} onchange={handleManualQty} disabled={disabled}></lightning-input>
-                </div>
-            </template>
         </div>
-        <lightning-button class="slds-m-top_x-small" label="Add" variant="brand" onclick={handleManualAdd} disabled={disabled}></lightning-button>
+        <template if:true={noCamera}>
+            <p class="slds-text-body_small slds-text-color_weak slds-m-top_xx-small">The camera scan works in the Salesforce mobile app. Use Add to type a lot / serial number or a barcode.</p>
+        </template>
 
-        <div class="slds-m-top_medium slds-text-title_caps">Counted</div>
-        <template for:each={scans} for:item="s">
-            <div key={s.id} class="slds-box slds-box_x-small slds-m-top_x-small">
-                <div class="slds-grid slds-grid_vertical-align-center slds-gutters_x-small">
-                    <div class="slds-col">
-                        <p class="slds-text-title_bold">{s.name}</p>
-                        <p class="slds-text-body_small slds-text-color_weak">{s.catalogNumber} {s.ident}</p>
-                    </div>
-                    <template lwc:if={s.canQty}>
-                        <div class="slds-col slds-size_1-of-4">
-                            <lightning-input type="number" label="Qty" variant="label-hidden" min="1" value={s.quantity} data-id={s.id}
-                                onchange={handleQty} disabled={disabled}></lightning-input>
-                        </div>
-                    </template>
-                    <template lwc:else>
-                        <div class="slds-col slds-grow-none slds-p-right_small">× {s.quantity}</div>
-                    </template>
-                    <div class="slds-col slds-grow-none">
-                        <lightning-button-icon icon-name="utility:delete" alternative-text="Remove" data-id={s.id} onclick={handleDelete} disabled={disabled}></lightning-button-icon>
-                    </div>
+        <template if:true={manualOpen}>
+            <div class="slds-box slds-box_x-small slds-m-top_x-small">
+                <lightning-input class="manual-input" label={manualLabel} placeholder="Type or scan, then Enter" onkeydown={handleManualKey}
+                    disabled={disabled}></lightning-input>
+                <template if:true={askProduct}>
+                    <lightning-combobox class="manual-product slds-m-top_x-small" label="Product" placeholder="Pick the product"
+                        options={productOptions} onchange={handlePickProduct} disabled={disabled}></lightning-combobox>
+                </template>
+                <div class="slds-m-top_x-small">
+                    <lightning-button class="manual-find" label="Count it" variant="brand" onclick={handleManualFind} disabled={disabled}></lightning-button>
+                    <lightning-button class="slds-m-left_x-small" label="Close" onclick={handleManualCancel}></lightning-button>
                 </div>
             </div>
         </template>
-        <template lwc:if={noScans}>
-            <p class="slds-p-around_small slds-text-color_weak">Nothing counted yet.</p>
+        <template if:true={message}><p class={messageClass}>{message}</p></template>
+        <template if:true={noticeText}><p class={noticeCls}>{noticeText}</p></template>
+
+        <div class="slds-m-top_medium slds-text-title_caps">Counted · {countLabel}</div>
+        <template if:true={isEmpty}><p class="slds-p-vertical_small slds-text-color_weak">Nothing counted yet. Scan or add an item.</p></template>
+        <template for:each={rows} for:item="s">
+            <div key={s.key} class="line-row slds-box slds-box_x-small slds-m-top_x-small">
+                <div class="slds-grid slds-grid_align-spread slds-grid_vertical-align-center">
+                    <div class="slds-col slds-has-flexi-truncate">
+                        <p class="slds-text-title_bold">{s.name}</p>
+                        <p class="slds-text-body_small">{s.detail}</p>
+                        <template if:true={s.notExpected}><p class="line-source slds-text-body_small slds-text-color_error">Not in this location's stock</p></template>
+                    </div>
+                    <div class="row-side slds-grid slds-grid_vertical-align-center slds-shrink-none">
+                        <template if:true={s.canQty}>
+                            <lightning-input class="qty-input" type="number" label="Quantity" variant="label-hidden" min="1" step="1" value={s.quantity}
+                                data-key={s.key} onchange={handleQty} onblur={handleQtyBlur} disabled={disabled}></lightning-input>
+                        </template>
+                        <template if:false={s.canQty}><span class="qty-fixed slds-text-body_small">{s.qtyLabel}</span></template>
+                        <lightning-button-icon class="line-delete slds-m-left_x-small" icon-name="utility:delete" alternative-text="Remove scan" data-key={s.key}
+                            onclick={handleDelete} disabled={disabled}></lightning-button-icon>
+                    </div>
+                </div>
+                <template if:true={s.saving}><p class="slds-text-body_small slds-text-color_weak">Saving…</p></template>
+                <template if:true={s.failed}>
+                    <div class="line-error slds-m-top_xx-small">
+                        <p class="slds-text-body_small slds-text-color_error">Not saved: {s.error}</p>
+                        <lightning-button label="Retry" data-key={s.key} onclick={handleRetry} disabled={disabled}></lightning-button>
+                        <lightning-button class="slds-m-left_x-small" label="Remove" data-key={s.key} onclick={handleRemove}></lightning-button>
+                    </div>
+                </template>
+            </div>
         </template>
     </div>
 </template>

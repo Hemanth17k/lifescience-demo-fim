@@ -32,6 +32,8 @@ public with sharing class demo_p_AuditController {
         @AuraEnabled public List<Item> catalog = new List<Item>();
         @AuraEnabled public List<StockRow> expected = new List<StockRow>();
         @AuraEnabled public Datetime servedAt = Datetime.now();
+        /** Expiry tab window (demo_p_Settings__c.demo_p_Expiring_Days__c, default 90); primed with the scope, so it works offline. */
+        @AuraEnabled public Integer expiringDays = demo_p_Config.expiringDays();
     }
 
     @AuraEnabled(cacheable=true)

@@ -1,47 +1,48 @@
 /**
- * demo_p Audit review (Stage 6): client-side preview of counted vs current stock (works offline from primed data),
- * so the rep can rescan before submitting. The server snapshot at submit is what counts.
+ * demo_p Audit "Discrepancy" tab (Stage 6; replaces "Review & Submit" on 2026-12-13): counted vs expected per item, a
+ * client-side preview against the stock Salesforce has now (primed getAuditScope, so it works offline) so the rep can
+ * rescan before submitting. The server snapshot at submit is what counts.
+ * The hub works the figures out (c/demo_p_auditLib buildDiscrepancy) and passes them in; the tab label count is the same.
+ * Missing / Extra / Matched (collapsed). Submit keeps the confirm dialog and the editable rule; the hub waits for its scan
+ * queue before the status write.
  */
 import { LightningElement, api } from 'lwc';
 import LightningConfirm from 'lightning/confirm';
 
-const up = (x) => (x || '').trim().toUpperCase();
-const keyOf = (productId, lot, serial) => (!productId ? 'UNKNOWN|' + up(lot) : serial ? productId + '|S|' + up(serial) : productId + '|L|' + up(lot));
+const EMPTY = { counted: 0, expected: 0, matchCount: 0, missingUnits: 0, extraUnits: 0, offCount: 0, missing: [], extra: [], matched: [], extraAllUnstocked: true };
 
 export default class Demo_p_auditReview extends LightningElement {
-    @api scope;
-    @api scans = [];
+    @api discrepancy;
     @api editable = false;
+    matchedOpen = false;
 
-    get rows() {
-        if (!this.scope) return [];
-        const names = new Map(this.scope.catalog.map((c) => [c.productId, c.name]));
-        const m = new Map();
-        const row = (k, productId, lot, serial) => {
-            if (!m.has(k)) m.set(k, { key: k, name: productId ? names.get(productId) || 'Product' : 'Unknown barcode',
-                ident: serial ? 'SN ' + serial : productId ? 'Lot ' + (lot || '-') : lot, scanned: 0, expected: 0 });
-            return m.get(k);
-        };
-        for (const s of this.scope.expected) row(keyOf(s.productId, s.lotNumber, s.serialNumber), s.productId, s.lotNumber, s.serialNumber).expected += Number(s.quantity);
-        for (const s of this.scans || []) row(keyOf(s.productId, s.lot, s.serial), s.productId, s.lot, s.serial).scanned += Number(s.quantity);
-        return [...m.values()].map((r) => {
-            const d = r.scanned - r.expected;
-            return { ...r, diff: d, label: d === 0 ? 'OK' : d < 0 ? d + ' missing' : '+' + d + ' extra',
-                badgeClass: d < 0 ? 'slds-text-color_error' : 'slds-text-color_success' };
-        });
-    }
-    get offRows() { return this.rows.filter((r) => r.diff !== 0); }
-    get counted() { return (this.scans || []).reduce((s, r) => s + Number(r.quantity), 0); }
-    get expectedUnits() { return (this.scope ? this.scope.expected : []).reduce((s, r) => s + Number(r.quantity), 0); }
-    get matchCount() { return this.rows.length - this.offRows.length; }
-    get offCount() { return this.offRows.length; }
+    get d() { return this.discrepancy || EMPTY; }
+    get unitsLabel() { return 'Counted ' + this.d.counted + ' · Expected ' + this.d.expected; }
+    get matchCount() { return this.d.matchCount; }
+    get matchLabel() { return this.d.matchCount + (this.d.matchCount === 1 ? ' match' : ' matches'); }
+    get missingLabel() { return (this.d.missingUnits ? '−' + this.d.missingUnits : '0') + ' missing'; }
+    get extraLabel() { return (this.d.extraUnits ? '+' + this.d.extraUnits : '0') + ' extra'; }
+    get missingRows() { return this.d.missing; }
+    get extraRows() { return this.d.extra; }
+    get matchedRows() { return this.d.matched; }
+    get hasMissing() { return this.d.missing.length > 0; }
+    get hasExtra() { return this.d.extra.length > 0; }
+    get hasMatched() { return this.d.matched.length > 0; }
+    get isEmpty() { return !this.hasMissing && !this.hasExtra && !this.hasMatched; }
+    /** As drawn when every extra item has no stock here; an over-count of a stocked item is "more than" the stock. */
+    get extraSub() { return this.d.extraAllUnstocked ? "(not in this location's stock)" : "(not in, or more than, this location's stock)"; }
+    get matchedExpanded() { return this.matchedOpen ? 'true' : 'false'; }
+    get matchedChevron() { return this.matchedOpen ? '▾' : '▸'; }
     get cannotSubmit() { return !this.editable; }
 
+    toggleMatched() { this.matchedOpen = !this.matchedOpen; }
+
     async handleSubmit() {
-        const msg = this.offCount
-            ? this.offCount + (this.offCount === 1 ? ' item differs' : ' items differ') + ' from the stock Salesforce has. Submit anyway? You can\'t add scans afterwards.'
+        const off = this.d.offCount;
+        const msg = off
+            ? off + (off === 1 ? ' item differs' : ' items differ') + ' from the stock Salesforce has. Submit anyway? You can\'t add scans afterwards.'
             : 'Everything matches. Submit the audit? You can\'t add scans afterwards.';
-        const ok = await LightningConfirm.open({ message: msg, label: 'Submit audit', theme: this.offCount ? 'warning' : 'success' });
+        const ok = await LightningConfirm.open({ message: msg, label: 'Submit audit', theme: off ? 'warning' : 'success' });
         if (ok) this.dispatchEvent(new CustomEvent('submit'));
     }
 }

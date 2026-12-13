@@ -1,0 +1,58 @@
+/* Discrepancy tab (2026-12-13). Missing in red, extra in amber, matches in green; rows split by a hairline. */
+.summary-items .fig {
+    margin-right: 0.75rem;
+    white-space: nowrap;
+}
+.fig_ok {
+    color: #2e844a;
+}
+.fig_missing,
+.diff_missing {
+    color: #ba0517;
+}
+.fig_extra,
+.diff_extra {
+    color: #a96404;
+}
+.diff {
+    font-weight: 700;
+    padding-left: 0.5rem;
+    white-space: nowrap;
+}
+.section-title {
+    margin-top: 1rem;
+    padding-bottom: 0.25rem;
+    border-bottom: 1px solid #dddbda;
+}
+.section-sub {
+    text-transform: none;
+    letter-spacing: normal;
+}
+.item-row {
+    padding: 0.5rem 0;
+}
+.item-row + .item-row {
+    border-top: 1px solid #e5e5e5;
+}
+.section-toggle {
+    display: flex;
+    justify-content: space-between;
+    width: 100%;
+    margin-top: 1rem;
+    padding: 0.5rem 0 0.25rem;
+    border: 0;
+    border-bottom: 1px solid #dddbda;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    outline: none;
+    -webkit-tap-highlight-color: transparent;
+}
+.section-toggle:focus-visible {
+    background: #f3f3f3;
+}
+.chevron {
+    padding-right: 0.25rem;
+}

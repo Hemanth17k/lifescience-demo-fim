@@ -196,11 +196,22 @@ export function scanTypes(scanner) {
     return [...new Set(WANTED_TYPES.map((n) => all[n]).filter((t) => t !== undefined && t !== null))];
 }
 
-/** Opens the phone camera scanner; resolves with the raw text of each scan until the user closes it. */
-export function scanWithCamera(onScan) {
+/**
+ * Camera start zoom for ESS and Audit (2026-12-13, user decision): BarcodeScannerOptions.initialZoomFactor, the camera's
+ * starting magnification (declared in Salesforce's @salesforce/lightning-types BarcodeScannerOptions: default 1.0, a value
+ * outside what the camera supports is clamped to its min / max, pinch-to-zoom still works). 2x helps with the small labels.
+ */
+export const CAMERA_ZOOM = 2;
+
+/**
+ * Opens the phone camera scanner; resolves with the raw text of each scan until the user closes it.
+ * opts.zoom (optional) overrides CAMERA_ZOOM for one caller.
+ */
+export function scanWithCamera(onScan, opts) {
     const scanner = getBarcodeScanner();
+    const zoom = opts && Number(opts.zoom) > 0 ? Number(opts.zoom) : CAMERA_ZOOM;
     const options = { scannerSize: 'XLARGE', cameraFacing: 'BACK', showSuccessCheckMark: true, enableScanLine: true, enableBulkScan: false,
-        enableMultiScan: true, instructionText: 'Scan the product label' };
+        enableMultiScan: true, instructionText: 'Scan the product label', initialZoomFactor: zoom };
     const types = scanTypes(scanner);
     if (types.length) options.barcodeTypes = types; // none known: leave it out, the scanner then reads every type it supports
     return scanner

@@ -1,0 +1,13 @@
+/* Counted rows: qty box and fixed "Qty 1" sit left of the delete icon (2026-12-13). */
+.qty-input {
+    width: 4.5rem;
+}
+.qty-fixed {
+    padding: 0 0.5rem;
+    white-space: nowrap;
+}
+/* amber notes (SLDS has no warning text colour) */
+.notice_warning,
+.msg_warning {
+    color: #a96404;
+}

@@ -1,0 +1,47 @@
+<template>
+    <!-- Expiry tab (2026-12-13). Conditional blocks use if:true (Komaci reads them). -->
+    <div class="slds-p-vertical_small">
+        <p class="summary slds-text-title_bold">{summary}</p>
+
+        <template if:true={hasExpired}>
+            <div class="section-title section_expired slds-text-title_caps">Expired</div>
+            <template for:each={expiredRows} for:item="r">
+                <div key={r.key} class="item-row">
+                    <p class="slds-text-title_bold">{r.name}</p>
+                    <p class="slds-text-body_small">{r.detail}</p>
+                    <p class="date date_expired slds-text-body_small">{r.dateLabel}</p>
+                </div>
+            </template>
+        </template>
+
+        <template if:true={hasExpiring}>
+            <div class="section-title section_expiring slds-text-title_caps">{expiringTitle}</div>
+            <template for:each={expiringRows} for:item="r">
+                <div key={r.key} class="item-row">
+                    <p class="slds-text-title_bold">{r.name}</p>
+                    <p class="slds-text-body_small">{r.detail}</p>
+                    <p class="date date_expiring slds-text-body_small">{r.dateLabel}</p>
+                </div>
+            </template>
+        </template>
+
+        <template if:true={hasOk}>
+            <button type="button" class="section-toggle slds-text-title_caps" aria-expanded={okExpanded} onclick={toggleOk}>
+                <span>OK ({okCount})</span><span class="chevron">{okChevron}</span>
+            </button>
+            <template if:true={okOpen}>
+                <template for:each={okRows} for:item="r">
+                    <div key={r.key} class="item-row">
+                        <p class="slds-text-title_bold">{r.name}</p>
+                        <p class="slds-text-body_small">{r.detail}</p>
+                        <p class="date slds-text-body_small slds-text-color_weak">{r.dateLabel}</p>
+                    </div>
+                </template>
+            </template>
+        </template>
+
+        <template if:true={isEmpty}>
+            <p class="slds-p-vertical_small slds-text-color_weak">No stock at this location and nothing counted with an expiry date.</p>
+        </template>
+    </div>
+</template>

@@ -58,6 +58,7 @@ private class demo_p_Stage6Test {
             demo_p_AuditController.Scope s = demo_p_AuditController.getAuditScope(visitId);
             System.assert(s.isAssignee && s.isOpen);
             System.assertEquals(3, s.expected.size());
+            System.assertEquals(demo_p_Config.expiringDays(), s.expiringDays, 'Expiry tab window comes with the primed scope');
             demo_p_Scan_Line__c first = scan(visitId, 'DP-COIL3', null, 'SNCOIL0003', 1);
             insert first;
             System.assertEquals('In Progress', audit(visitId).demo_p_Audit_Status__c);

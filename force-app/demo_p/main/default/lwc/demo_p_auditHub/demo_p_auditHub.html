@@ -1,29 +1,36 @@
 <template>
+    <!-- header (2026-12-13, like the ESS Hub): the card title only. No data-age chip / refresh icon, no location + status line and no
+         type / due / owner line. The hub still refreshes silently on open, on reconnect and on a page refresh (registerRefreshHandler). -->
     <lightning-card title="Inventory Audit" icon-name="standard:product_item">
-        <div slot="actions">
-            <c-demo_p_ui-data-age served-at={servedAt} refreshing={refreshing} offline={offline} onrefresh={refresh}></c-demo_p_ui-data-age>
-        </div>
         <div class="slds-p-horizontal_small">
             <template lwc:if={blockedMessage}>
                 <div class="slds-box slds-box_x-small slds-theme_shade slds-m-vertical_small">{blockedMessage}</div>
                 <div class="slds-m-bottom_small"><lightning-button label="Close" onclick={handleClose}></lightning-button></div>
             </template>
             <template lwc:elseif={showHub}>
-                <p class="slds-text-title_bold">{scope.locationName} · {status}</p>
-                <p class="slds-text-body_small slds-text-color_weak">{scope.auditType} audit · due {dueLabel} · {scope.ownerName}</p>
                 <template lwc:if={readOnlyReason}>
                     <div class="slds-box slds-box_x-small slds-theme_shade slds-m-vertical_x-small">{readOnlyReason}</div>
                 </template>
                 <template lwc:if={busy}><lightning-spinner size="small" alternative-text="Working"></lightning-spinner></template>
-                <lightning-tabset variant="scoped">
-                    <lightning-tab label={scanTabLabel}>
-                        <c-demo_p_audit-scan scope={scope} scans={scans} editable={editable}
-                            onaddscan={handleAddScan} onupdatescan={handleUpdateScan} ondeletescan={handleDeleteScan}></c-demo_p_audit-scan>
-                    </lightning-tab>
-                    <lightning-tab label="Review & Submit">
-                        <c-demo_p_audit-review scope={scope} scans={scans} editable={editable} onsubmit={handleSubmit}></c-demo_p_audit-review>
-                    </lightning-tab>
-                </lightning-tabset>
+                <!-- plain 3-segment tab bar, as on the ESS Hub (lightning-tabset's blue selected / focus box can't be styled from here) -->
+                <div class="audit-tabs" role="tablist" aria-label="Audit sections">
+                    <template for:each={tabs} for:item="t">
+                        <button key={t.id} type="button" role="tab" class={t.cls} data-id={t.id} aria-selected={t.selected}
+                            tabindex={t.tabindex} onclick={handleTab} onkeydown={handleTabKey}>{t.label}</button>
+                    </template>
+                </div>
+                <!-- all three stay rendered (like lightning-tab after its first visit), so Scan keeps its open Add box when you switch -->
+                <div class={scanPanelCls} role="tabpanel" data-panel="scan" aria-label="Scan">
+                    <c-demo_p_audit-scan scope={scope} scans={scans} editable={editable} notice={notice}
+                        onaddscan={handleAddScan} onupdatescan={handleUpdateScan} ondeletescan={handleDeleteScan}
+                        onretryscan={handleRetryScan} onremovescan={handleDeleteScan}></c-demo_p_audit-scan>
+                </div>
+                <div class={discrepancyPanelCls} role="tabpanel" data-panel="discrepancy" aria-label="Discrepancy">
+                    <c-demo_p_audit-review discrepancy={discrepancy} editable={editable} onsubmit={handleSubmit}></c-demo_p_audit-review>
+                </div>
+                <div class={expiryPanelCls} role="tabpanel" data-panel="expiry" aria-label="Expiry">
+                    <c-demo_p_audit-expiry expiry={expiry}></c-demo_p_audit-expiry>
+                </div>
             </template>
             <template lwc:else>
                 <p class="slds-p-around_small slds-text-color_weak">Loading the audit…</p>
