@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Field Inventory: end-to-end flow and persona access</title>
+<link rel="stylesheet" href="styles.css">
+<style>
+  .lower { position: absolute; left: 44px; width: 968px; bottom: 42px; }
+  .split { display: flex; gap: 18px; align-items: flex-start; }
+  .split .notes { flex: 1; }
+  .split .run { width: 318px; flex: none; margin-top: 0; padding: 7px 11px; }
+  .run .rh { display: block; font-size: 10.5px; font-weight: bold; letter-spacing: .06em; color: var(--teal); margin-bottom: 2px; }
+</style>
+</head>
+<body>
+
+<!-- ======================= PAGE 1 ======================= -->
+<section class="page" id="p1">
+  <div class="bar"></div>
+  <img class="logo" src="assets/accellor-logo.png" alt="Accellor">
+  <div class="head">
+    <div class="kicker">OVERVIEW</div>
+    <div class="title">Field Inventory at a glance</div>
+    <div class="subtitle">Two workflows run the work: the ESS and the Audit. Reps use the phone; <span class="nw">Back Office</span> uses the desktop.</div>
+  </div>
+  <div class="body" style="top:130px">
+    <div class="ov">
+      <div class="card c-rec">
+        <div class="ch"><span class="ic"><svg viewBox="0 0 24 24"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/><path d="M9.5 11h6M9.5 14.5h6M9.5 18h4"/></svg></span>
+          <div><div class="ct">What is an ESS?</div><div class="cs">Electronic sticker sheet</div></div></div>
+        <div class="cd">The record of the units used in one hospital case, made on the rep’s phone.</div>
+        <ul>
+          <li>One line per unit, typed or scanned by lot or serial number</li>
+          <li><b>Co-owners:</b> colleagues on the case whose trunk stock can be used</li>
+          <li>Each line priced by its <b>reason for charge</b></li>
+          <li><b>Signed by the customer</b> on the phone, then submitted</li>
+          <li><b>At submit:</b> ESS PDF emailed to the rep and <span class="nw">co-owners</span>; bell to <span class="nw">Back Office</span></li>
+          <li><b>Replenishment:</b> a replacement goes back to the unit’s trunk</li>
+          <li>Each step is logged in <b>Sent to SAP</b> (SAP posting simulated in this demo)</li>
+        </ul>
+      </div>
+      <div class="card c-rec">
+        <div class="ch"><span class="ic"><svg viewBox="0 0 24 24"><rect x="6" y="5" width="12" height="16" rx="1.5"/><path d="M9.5 5V3.5h5V5"/><path d="M9 13.5l2 2 4-4.5"/></svg></span>
+          <div><div class="ct">What is an Audit?</div><div class="cs">Audit Trunk · Audit Consignment</div></div></div>
+        <div class="cd">A count of stock against what Salesforce expects. Two kinds:</div>
+        <ul>
+          <li><b>Audit Trunk:</b> a rep’s own trunk</li>
+          <li><b>Audit Consignment:</b> a hospital’s consignment stock</li>
+          <li><span class="nw">Back Office</span> creates it on the location and assigns it to the owner</li>
+          <li>The rep counts on the phone: scan or type, quantity per lot</li>
+          <li>The <b>tally</b> lists missing, extra and expired items</li>
+          <li><b>Recon</b> explains each difference; <span class="nw">an Audit</span> never changes stock</li>
+          <li><b>At submit:</b> result emailed to the rep and <span class="nw">Back Office</span>; <b>Audit Report PDF</b> in Files, new version after Recon</li>
+        </ul>
+      </div>
+      <div class="card c-rep">
+        <div class="ch"><span class="ic"><svg viewBox="0 0 24 24"><rect x="7.5" y="2.5" width="9" height="19" rx="2"/><path d="M11 18.5h2"/></svg></span>
+          <div><div class="ct">The Rep · phone</div><div class="cs">Territory Manager, Associate TM, Clinical Specialist</div></div></div>
+        <ul>
+          <li><b>My Inventory:</b> their own trunk</li>
+          <li><b>Hospital Inventory:</b> consignment stock at their hospitals</li>
+          <li><b>New ESS:</b> add lines, choose replenishment, sign and submit</li>
+          <li><b>My Delivery:</b> track each replacement, Requested → Shipped → Delivered</li>
+          <li>Open and count the <b>Audits assigned</b> to them</li>
+          <li><b>Bell notifications:</b> Audit assigned, Audit result, replenishment received; <b>emails</b> at ESS and Audit submit</li>
+        </ul>
+      </div>
+      <div class="card c-bo">
+        <div class="ch"><span class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M9 20h6M12 16v4"/></svg></span>
+          <div><div class="ct"><span class="nw">Back Office</span> · desktop</div><div class="cs">Processes ESSs, ships replacements, runs Audits</div></div></div>
+        <ul>
+          <li>Find <b>submitted ESSs</b> in the Visits list views</li>
+          <li><b><span class="nw">Back Office</span> action:</b> PO Pending, PO Processed, Ship with tracking, Receive, Close ESS</li>
+          <li><b>Discard ESS,</b> for <span class="nw">Back Office</span> admins only</li>
+          <li><b>Locations:</b> open a trunk or a consignment and <b>Create Audit</b></li>
+          <li>Read the <b>tally</b>, Recon each difference, <b>Save Recon &amp; Run</b></li>
+          <li><b>Audit Report PDF,</b> saved again with the Recon column</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <div class="lower">
+    <div class="sec">ON THE PHONE: OFFLINE AND ONLINE</div>
+    <div id="dgOff"></div>
+  </div>
+  <div class="foot"><span>Field Inventory flow diagrams</span><span>1</span></div>
+</section>
+
+<!-- ======================= PAGE 2 ======================= -->
+<section class="page" id="p2">
+  <div class="bar"></div>
+  <img class="logo" src="assets/accellor-logo.png" alt="Accellor">
+  <div class="head">
+    <div class="kicker">OVERVIEW</div>
+    <div class="title">End-to-End flow: ESS and Replenishment</div>
+    <div class="subtitle">The rep records the units on the phone; Salesforce checks, prices and logs them and raises the replacement request; <span class="nw">Back Office</span> processes the ESS and ships.</div>
+  </div>
+  <div class="body" style="top:148px"><div id="dg1"></div></div>
+  <div class="body" style="top:702px">
+    <div class="run"><span class="rh">IN THE DEMO RUN</span><b>ESS 00002343</b> at Northgate General · 2 units: one from Tara Mendez’s trunk, one with no stock record in Salesforce (Not in TS Inventory, still charged) · total charge <b>$1,350.00</b> · 1 replenishment request (<b>PR-0621</b>) with 2 units · sample tracking number <b>794600151213</b>.</div>
+  </div>
+  <div class="foot"><span>Field Inventory flow diagrams</span><span>2</span></div>
+</section>
+
+<!-- ======================= PAGE 3 ======================= -->
+<section class="page" id="p3">
+  <div class="bar"></div>
+  <img class="logo" src="assets/accellor-logo.png" alt="Accellor">
+  <div class="head">
+    <div class="kicker">OVERVIEW</div>
+    <div class="title">End-to-End flow: Audit</div>
+    <div class="subtitle"><span class="nw">Back Office</span> asks for a count; the rep counts on the phone; Salesforce compares; <span class="nw">Back Office</span> explains each difference. <span class="nw">An Audit</span> never changes stock.</div>
+  </div>
+  <div class="body" style="top:144px"><div id="dg2"></div></div>
+  <div class="lower split">
+    <ol class="notes">
+      <li>Diff = Scanned + Accounted + Recon − Expected. Expected is the stock at submit. Accounted only applies to ESSs submitted.</li>
+      <li>Because an ESS takes no stock, a unit used on an ESS shows as missing until <span class="nw">Back Office</span> reconciles it (Recon). Recon explains a difference; it never changes stock.</li>
+      <li>The result is emailed once, at submit; the PDF stays in Files. After Recon the PDF is saved again as a new version of the same file.</li>
+    </ol>
+    <div class="run"><span class="rh">IN THE DEMO RUN</span><b>Audit 00002344</b> on TM Trunk - Tara Mendez · <b>13</b> units counted, <b>13</b> expected · 1 missing (Microcatheter 021, used on the ESS) · 1 extra (Aspiration Catheter 6F from the Northgate consignment) · 1 expired (Guide Sheath 8F) · Discrepancy, then Recon <b>+1 / −1</b> → <b>Completed</b>; the report is saved again as version 2.</div>
+  </div>
+  <div class="foot"><span>Field Inventory flow diagrams</span><span>3</span></div>
+</section>
+
+<!-- ======================= PAGE 4 ======================= -->
+<section class="page" id="p4">
+  <div class="bar"></div>
+  <img class="logo" src="assets/accellor-logo.png" alt="Accellor">
+  <div class="head">
+    <div class="kicker">OVERVIEW</div>
+    <div class="title">Persona access map</div>
+    <div class="subtitle">What each role can read (R), create (C) and edit (E). Hospital access comes only from the account teams.</div>
+  </div>
+  <div class="body" style="top:128px"><div id="dg3"></div></div>
+  <div class="lower">
+    <ol class="notes">
+      <li>Associate TM: on the team at Lakeside Medical Center and the three shared accounts. Clinical Specialist: on the team at Northgate General and the three shared accounts. Each sees the TM’s trunk read-only; they don’t see each other’s trunk, because trunk sharing comes only from the three FIM hospital teams.</li>
+      <li>Take a rep off a hospital team and that hospital, its consignment stock and the TM’s trunk disappear for them at once.</li>
+      <li>Co-owners of an ESS get read access to it and its PDF; only the creator adds lines, which can use the co-owners’ trunk stock.</li>
+      <li><span class="nw">Back Office</span> reads every Field Inventory record (dashed line) and changes them only through the <span class="nw">Back Office</span> action, Create Audit and Recon. Discard ESS is for <span class="nw">Back Office</span> admins.</li>
+      <li>The admin (system administrator) sets up users, teams and data in the demo; they have no daily task, so the map draws no access lines for them.</li>
+    </ol>
+  </div>
+  <div class="foot"><span>Field Inventory flow diagrams</span><span>4</span></div>
+</section>
+
+<!-- ======================= PAGE 5 ======================= -->
+<section class="page" id="p5">
+  <div class="bar"></div>
+  <img class="logo" src="assets/accellor-logo.png" alt="Accellor">
+  <div class="head">
+    <div class="kicker">OVERVIEW</div>
+    <div class="title">Persona × screen matrix</div>
+    <div class="subtitle"><span class="ok">✓</span> = can use it · R = read only · — = not shown. The last column is the slide in the user guide.</div>
+  </div>
+  <div class="body" style="top:128px">
+    <table class="mx">
+      <colgroup>
+        <col style="width:214px"><col style="width:84px"><col style="width:158px"><col style="width:142px">
+        <col style="width:142px"><col style="width:176px"><col style="width:52px">
+      </colgroup>
+      <thead>
+        <tr><th>Screen or action</th><th>Device</th><th class="fld">Territory Manager</th><th class="fld">Associate TM</th><th class="fld">Clinical Specialist</th><th class="bo"><span class="nw">Back Office</span></th><th>Guide slide</th></tr>
+      </thead>
+      <tbody>
+        <tr><td class="scr">Accounts: hospital page</td><td class="dev">Desktop</td><td>3 own + 3 shared, R</td><td>Lakeside + 3 shared, R</td><td>Northgate + 3 shared, R</td><td class="bo">All, R</td><td class="sl">23</td></tr>
+        <tr><td class="scr">Account Details: Locations list</td><td class="dev">Desktop</td><td><span class="no">—</span></td><td><span class="no">—</span></td><td><span class="no">—</span></td><td class="bo">R</td><td class="sl">23</td></tr>
+        <tr><td class="scr">Locations tab: location page with Inventory and Audits</td><td class="dev">Desktop</td><td><span class="no">—</span></td><td><span class="no">—</span></td><td><span class="no">—</span></td><td class="bo">R</td><td class="sl">24</td></tr>
+        <tr><td class="scr">My Inventory (own trunk)</td><td class="dev">Phone, online</td><td><span class="ok">✓</span></td><td><span class="ok">✓</span></td><td><span class="ok">✓</span></td><td class="bo"><span class="no">—</span></td><td class="sl">7, 37</td></tr>
+        <tr><td class="scr">Hospital Inventory (consignment stock)</td><td class="dev">Phone, online</td><td>6 hospitals</td><td>4 hospitals</td><td>4 hospitals</td><td class="bo"><span class="no">—</span></td><td class="sl">36</td></tr>
+        <tr><td class="scr">New ESS</td><td class="dev">Phone, online</td><td><span class="ok">✓</span></td><td><span class="ok">✓</span></td><td><span class="ok">✓</span></td><td class="bo"><span class="no">—</span></td><td class="sl">8</td></tr>
+        <tr><td class="scr">ESS: Add Products, Replenishment, Submit</td><td class="dev">Phone</td><td><span class="ok">✓</span> creator · R <span class="nw">co-owner</span></td><td><span class="ok">✓</span> creator · R <span class="nw">co-owner</span></td><td><span class="ok">✓</span> creator · R <span class="nw">co-owner</span></td><td class="bo">R</td><td class="sl">9–14</td></tr>
+        <tr><td class="scr">My Delivery</td><td class="dev">Phone, online</td><td><span class="ok">✓</span></td><td><span class="ok">✓</span></td><td><span class="ok">✓</span></td><td class="bo"><span class="no">—</span></td><td class="sl">15</td></tr>
+        <tr><td class="scr">Notifications (bell)</td><td class="dev">Both</td><td>Audit assigned · Audit result · Replenishment received</td><td class="dim">same</td><td class="dim">same</td><td class="bo">ESS submitted</td><td class="sl">16, 18</td></tr>
+        <tr><td class="scr">Visits list views for ESSs and Audits</td><td class="dev">Both</td><td>My ESS – Open · My ESS – Submitted · My Audits – Open</td><td class="dim">same</td><td class="dim">same</td><td class="bo">ESS – Submitted · PO Pending · Closed &amp; Discarded · Audits – Open, Discrepancy, Completed</td><td class="sl">18</td></tr>
+        <tr><td class="scr">ESS record: Sent to SAP, Files, Activity emails</td><td class="dev">Both</td><td>R (own, co-owned)</td><td>R (own, co-owned)</td><td>R (own, co-owned)</td><td class="bo">R</td><td class="sl">19, 20</td></tr>
+        <tr><td class="scr"><span class="nw">Back Office</span> action: PO Pending, PO Processed, Close ESS, Ship, Receive</td><td class="dev">Desktop</td><td><span class="no">—</span></td><td><span class="no">—</span></td><td><span class="no">—</span></td><td class="bo"><span class="ok">✓</span></td><td class="sl">21, 22, 35</td></tr>
+        <tr><td class="scr"><span class="nw">Back Office</span> action: Discard ESS</td><td class="dev">Desktop</td><td><span class="no">—</span></td><td><span class="no">—</span></td><td><span class="no">—</span></td><td class="bo"><span class="ok">✓</span> <span class="nw">Back Office</span> admin</td><td class="sl">21</td></tr>
+        <tr><td class="scr">Create Audit (on a location)</td><td class="dev">Desktop</td><td><span class="no">—</span></td><td><span class="no">—</span></td><td><span class="no">—</span></td><td class="bo"><span class="ok">✓</span></td><td class="sl">25</td></tr>
+        <tr><td class="scr">Open Audit: Scan, Discrepancy, Expiry, Submit</td><td class="dev">Phone</td><td><span class="ok">✓</span> assigned Audits</td><td><span class="ok">✓</span> assigned Audits</td><td><span class="ok">✓</span> assigned Audits</td><td class="bo"><span class="no">—</span></td><td class="sl">27–31</td></tr>
+        <tr><td class="scr">Tally: Recon, Save Recon &amp; Run</td><td class="dev">Desktop</td><td><span class="no">—</span></td><td><span class="no">—</span></td><td><span class="no">—</span></td><td class="bo"><span class="ok">✓</span></td><td class="sl">32, 33</td></tr>
+        <tr><td class="scr">Audit Report PDF</td><td class="dev">Both</td><td>R; result emailed <span class="nw">(own Audits)</span></td><td>R; result emailed</td><td>R; result emailed</td><td class="bo">R; result emailed (creator)</td><td class="sl">34</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="lower">
+    <ol class="notes">
+      <li>The Field Inventory app’s navigation: Accounts, Contacts, Visits, Locations, My Inventory, Hospital Inventory, New ESS, My Delivery. Each role sees only its own items: the field roles have no Locations; <span class="nw">Back Office</span> has no My Inventory, Hospital Inventory, New ESS or My Delivery.</li>
+      <li>Demo users: Tara Mendez (TM), Alex Turner (ATM), Casey Shah (CS), Jordan Price (<span class="nw">Back Office</span>). The admin only sets up users and data and has no column. All data is synthetic.</li>
+    </ol>
+  </div>
+  <div class="foot"><span>Field Inventory flow diagrams</span><span>5</span></div>
+</section>
+
+<script src="diagrams.js"></script>
+</body>
+</html>

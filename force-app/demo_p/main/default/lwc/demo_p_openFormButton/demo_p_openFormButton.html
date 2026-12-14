@@ -1,0 +1,18 @@
+<template>
+    <template lwc:if={showButton}>
+        <div class="slds-p-around_x-small">
+            <lightning-button variant="brand" label={label} stretch onclick={handleOpen}></lightning-button>
+        </div>
+    </template>
+    <template lwc:if={open}>
+        <div class="slds-p-around_x-small">
+            <lightning-button label="Close" stretch onclick={handleHubClose}></lightning-button>
+        </div>
+        <template lwc:if={isAudit}>
+            <c-demo_p_audit-hub record-id={recordId} embedded={embedded} onhubclose={handleHubClose}></c-demo_p_audit-hub>
+        </template>
+        <template lwc:else>
+            <c-demo_p_ess-hub record-id={recordId} embedded={embedded} onhubclose={handleHubClose}></c-demo_p_ess-hub>
+        </template>
+    </template>
+</template>

@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<BriefcaseDefinition xmlns="http://soap.sforce.com/2006/04/metadata">
+    <description>demo_p lightweight FIM demo: offline data for our users (group demo_p_Field_Offline): Visits and Accounts only - own ESS/audits (+ their account) and every account the user can see (no filter). ESS/Audit screens work online only.</description>
+    <briefcaseRules>
+        <briefcaseRuleFilters>
+            <filterOperator>e</filterOperator>
+            <filterSeqNumber>1</filterSeqNumber>
+            <filterValue>012ak00000FjctPAAR</filterValue>
+            <targetEntityField>RecordTypeId</targetEntityField>
+        </briefcaseRuleFilters>
+        <briefcaseRuleFilters>
+            <filterOperator>e</filterOperator>
+            <filterSeqNumber>2</filterSeqNumber>
+            <filterValue>012ak00000FjctOAAR</filterValue>
+            <targetEntityField>RecordTypeId</targetEntityField>
+        </briefcaseRuleFilters>
+        <filterLogic>1 OR 2</filterLogic>
+        <isAscendingOrder>false</isAscendingOrder>
+        <orderBy>SystemModstamp</orderBy>
+        <queryScope>Mine</queryScope>
+        <recordLimit>200</recordLimit>
+        <relatedRules>
+            <isAscendingOrder>false</isAscendingOrder>
+            <queryScope>Everything</queryScope>
+            <recordLimit>500</recordLimit>
+            <relationshipField>AccountId</relationshipField>
+            <relationshipType>ChildToParent</relationshipType>
+            <targetEntity>Account</targetEntity>
+        </relatedRules>
+        <targetEntity>Visit</targetEntity>
+    </briefcaseRules>
+    <briefcaseRules>
+        <isAscendingOrder>false</isAscendingOrder>
+        <orderBy>SystemModstamp</orderBy>
+        <queryScope>Everything</queryScope>
+        <recordLimit>200</recordLimit>
+        <targetEntity>Account</targetEntity>
+    </briefcaseRules>
+    <isActive>true</isActive>
+    <masterLabel>FIM Field Inventory (demo_p)</masterLabel>
+</BriefcaseDefinition>

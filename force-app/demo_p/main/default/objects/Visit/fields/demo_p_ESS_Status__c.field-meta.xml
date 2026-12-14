@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>demo_p_ESS_Status__c</fullName>
+    <label>ESS Status</label>
+    <description>demo_p lightweight FIM demo</description>
+    <type>Picklist</type>
+    <required>false</required>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value>
+                <fullName>New</fullName>
+                <default>false</default>
+                <label>New</label>
+            </value>
+            <value>
+                <fullName>Incomplete</fullName>
+                <default>false</default>
+                <label>Incomplete</label>
+            </value>
+            <value>
+                <fullName>Submitted</fullName>
+                <default>false</default>
+                <label>Submitted</label>
+            </value>
+            <value>
+                <fullName>PO Pending</fullName>
+                <default>false</default>
+                <label>PO Pending</label>
+            </value>
+            <value>
+                <fullName>PO Processed</fullName>
+                <default>false</default>
+                <label>PO Processed</label>
+            </value>
+            <value>
+                <fullName>ESS Closed</fullName>
+                <default>false</default>
+                <label>ESS Closed</label>
+            </value>
+            <value>
+                <fullName>Discard</fullName>
+                <default>false</default>
+                <label>Discard</label>
+            </value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

@@ -1,0 +1,26 @@
+<template>
+    <lightning-quick-action-panel header="Ship / Receive">
+        <template lwc:if={busy}><lightning-spinner size="small" alternative-text="Working"></lightning-spinner></template>
+        <template lwc:if={state}>
+            <template lwc:if={state.isReplenishment}>
+                <p class="slds-m-bottom_small">{state.requestNumber} · {state.units} {unitWord} for <strong>{state.destination}</strong> · {statusLabel}</p>
+                <template lwc:if={state.allowed}>
+                    <template lwc:if={state.canShip}>
+                        <p class="slds-text-body_small slds-text-color_weak slds-m-bottom_x-small">Marks the request as in transit to the trunk.</p>
+                        <lightning-button variant="brand" label="Ship" data-action="SHIP" onclick={handleAct} disabled={busy}></lightning-button>
+                    </template>
+                    <template lwc:if={state.canReceive}>
+                        <p class="slds-text-body_small slds-text-color_weak slds-m-bottom_x-small">Adds one new stock row per unit to the trunk and tells the rep.</p>
+                        <lightning-button variant="brand" label="Receive" data-action="RECEIVE" onclick={handleAct} disabled={busy}></lightning-button>
+                    </template>
+                    <template lwc:if={nothingToDo}><p class="slds-text-color_weak">Nothing to do: this request is {state.status}.</p></template>
+                </template>
+                <template lwc:else><p class="slds-text-color_weak">Only back office can ship or receive replenishment.</p></template>
+            </template>
+            <template lwc:else><p class="slds-text-color_weak">This is not a demo replenishment request.</p></template>
+        </template>
+        <div slot="footer">
+            <lightning-button label="Close" onclick={close}></lightning-button>
+        </div>
+    </lightning-quick-action-panel>
+</template>

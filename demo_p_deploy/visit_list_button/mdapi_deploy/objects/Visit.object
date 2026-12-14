@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <searchLayouts>
+        <customTabListAdditionalFields>Place</customTabListAdditionalFields>
+        <customTabListAdditionalFields>Status</customTabListAdditionalFields>
+        <customTabListAdditionalFields>PlannedVisitStartTime</customTabListAdditionalFields>
+        <customTabListAdditionalFields>PlannedVisitEndTime</customTabListAdditionalFields>
+        <customTabListAdditionalFields>VisitPriority</customTabListAdditionalFields>
+        <customTabListAdditionalFields>Visitor</customTabListAdditionalFields>
+        <excludedStandardButtons>New</excludedStandardButtons>
+        <listViewButtons>Schedule_Procedure</listViewButtons>
+        <listViewButtons>demo_p_New_Form</listViewButtons>
+        <lookupDialogsAdditionalFields>Place</lookupDialogsAdditionalFields>
+        <lookupDialogsAdditionalFields>Status</lookupDialogsAdditionalFields>
+        <lookupDialogsAdditionalFields>PlannedVisitStartTime</lookupDialogsAdditionalFields>
+        <lookupDialogsAdditionalFields>PlannedVisitEndTime</lookupDialogsAdditionalFields>
+        <lookupDialogsAdditionalFields>VisitPriority</lookupDialogsAdditionalFields>
+        <lookupDialogsAdditionalFields>Visitor</lookupDialogsAdditionalFields>
+        <lookupPhoneDialogsAdditionalFields>Place</lookupPhoneDialogsAdditionalFields>
+        <lookupPhoneDialogsAdditionalFields>Status</lookupPhoneDialogsAdditionalFields>
+        <lookupPhoneDialogsAdditionalFields>PlannedVisitStartTime</lookupPhoneDialogsAdditionalFields>
+        <lookupPhoneDialogsAdditionalFields>PlannedVisitEndTime</lookupPhoneDialogsAdditionalFields>
+        <lookupPhoneDialogsAdditionalFields>VisitPriority</lookupPhoneDialogsAdditionalFields>
+        <lookupPhoneDialogsAdditionalFields>Visitor</lookupPhoneDialogsAdditionalFields>
+        <searchResultsAdditionalFields>Place</searchResultsAdditionalFields>
+        <searchResultsAdditionalFields>Status</searchResultsAdditionalFields>
+        <searchResultsAdditionalFields>PlannedVisitStartTime</searchResultsAdditionalFields>
+        <searchResultsAdditionalFields>PlannedVisitEndTime</searchResultsAdditionalFields>
+        <searchResultsAdditionalFields>VisitPriority</searchResultsAdditionalFields>
+        <searchResultsAdditionalFields>Visitor</searchResultsAdditionalFields>
+    </searchLayouts>
+    <webLinks>
+        <fullName>demo_p_New_Form</fullName>
+        <availability>online</availability>
+        <description>Field Inventory demo: opens the New Form tab (demo_p_essCreate) to create an ESS visit.</description>
+        <displayType>massActionButton</displayType>
+        <encodingKey>UTF-8</encodingKey>
+        <height>600</height>
+        <linkType>url</linkType>
+        <masterLabel>New Form</masterLabel>
+        <openType>sidebar</openType>
+        <protected>false</protected>
+        <requireRowSelection>false</requireRowSelection>
+        <url>/lightning/n/demo_p_New_ESS</url>
+    </webLinks>
+</CustomObject>

@@ -1,0 +1,49 @@
+<template>
+    <template lwc:if={show}>
+        <lightning-card title={title} icon-name="standard:reconciliation">
+            <div slot="actions">
+                <template lwc:if={tally.canEdit}>
+                    <lightning-button label={runLabel} variant="brand" onclick={handleRun} disabled={busy}></lightning-button>
+                </template>
+            </div>
+            <template lwc:if={busy}><lightning-spinner size="small" alternative-text="Working"></lightning-spinner></template>
+            <div class="slds-p-horizontal_small slds-scrollable_x">
+                <table class="slds-table slds-table_cell-buffer slds-table_bordered slds-table_striped">
+                    <thead>
+                        <tr class="slds-line-height_reset">
+                            <th scope="col">Item</th>
+                            <th scope="col">Lot / Serial</th>
+                            <th scope="col">Expiry</th>
+                            <th scope="col" class="slds-text-align_right">Scanned</th>
+                            <th scope="col" class="slds-text-align_right">Expected</th>
+                            <th scope="col" class="slds-text-align_right">Accounted</th>
+                            <th scope="col" class="slds-text-align_right">Recon</th>
+                            <th scope="col" class="slds-text-align_right">Diff</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <template for:each={rows} for:item="r">
+                            <tr key={r.id}>
+                                <td><div class="slds-truncate">{r.product}</div><div class="slds-text-body_small slds-text-color_weak">{r.catalogNumber}</div></td>
+                                <td>{r.ident}</td>
+                                <td class={r.expiryClass}>{r.expiry}<template lwc:if={r.expired}> (expired)</template></td>
+                                <td class="slds-text-align_right">{r.scanned}</td>
+                                <td class="slds-text-align_right">{r.expected}</td>
+                                <td class="slds-text-align_right">{r.accounted}</td>
+                                <td class="slds-text-align_right">
+                                    <template lwc:if={tally.canEdit}>
+                                        <lightning-input type="number" variant="label-hidden" label="Recon" value={r.recon} data-id={r.id}
+                                            onchange={handleRecon} class="recon-input"></lightning-input>
+                                    </template>
+                                    <template lwc:else>{r.recon}</template>
+                                </td>
+                                <td class={r.diffClass}>{r.diffLabel}</td>
+                            </tr>
+                        </template>
+                    </tbody>
+                </table>
+                <p class="slds-p-vertical_x-small slds-text-body_small slds-text-color_weak">Diff = Scanned + Accounted + Recon − Expected. Expected is the stock at submit. Accounted only applies to ESSs submitted before 13 Dec 2026. ESSs no longer take trunk stock, so a unit used on an ESS shows as missing until the office reconciles it (Recon).</p>
+            </div>
+        </lightning-card>
+    </template>
+</template>

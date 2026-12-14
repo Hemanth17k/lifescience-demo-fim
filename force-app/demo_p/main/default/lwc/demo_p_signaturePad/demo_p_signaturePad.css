@@ -1,0 +1,57 @@
+.pad {
+    max-width: 36rem;
+}
+.pad-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 0.25rem;
+}
+.pad-modes {
+    display: inline-flex;
+    border: 1px solid #c9c9c9;
+    border-radius: 0.25rem;
+    overflow: hidden;
+}
+.pad-mode {
+    margin: 0;
+    padding: 0.25rem 0.875rem;
+    border: 0;
+    background: #ffffff;
+    color: #444444;
+    font: inherit;
+    font-size: 0.8125rem;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+.pad-mode + .pad-mode {
+    border-left: 1px solid #c9c9c9;
+}
+.pad-mode_on {
+    background: #f3f3f3;
+    color: #181818;
+    font-weight: 700;
+}
+.pad-canvas {
+    display: block;
+    width: 100%;
+    max-width: 36rem;
+    height: auto;
+    margin-top: 0.25rem;
+    border: 1px solid #c9c9c9;
+    border-radius: 0.25rem;
+    background: #ffffff;
+    touch-action: none;
+    -webkit-user-select: none;
+    user-select: none;
+}
+.pad-canvas_draw {
+    cursor: crosshair;
+}
+.pad-canvas_error {
+    border-color: #ba0517;
+    box-shadow: 0 0 0 1px #ba0517 inset;
+}
+.pad-hint {
+    margin-top: 0.125rem;
+}

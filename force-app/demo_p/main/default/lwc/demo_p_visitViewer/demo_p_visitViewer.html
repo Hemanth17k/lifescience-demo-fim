@@ -1,0 +1,121 @@
+<template>
+    <!-- if:true / if:false (not lwc:if): the Komaci graph analyzer ignores children of lwc:if / lwc:else -->
+    <template if:true={open}>
+        <div class="slds-p-around_x-small">
+            <lightning-button label="Close" stretch onclick={handleHubClose}></lightning-button>
+        </div>
+        <template if:true={isAudit}>
+            <c-demo_p_audit-hub record-id={recordId} embedded onhubclose={handleHubClose}></c-demo_p_audit-hub>
+        </template>
+        <template if:false={isAudit}>
+            <c-demo_p_ess-hub record-id={recordId} embedded onhubclose={handleHubClose}></c-demo_p_ess-hub>
+        </template>
+    </template>
+    <template if:false={open}>
+        <lightning-card title={title} icon-name={iconName}>
+            <div class="slds-p-horizontal_small">
+                <template if:true={showOpenButton}>
+                    <div class="slds-p-bottom_small">
+                        <lightning-button variant="brand" label={openLabel} stretch onclick={handleOpen}></lightning-button>
+                    </div>
+                </template>
+                <template lwc:if={hasData}>
+                    <template lwc:if={isAudit}>
+                        <div class="slds-grid slds-wrap slds-gutters_x-small">
+                            <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
+                                <div class="slds-form-element slds-form-element_readonly slds-form-element_stacked">
+                                    <span class="slds-form-element__label">Place</span>
+                                    <div class="slds-form-element__control"><div class="slds-form-element__static">{placeName}</div></div>
+                                </div>
+                            </div>
+                            <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
+                                <div class="slds-form-element slds-form-element_readonly slds-form-element_stacked">
+                                    <span class="slds-form-element__label">Audit Status</span>
+                                    <div class="slds-form-element__control"><div class="slds-form-element__static">{auditStatus}</div></div>
+                                </div>
+                            </div>
+                            <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
+                                <div class="slds-form-element slds-form-element_readonly slds-form-element_stacked">
+                                    <span class="slds-form-element__label">Audit Type</span>
+                                    <div class="slds-form-element__control"><div class="slds-form-element__static">{auditType}</div></div>
+                                </div>
+                            </div>
+                            <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
+                                <div class="slds-form-element slds-form-element_readonly slds-form-element_stacked">
+                                    <span class="slds-form-element__label">Due Date</span>
+                                    <div class="slds-form-element__control"><div class="slds-form-element__static">
+                                        <template lwc:if={dueDate}><lightning-formatted-date-time value={dueDate} time-zone="UTC"></lightning-formatted-date-time></template>
+                                        <template lwc:else>—</template>
+                                    </div></div>
+                                </div>
+                            </div>
+                        </div>
+                    </template>
+                    <template lwc:else>
+                        <div class="slds-grid slds-wrap slds-gutters_x-small">
+                            <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
+                                <div class="slds-form-element slds-form-element_readonly slds-form-element_stacked">
+                                    <span class="slds-form-element__label">Account</span>
+                                    <div class="slds-form-element__control"><div class="slds-form-element__static">{accountName}</div></div>
+                                </div>
+                            </div>
+                            <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
+                                <div class="slds-form-element slds-form-element_readonly slds-form-element_stacked">
+                                    <span class="slds-form-element__label">Visit Number</span>
+                                    <div class="slds-form-element__control"><div class="slds-form-element__static">{visitNumber}</div></div>
+                                </div>
+                            </div>
+                            <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
+                                <div class="slds-form-element slds-form-element_readonly slds-form-element_stacked">
+                                    <span class="slds-form-element__label">Date</span>
+                                    <div class="slds-form-element__control"><div class="slds-form-element__static">
+                                        <template lwc:if={visitDay}><lightning-formatted-date-time value={visitDay} year="numeric" month="short" day="2-digit" time-zone="UTC"></lightning-formatted-date-time></template>
+                                        <template lwc:else>—</template>
+                                    </div></div>
+                                </div>
+                            </div>
+                            <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
+                                <div class="slds-form-element slds-form-element_readonly slds-form-element_stacked">
+                                    <span class="slds-form-element__label">ESS Status</span>
+                                    <div class="slds-form-element__control"><div class="slds-form-element__static">{essStatus}</div></div>
+                                </div>
+                            </div>
+                            <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
+                                <div class="slds-form-element slds-form-element_readonly slds-form-element_stacked">
+                                    <span class="slds-form-element__label">Visit Type</span>
+                                    <div class="slds-form-element__control"><div class="slds-form-element__static">{visitType}</div></div>
+                                </div>
+                            </div>
+                            <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
+                                <div class="slds-form-element slds-form-element_readonly slds-form-element_stacked">
+                                    <span class="slds-form-element__label">Order Number</span>
+                                    <div class="slds-form-element__control"><div class="slds-form-element__static">{orderNumber}</div></div>
+                                </div>
+                            </div>
+                            <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
+                                <div class="slds-form-element slds-form-element_readonly slds-form-element_stacked">
+                                    <span class="slds-form-element__label">Type</span>
+                                    <div class="slds-form-element__control"><div class="slds-form-element__static">{formType}</div></div>
+                                </div>
+                            </div>
+                            <div class="slds-col slds-size_1-of-1">
+                                <div class="slds-form-element slds-form-element_readonly slds-form-element_stacked">
+                                    <span class="slds-form-element__label">Notes</span>
+                                    <div class="slds-form-element__control"><div class="slds-form-element__static slds-text-longform">{notes}</div></div>
+                                </div>
+                            </div>
+                        </div>
+                    </template>
+                </template>
+                <template lwc:elseif={hasError}>
+                    <p class="slds-text-color_weak slds-p-around_small">This visit is not available on this device.</p>
+                </template>
+                <template lwc:else>
+                    <div class="slds-is-relative slds-p-around_large">
+                        <lightning-spinner alternative-text="Loading" size="small"></lightning-spinner>
+                    </div>
+                </template>
+            </div>
+        </lightning-card>
+    </template>
+</template>

@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Profile xmlns="http://soap.sforce.com/2006/04/metadata">
+    <applicationVisibilities>
+        <application>demo_p_Field_Inventory</application>
+        <default>true</default>
+        <visible>true</visible>
+    </applicationVisibilities>
+    <custom>true</custom>
+    <description>demo_p lightweight FIM demo (back office)</description>
+    <layoutAssignments>
+        <layout>OrderItem-Order Product Layout</layout>
+    </layoutAssignments>
+    <layoutAssignments>
+        <layout>Account-demo_p Hospital Layout</layout>
+        <recordType>Account.demo_p_Hospital</recordType>
+    </layoutAssignments>
+    <layoutAssignments>
+        <layout>Order-demo_p ESS Order Layout</layout>
+        <recordType>Order.demo_p_ESS</recordType>
+    </layoutAssignments>
+    <layoutAssignments>
+        <layout>Location-demo_p Location Office Layout</layout>
+    </layoutAssignments>
+    <layoutAssignments>
+        <layout>Visit-demo_p ESS Office Layout</layout>
+        <recordType>Visit.demo_p_ESS</recordType>
+    </layoutAssignments>
+    <layoutAssignments>
+        <layout>ProductRequest-demo_p Replenishment Office Layout</layout>
+        <recordType>ProductRequest.demo_p_Replenishment</recordType>
+    </layoutAssignments>
+    <layoutAssignments>
+        <layout>Visit-demo_p Audit Layout</layout>
+        <recordType>Visit.demo_p_Audit</recordType>
+    </layoutAssignments>
+    <layoutAssignments>
+        <layout>demo_p_Non_Serialized_Product__c-demo_p Stock Layout</layout>
+    </layoutAssignments>
+    <layoutAssignments>
+        <layout>demo_p_Scan_Line__c-demo_p Audit Line Layout</layout>
+    </layoutAssignments>
+    <layoutAssignments>
+        <layout>demo_p_ESS_Co_Owner__c-demo_p Co-Owner Layout</layout>
+    </layoutAssignments>
+    <recordTypeVisibilities>
+        <default>true</default>
+        <recordType>Account.demo_p_Hospital</recordType>
+        <visible>true</visible>
+    </recordTypeVisibilities>
+    <recordTypeVisibilities>
+        <default>true</default>
+        <recordType>Order.demo_p_ESS</recordType>
+        <visible>true</visible>
+    </recordTypeVisibilities>
+    <recordTypeVisibilities>
+        <default>true</default>
+        <recordType>Product2.demo_p_Device</recordType>
+        <visible>true</visible>
+    </recordTypeVisibilities>
+    <recordTypeVisibilities>
+        <default>true</default>
+        <recordType>ProductRequest.demo_p_Replenishment</recordType>
+        <visible>true</visible>
+    </recordTypeVisibilities>
+    <recordTypeVisibilities>
+        <default>true</default>
+        <recordType>ProductRequestLineItem.demo_p_Replenishment</recordType>
+        <visible>true</visible>
+    </recordTypeVisibilities>
+    <recordTypeVisibilities>
+        <default>true</default>
+        <recordType>Visit.demo_p_Audit</recordType>
+        <visible>true</visible>
+    </recordTypeVisibilities>
+    <recordTypeVisibilities>
+        <default>false</default>
+        <recordType>Visit.demo_p_ESS</recordType>
+        <visible>true</visible>
+    </recordTypeVisibilities>
+    <tabVisibilities>
+        <tab>standard-Contact</tab>
+        <visibility>DefaultOn</visibility>
+    </tabVisibilities>
+    <tabVisibilities>
+        <tab>standard-Location</tab>
+        <visibility>DefaultOn</visibility>
+    </tabVisibilities>
+    <tabVisibilities>
+        <tab>standard-Visit</tab>
+        <visibility>DefaultOn</visibility>
+    </tabVisibilities>
+    <userLicense>Salesforce</userLicense>
+    <userPermissions>
+        <enabled>true</enabled>
+        <name>LightningExperienceUser</name>
+    </userPermissions>
+</Profile>

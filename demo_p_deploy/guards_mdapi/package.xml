@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <types>
+        <members>PopulateVisitAmount</members>
+        <members>VisitTrigger</members>
+        <members>fa_Location_Trigger</members>
+        <members>fa_ProductItem_Trigger</members>
+        <name>ApexTrigger</name>
+    </types>
+    <types>
+        <members>Demo_Order_Default_Billing_Day</members>
+        <name>Flow</name>
+    </types>
+    <version>68.0</version>
+</Package>

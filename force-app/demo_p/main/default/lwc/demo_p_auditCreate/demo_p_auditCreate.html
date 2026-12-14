@@ -1,0 +1,22 @@
+<template>
+    <lightning-quick-action-panel header="Create Audit">
+        <template lwc:if={d}>
+            <template lwc:if={blocked}>
+                <p class="slds-text-color_weak">{blocked}</p>
+            </template>
+            <template lwc:else>
+                <p class="slds-m-bottom_small">{d.auditType} audit of <strong>{d.locationName}</strong></p>
+                <template lwc:if={d.openAudits}>
+                    <div class="slds-box slds-box_x-small slds-theme_warning slds-m-bottom_small">This location already has {d.openAudits} open audit(s).</div>
+                </template>
+                <lightning-combobox label="Assign to" value={assigneeId} options={d.assignees} onchange={handleAssignee}></lightning-combobox>
+                <lightning-input type="date" label="Due date" value={dueDate} onchange={handleDue} class="slds-m-top_x-small"></lightning-input>
+            </template>
+        </template>
+        <template lwc:if={busy}><lightning-spinner size="small" alternative-text="Working"></lightning-spinner></template>
+        <div slot="footer">
+            <lightning-button label="Cancel" onclick={close}></lightning-button>
+            <lightning-button class="slds-m-left_x-small" label="Create" variant="brand" onclick={handleCreate} disabled={cannotCreate}></lightning-button>
+        </div>
+    </lightning-quick-action-panel>
+</template>

@@ -1,0 +1,274 @@
+{
+  "size": [
+    1920,
+    1080
+  ],
+  "dir": "shots/cards",
+  "format": "states[k].at = 1-based narration sentence at which state k appears; 0 = from the start of the card. states[k].sentences = sentences spoken while it shows.",
+  "cards": [
+    {
+      "id": "S01",
+      "title": "Field Inventory for Salesforce",
+      "silent": false,
+      "sentences": [
+        "Field Inventory for Salesforce.",
+        "Reps work on their phones, and Back Office works on the desktop."
+      ],
+      "states": [
+        {
+          "state": "s0",
+          "png": "S01_s0.png",
+          "at": 0,
+          "sentences": [
+            1,
+            2
+          ],
+          "shows": "all"
+        }
+      ]
+    },
+    {
+      "id": "S02",
+      "title": "Two workflows",
+      "silent": false,
+      "sentences": [
+        "Field Inventory has two workflows.",
+        "The ESS, or Electronic Sticker Sheet, records the units used in a hospital case and orders replacements.",
+        "The Audit counts stock: an Audit Trunk counts a rep's trunk, and an Audit Consignment counts a hospital's shelf stock."
+      ],
+      "states": [
+        {
+          "state": "s0",
+          "png": "S02_s0.png",
+          "at": 0,
+          "sentences": [
+            1
+          ],
+          "shows": "all"
+        },
+        {
+          "state": "s1",
+          "png": "S02_s1.png",
+          "at": 2,
+          "sentences": [
+            2
+          ],
+          "shows": "ESS tile"
+        },
+        {
+          "state": "s2",
+          "png": "S02_s2.png",
+          "at": 3,
+          "sentences": [
+            3
+          ],
+          "shows": "Audit tile with Audit Trunk and Audit Consignment"
+        }
+      ]
+    },
+    {
+      "id": "S03",
+      "title": "Phone and desktop",
+      "silent": false,
+      "sentences": [
+        "Reps, that is Territory Managers, Associate TMs and Clinical Specialists, use the Salesforce mobile app.",
+        "Back Office uses the desktop.",
+        "Each ESS and Audit is a Salesforce record with a status, bell notifications and PDFs saved in Files."
+      ],
+      "states": [
+        {
+          "state": "s0",
+          "png": "S03_s0.png",
+          "at": 0,
+          "sentences": [],
+          "shows": "all"
+        },
+        {
+          "state": "s1",
+          "png": "S03_s1.png",
+          "at": 1,
+          "sentences": [
+            1
+          ],
+          "shows": "Rep · phone panel"
+        },
+        {
+          "state": "s2",
+          "png": "S03_s2.png",
+          "at": 2,
+          "sentences": [
+            2
+          ],
+          "shows": "Back Office · desktop panel"
+        },
+        {
+          "state": "s3",
+          "png": "S03_s3.png",
+          "at": 3,
+          "sentences": [
+            3
+          ],
+          "shows": "Salesforce record strip"
+        }
+      ]
+    },
+    {
+      "id": "SEC1",
+      "title": "Finding your way",
+      "silent": true,
+      "sentences": [],
+      "states": [
+        {
+          "state": "s0",
+          "png": "SEC1_s0.png",
+          "at": 0,
+          "sentences": [],
+          "shows": "all"
+        }
+      ]
+    },
+    {
+      "id": "S09",
+      "title": "Workflow 1 · ESS",
+      "silent": false,
+      "sentences": [
+        "Workflow one, the ESS.",
+        "The rep records and signs the case on the phone, Salesforce prices it and orders the replacements, and Back Office ships them and closes the ESS.",
+        "Emails and notifications tell each person when it's their turn."
+      ],
+      "states": [
+        {
+          "state": "s0",
+          "png": "S09_s0.png",
+          "at": 0,
+          "sentences": [
+            1
+          ],
+          "shows": "all"
+        },
+        {
+          "state": "s1",
+          "png": "S09_s1.png",
+          "at": 2,
+          "sentences": [
+            2
+          ],
+          "shows": "three lanes"
+        },
+        {
+          "state": "s2",
+          "png": "S09_s2.png",
+          "at": 3,
+          "sentences": [
+            3
+          ],
+          "shows": "Emails and notifications row"
+        }
+      ]
+    },
+    {
+      "id": "S25",
+      "title": "Workflow 2 · Audit",
+      "silent": false,
+      "sentences": [
+        "Workflow two, the Audit.",
+        "Back Office asks for a count, the rep counts on the phone, Salesforce compares it with the stock it expects, and Back Office explains each difference.",
+        "An Audit never changes stock.",
+        "Emails and notifications keep the rep and Back Office informed."
+      ],
+      "states": [
+        {
+          "state": "s0",
+          "png": "S25_s0.png",
+          "at": 0,
+          "sentences": [
+            1
+          ],
+          "shows": "all"
+        },
+        {
+          "state": "s1",
+          "png": "S25_s1.png",
+          "at": 2,
+          "sentences": [
+            2
+          ],
+          "shows": "four steps"
+        },
+        {
+          "state": "s2",
+          "png": "S25_s2.png",
+          "at": 3,
+          "sentences": [
+            3
+          ],
+          "shows": "Audit Trunk, Audit Consignment and the note"
+        },
+        {
+          "state": "s3",
+          "png": "S25_s3.png",
+          "at": 4,
+          "sentences": [
+            4
+          ],
+          "shows": "Emails and notifications row"
+        }
+      ]
+    },
+    {
+      "id": "S37",
+      "title": "Offline and online",
+      "silent": false,
+      "sentences": [
+        "On the phone, an open ESS or Audit keeps working without signal and uploads when the phone reconnects.",
+        "My Inventory, Hospital Inventory, My Delivery and every Back Office step need a connection."
+      ],
+      "states": [
+        {
+          "state": "s0",
+          "png": "S37_s0.png",
+          "at": 0,
+          "sentences": [],
+          "shows": "all"
+        },
+        {
+          "state": "s1",
+          "png": "S37_s1.png",
+          "at": 1,
+          "sentences": [
+            1
+          ],
+          "shows": "Works offline and When the phone reconnects"
+        },
+        {
+          "state": "s2",
+          "png": "S37_s2.png",
+          "at": 2,
+          "sentences": [
+            2
+          ],
+          "shows": "Online only"
+        }
+      ]
+    },
+    {
+      "id": "S38",
+      "title": "Closing",
+      "silent": false,
+      "sentences": [
+        "Two workflows on one platform: reps record and count on their phones, and Back Office processes, ships and reconciles in Salesforce."
+      ],
+      "states": [
+        {
+          "state": "s0",
+          "png": "S38_s0.png",
+          "at": 0,
+          "sentences": [
+            1
+          ],
+          "shows": "all"
+        }
+      ]
+    }
+  ]
+}

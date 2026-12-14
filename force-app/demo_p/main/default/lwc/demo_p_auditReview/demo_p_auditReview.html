@@ -1,0 +1,59 @@
+<template>
+    <!-- Discrepancy tab (2026-12-13; replaces "Review & Submit"). New conditional blocks use if:true (Komaci reads them). -->
+    <div class="slds-p-vertical_small">
+        <p class="summary-units slds-text-title_bold">{unitsLabel}</p>
+        <p class="summary-items slds-text-body_small slds-m-top_xx-small">
+            <span class="fig fig_ok">✓ {matchLabel}</span>
+            <span class="fig fig_missing">{missingLabel}</span>
+            <span class="fig fig_extra">{extraLabel}</span>
+        </p>
+
+        <template if:true={hasMissing}>
+            <div class="section-title slds-text-title_caps">Missing</div>
+            <template for:each={missingRows} for:item="r">
+                <div key={r.key} class="item-row">
+                    <div class="slds-grid slds-grid_align-spread">
+                        <p class="slds-text-title_bold">{r.name}</p>
+                        <span class="diff diff_missing">{r.diffLabel}</span>
+                    </div>
+                    <p class="slds-text-body_small">{r.detail}</p>
+                    <p class="slds-text-body_small slds-text-color_weak">{r.figures}</p>
+                </div>
+            </template>
+        </template>
+
+        <template if:true={hasExtra}>
+            <div class="section-title slds-text-title_caps">Extra <span class="section-sub">{extraSub}</span></div>
+            <template for:each={extraRows} for:item="r">
+                <div key={r.key} class="item-row">
+                    <div class="slds-grid slds-grid_align-spread">
+                        <p class="slds-text-title_bold">{r.name}</p>
+                        <span class="diff diff_extra">{r.diffLabel}</span>
+                    </div>
+                    <p class="slds-text-body_small">{r.detail}</p>
+                    <p class="slds-text-body_small slds-text-color_weak">{r.figures}</p>
+                </div>
+            </template>
+        </template>
+
+        <template if:true={hasMatched}>
+            <button type="button" class="section-toggle slds-text-title_caps" aria-expanded={matchedExpanded} onclick={toggleMatched}>
+                <span>Matched ({matchCount})</span><span class="chevron">{matchedChevron}</span>
+            </button>
+            <template if:true={matchedOpen}>
+                <template for:each={matchedRows} for:item="r">
+                    <div key={r.key} class="item-row">
+                        <p class="slds-text-title_bold">{r.name}</p>
+                        <p class="slds-text-body_small">{r.detail}</p>
+                        <p class="slds-text-body_small slds-text-color_weak">{r.figures}</p>
+                    </div>
+                </template>
+            </template>
+        </template>
+
+        <template if:true={isEmpty}>
+            <p class="slds-p-vertical_small slds-text-color_weak">Nothing counted, and no stock at this location.</p>
+        </template>
+        <!-- Submit is the hub's, under every tab (2026-12-13) -->
+    </div>
+</template>

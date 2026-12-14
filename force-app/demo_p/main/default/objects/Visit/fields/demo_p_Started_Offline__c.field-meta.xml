@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>demo_p_Started_Offline__c</fullName>
+    <label>Started Offline</label>
+    <description>demo_p lightweight FIM demo</description>
+    <type>Checkbox</type>
+    <defaultValue>false</defaultValue>
+</CustomField>

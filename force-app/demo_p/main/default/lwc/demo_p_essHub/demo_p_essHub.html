@@ -1,0 +1,70 @@
+<template>
+    <!-- header: the ESS label only (2026-12-12): no data-age chip / refresh icon, no hospital + status line. The hub still refreshes
+         silently on open, on reconnect and on a page refresh (registerRefreshHandler); Close comes from the action / viewer. -->
+    <lightning-card title="Electronic Sticker Sheet" icon-name="standard:visit_templates">
+        <div class="slds-p-horizontal_small">
+            <template lwc:if={blockedMessage}>
+                <div class="slds-box slds-box_x-small slds-theme_shade slds-m-vertical_small">{blockedMessage}</div>
+                <div class="slds-m-bottom_small"><lightning-button label="Close" onclick={handleClose}></lightning-button></div>
+            </template>
+            <!-- 2026-12-13: a new ESS gets its Order a moment after the create (demo_p_EssOrderJob); lines need it, so the tabs wait -->
+            <template lwc:elseif={preparing}>
+                <div class="ess-prep" role="status" aria-live="polite">
+                    <template lwc:if={prepOffline}>
+                        <p class="ess-prep-title">This ESS isn't ready on this phone yet</p>
+                        <p class="ess-prep-text">Open it once while you're online. After that you can add products offline too.</p>
+                        <div class="ess-prep-actions"><lightning-button label="Close" onclick={handleClose}></lightning-button></div>
+                    </template>
+                    <template lwc:elseif={prepFailed}>
+                        <p class="ess-prep-title">The ESS could not be prepared</p>
+                        <p class="ess-prep-error">{orderProblem}</p>
+                        <p class="ess-prep-text">Try again. If it keeps failing, ask back office.</p>
+                        <div class="ess-prep-actions">
+                            <lightning-button label="Close" onclick={handleClose}></lightning-button>
+                            <lightning-button class="slds-m-left_x-small" variant="brand" label="Try again" onclick={handleRetryOrder}></lightning-button>
+                        </div>
+                    </template>
+                    <template lwc:else>
+                        <div class="ess-prep-spinner"><lightning-spinner size="small" alternative-text="Preparing the ESS"></lightning-spinner></div>
+                        <p class="ess-prep-title">Preparing the ESS…</p>
+                        <template lwc:if={showOrderRetry}>
+                            <p class="ess-prep-text">This is taking longer than usual.</p>
+                            <div class="ess-prep-actions">
+                                <lightning-button variant="brand" label="Try again" onclick={handleRetryOrder}></lightning-button>
+                            </div>
+                        </template>
+                    </template>
+                </div>
+            </template>
+            <template lwc:elseif={showHub}>
+                <template lwc:if={readOnlyReason}>
+                    <div class="slds-box slds-box_x-small slds-theme_shade slds-m-vertical_x-small">{readOnlyReason}</div>
+                </template>
+                <template lwc:if={busy}><lightning-spinner size="small" alternative-text="Working"></lightning-spinner></template>
+                <!-- plain 3-segment tab bar (lightning-tabset's blue selected / focus box can't be styled from here) -->
+                <div class="ess-tabs" role="tablist" aria-label="ESS sections">
+                    <template for:each={tabs} for:item="t">
+                        <button key={t.id} type="button" role="tab" class={t.cls} data-id={t.id} aria-selected={t.selected}
+                            tabindex={t.tabindex} onclick={handleTab} onkeydown={handleTabKey}>{t.label}</button>
+                    </template>
+                </div>
+                <!-- all three stay rendered (like lightning-tab after its first visit), so Add Products keeps its state -->
+                <div class={addPanelCls} role="tabpanel" data-panel="add" aria-label="Add Products">
+                    <c-demo_p_ess-add-products ctx={ctx} lines={lines} editable={editable} notice={notice}
+                        onaddline={handleAddLine} onupdateline={handleUpdateLine} ondeleteline={handleDeleteLine}
+                        onretryline={handleRetryLine} onremoveline={handleDeleteLine}></c-demo_p_ess-add-products>
+                </div>
+                <div class={replenishPanelCls} role="tabpanel" data-panel="replenish" aria-label="Replenishment">
+                    <c-demo_p_ess-lines ctx={ctx} lines={lines} editable={editable} onreplenishset={handleReplenishSet}></c-demo_p_ess-lines>
+                </div>
+                <div class={submitPanelCls} role="tabpanel" data-panel="submit" aria-label="Submit">
+                    <c-demo_p_ess-review ctx={ctx} lines={lines} editable={editable} submitted={submitResult}
+                        onsubmit={handleSubmit}></c-demo_p_ess-review>
+                </div>
+            </template>
+            <template lwc:else>
+                <p class="slds-p-around_small slds-text-color_weak">Loading the ESS…</p>
+            </template>
+        </div>
+    </lightning-card>
+</template>

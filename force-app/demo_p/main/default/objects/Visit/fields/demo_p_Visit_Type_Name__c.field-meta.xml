@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>demo_p_Visit_Type_Name__c</fullName>
+    <label>Visit Type</label>
+    <description>demo_p lightweight FIM demo: name of the Visit Type (our ESS / audit WorkTypes, Ids from FIM Demo Settings), for list views</description>
+    <type>Text</type>
+    <formula>IF(CASESAFEID(VisitTypeId) = $Setup.demo_p_Settings__c.demo_p_ESS_WorkType_Id__c, 'Electronic Sticker Sheet', IF(CASESAFEID(VisitTypeId) = $Setup.demo_p_Settings__c.demo_p_Audit_WorkType_Id__c, 'Inventory Audit', ''))</formula>
+    <formulaTreatBlanksAs>BlankAsZero</formulaTreatBlanksAs>
+</CustomField>

@@ -1,0 +1,19 @@
+<template>
+    <lightning-card title="My Inventory" icon-name="custom:custom98">
+        <div slot="actions">
+            <c-demo_p_ui-data-age served-at={servedAt} refreshing={refreshing} offline={offline} onrefresh={refresh}></c-demo_p_ui-data-age>
+        </div>
+        <div class="slds-p-horizontal_small">
+            <template lwc:if={myTrunk}>
+                <p class="slds-text-title_bold">{myTrunk.name}</p>
+                <div class="slds-m-vertical_small">
+                    <span class="slds-badge slds-theme_error">Expired {myTrunk.expired}</span>
+                </div>
+                <c-demo_p_inventory-list rows={myTrunk.rows} empty-message="Your trunk is empty."></c-demo_p_inventory-list>
+            </template>
+            <template lwc:else>
+                <p class="slds-text-color_weak slds-p-around_small">You don't have a trunk.</p>
+            </template>
+        </div>
+    </lightning-card>
+</template>

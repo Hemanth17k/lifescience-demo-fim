@@ -1,0 +1,42 @@
+/* Expiry tab (2026-12-13): expired in red, expiring in amber; rows split by a hairline. */
+.section-title {
+    margin-top: 1rem;
+    padding-bottom: 0.25rem;
+    border-bottom: 1px solid #dddbda;
+}
+.section_expired,
+.date_expired {
+    color: #ba0517;
+}
+.section_expiring,
+.date_expiring {
+    color: #a96404;
+}
+.item-row {
+    padding: 0.5rem 0;
+}
+.item-row + .item-row {
+    border-top: 1px solid #e5e5e5;
+}
+.section-toggle {
+    display: flex;
+    justify-content: space-between;
+    width: 100%;
+    margin-top: 1rem;
+    padding: 0.5rem 0 0.25rem;
+    border: 0;
+    border-bottom: 1px solid #dddbda;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    outline: none;
+    -webkit-tap-highlight-color: transparent;
+}
+.section-toggle:focus-visible {
+    background: #f3f3f3;
+}
+.chevron {
+    padding-right: 0.25rem;
+}

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>demo_p_Signature__c</fullName>
+    <label>Signature</label>
+    <description>demo_p lightweight FIM demo: ESS authorization signature, PNG data URL (data:image/png;base64,...)</description>
+    <type>LongTextArea</type>
+    <length>131072</length>
+    <visibleLines>3</visibleLines>
+</CustomField>

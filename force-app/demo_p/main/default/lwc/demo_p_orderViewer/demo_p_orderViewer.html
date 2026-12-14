@@ -1,0 +1,54 @@
+<template>
+    <lightning-card title={title} icon-name="standard:orders">
+        <div class="slds-p-horizontal_small">
+            <template lwc:if={hasData}>
+                <div class="slds-grid slds-wrap slds-gutters_x-small">
+                    <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
+                        <div class="slds-form-element slds-form-element_readonly slds-form-element_stacked">
+                            <span class="slds-form-element__label">Order Number</span>
+                            <div class="slds-form-element__control"><div class="slds-form-element__static">{orderNumber}</div></div>
+                        </div>
+                    </div>
+                    <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
+                        <div class="slds-form-element slds-form-element_readonly slds-form-element_stacked">
+                            <span class="slds-form-element__label">Account</span>
+                            <div class="slds-form-element__control"><div class="slds-form-element__static">{accountName}</div></div>
+                        </div>
+                    </div>
+                    <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
+                        <div class="slds-form-element slds-form-element_readonly slds-form-element_stacked">
+                            <span class="slds-form-element__label">ESS Visit</span>
+                            <div class="slds-form-element__control"><div class="slds-form-element__static">{visitName}</div></div>
+                        </div>
+                    </div>
+                    <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
+                        <div class="slds-form-element slds-form-element_readonly slds-form-element_stacked">
+                            <span class="slds-form-element__label">Status</span>
+                            <div class="slds-form-element__control"><div class="slds-form-element__static">{status}</div></div>
+                        </div>
+                    </div>
+                    <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
+                        <div class="slds-form-element slds-form-element_readonly slds-form-element_stacked">
+                            <span class="slds-form-element__label">Total Amount</span>
+                            <div class="slds-form-element__control"><div class="slds-form-element__static"><template lwc:if={hasAmount}><lightning-formatted-number value={totalAmount} format-style="currency" currency-code={currencyCode}></lightning-formatted-number></template><template lwc:else>—</template></div></div>
+                        </div>
+                    </div>
+                    <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
+                        <div class="slds-form-element slds-form-element_readonly slds-form-element_stacked">
+                            <span class="slds-form-element__label">Effective Date</span>
+                            <div class="slds-form-element__control"><div class="slds-form-element__static"><template lwc:if={effectiveDate}><lightning-formatted-date-time value={effectiveDate} time-zone="UTC"></lightning-formatted-date-time></template><template lwc:else>—</template></div></div>
+                        </div>
+                    </div>
+                </div>
+            </template>
+            <template lwc:elseif={hasError}>
+                <p class="slds-text-color_weak slds-p-around_small">This order is not available on this device.</p>
+            </template>
+            <template lwc:else>
+                <div class="slds-is-relative slds-p-around_large">
+                    <lightning-spinner alternative-text="Loading" size="small"></lightning-spinner>
+                </div>
+            </template>
+        </div>
+    </lightning-card>
+</template>

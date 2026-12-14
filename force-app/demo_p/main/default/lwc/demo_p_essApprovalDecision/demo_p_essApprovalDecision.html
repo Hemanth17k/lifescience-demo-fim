@@ -1,0 +1,34 @@
+<template>
+    <template lwc:if={show}>
+        <lightning-card title={title} icon-name="standard:approval">
+            <div class="slds-p-horizontal_small">
+                <p class="slds-text-body_small slds-text-color_weak slds-m-bottom_small">
+                    {state.repName} asked for free replacement stock on these lines. Approve or reject each one; you can decide some now and the rest later.
+                </p>
+                <template lwc:if={busy}><lightning-spinner size="small" alternative-text="Saving"></lightning-spinner></template>
+                <template for:each={rows} for:item="r">
+                    <div key={r.id} class="slds-box slds-box_x-small slds-m-bottom_x-small">
+                        <div class="slds-grid slds-wrap slds-gutters_x-small">
+                            <div class="slds-col slds-size_1-of-1 slds-medium-size_5-of-12">
+                                <p class="slds-text-title_bold">{r.product}</p>
+                                <p class="slds-text-body_small">{r.ident} · from {r.stockFrom} · list {r.priceLabel}</p>
+                                <p class="slds-text-body_small slds-text-color_weak">{r.reason}</p>
+                            </div>
+                            <div class="slds-col slds-size_1-of-1 slds-medium-size_3-of-12">
+                                <lightning-radio-group name={r.id} label="Decision" variant="label-hidden" type="button"
+                                    options={options} value={r.choice} data-id={r.id} onchange={handleChoice}></lightning-radio-group>
+                            </div>
+                            <div class="slds-col slds-size_1-of-1 slds-medium-size_4-of-12">
+                                <lightning-input label="Comment (optional)" variant="label-hidden" placeholder="Comment (optional)"
+                                    value={r.comment} data-id={r.id} onchange={handleComment} max-length="255"></lightning-input>
+                            </div>
+                        </div>
+                    </div>
+                </template>
+                <div class="slds-m-top_small slds-m-bottom_x-small">
+                    <lightning-button variant="brand" label={saveLabel} onclick={handleSave} disabled={saveDisabled}></lightning-button>
+                </div>
+            </div>
+        </lightning-card>
+    </template>
+</template>

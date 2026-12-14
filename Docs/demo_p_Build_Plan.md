@@ -83,7 +83,7 @@ Sign-off in **3 batches**: A = Stages 1–3, B = 4–6, C = 7–9.
 |---|---|---|---|
 | 1 | `01_Foundation.md` | Visit RTs, WorkTypes, data model, settings, switch, guards in other demos' triggers | 0.9 h |
 | 2 | `02_Security_and_Account_Sharing.md` | Personas, 2 profiles, roles, permission sets, app, 5 users, account-team access | 0.6 h |
-| 3 | `03_Inventory.md` | 3 trunks + 3 hospitals' stock, ownership, sharing, Trunk / Hospital Inventory screens, silent refresh | 0.75 h |
+| 3 | `03_Inventory.md` | 3 trunks + 3 hospitals' stock, ownership, sharing, My Inventory / Hospital Inventory screens, silent refresh | 0.75 h |
 | 4 | `04_ESS.md` | ESS create (online), co-owners + "Stock from", one Hub for online and offline, scan, lines, replenish, submit, stock use, SAP panel, lock | 1.5 h |
 | 5 | `05_Approvals_and_Back_Office.md` | Per-line AD approval + email, back-office statuses, discard, ship/receive | 0.9 h |
 | 6 | `06_Audit.md` | Audit count, submit, tally (Scanned/Expected/Accounted/Recon/Diff), Run button, create button | 0.9 h |
@@ -446,6 +446,9 @@ trigger demo_p_VisitTrigger on Visit (before insert, before update, after insert
 | Permission sets are checked one by one | Each set that grants Visit also grants Location read (View All with View All); Account read needs Contact read; ProductItem read needs Product2 read |
 | Layouts must carry some system-required fields | Account layout has `ParentId`; Location layout has `ParentLocationId` and a required `LocationType` |
 | Adding team roles replaces the whole `SalesTeamRole` list | Our file is the retrieved list plus `TM`, `ATM`, `CS`, `AD`. These values also appear for **opportunity** teams |
+| **Our Apex must be API 61.0, not 68.0** (found after the first deploy, 11-12-2026) | At API 68.0 our SOQL and DML ran with the running user's field access. Users of other demos can't see our fields, so `demo_p_ProductItemTrigger` failed their ProductItem inserts (23 of their 51 test methods failed). All our classes and triggers are now **61.0**, the same as the other demos' code, and their tests pass again. LWCs stay at 68.0 |
+| Admin running setup, tests and jobs | Record types and fields aren't on the System Administrator profile. Permission set **`demo_p_Admin_Setup`** (*FIM Demo Admin*) gives our RTs, fields, objects and custom permissions, and is assigned to the admin user. The profile isn't touched |
+| Test users | Test reps get `demo_p_Base` + the Industries Visit licence, like real reps; without read access they can't own stock rows |
 | Packaging | Our code: `force-app/demo_p` (manifest `manifest/demo_p_batchA.xml`). Guards: `demo_p_deploy/guards_mdapi`, outside `force-app`. `demo_p_deploy/build_package.js` merges both into one package (143 components; dry run clean 11-12-2026). Separate stage manifests would fail, because later stages need the earlier fields |
 
 ---
@@ -511,8 +514,8 @@ The **Back Office** user gets `demo_p_Base` + the 4 office sets.
 
 | Tab | Field users | Back Office |
 |---|---|---|
-| Trunk Inventory | ✓ | ✓ (picks any trunk) |
-| Hospital Inventory | ✓ | ✓ |
+| My Inventory | ✓ (own trunk only; AD has none) | — (tab hidden) |
+| Hospital Inventory | ✓ | — (tab hidden) |
 | Visits (ESS / Audit list views) | ✓ | ✓ |
 | Accounts, Locations, Non Serialized Products, Product Requests | ✓ | ✓ |
 | Scenario (run next day, reset) | — | ✓ |
@@ -595,10 +598,12 @@ ATM and CS don't share a hospital, so they don't see each other's trunk. That's 
 | `demo_p_InventoryService` | Apex | Owners, ProductItem link, quantity |
 | `demo_p_InventorySharingService` | Apex (`without sharing`, only writes shares) | `recompute(Set<Id> locationIds)` |
 | `demo_p_InventoryController` | Apex, `with sharing`, cacheable | `getTrunks()` (own + shared, own first, with stock rows and in-transit counts; this is also how **shared trunks reach the phone offline**, D26) and `getHospitals()` (each visible hospital with its consignment stock). One call per tab, so one cached answer covers the whole tab offline. Each answer has `servedAt` |
-| `demo_p_inventoryList` | LWC leaf | Grouped by product: lot/serial, expiry, qty, band badge; band filter chips |
-| `demo_p_trunkInventory` | LWC tab | Trunk picker (own trunk default; shared trunks marked *read-only*), counts per band, in-transit count |
-| `demo_p_hospitalInventory` | LWC tab | Hospital picker → list |
+| `demo_p_inventoryList` | LWC leaf | Grouped by product: lot/serial, expiry, qty; an *Expired* tag only on expired rows (no OK / Expiring tags); filter chips **All / Expired** only. Expiring is still computed (band field, Stage 7 notifications) but not shown on these screens |
+| `demo_p_trunkInventory` | LWC tab, label **My Inventory** | The user's **own trunk only**, no picker (trunks shared with co-workers are not shown here; sharing is used by ESS 'Stock from'). Expired count only. Same for every user, no picker: AD (no trunk) sees *You don't have a trunk.* |
+| `demo_p_hospitalInventory` | LWC tab | Hospital picker (hospitals the user can see) → Expired count → list |
 | `demo_p_refreshLib`, `demo_p_uiDataAge` | LWC module + leaf | Silent refresh on open / reconnect / tap, data-age chip (Stage 7 §7.3) |
+
+Tab access: both tabs come from permission sets **TM, ATM, CS, AD** (not `demo_p_Base`), so **Back Office doesn't see them**.
 
 **Not handled (assumed fine for the demo):** if a hospital changes owner after seeding, its `CONSIGN` Location keeps the old owner.
 
@@ -607,9 +612,10 @@ ATM and CS don't share a hospital, so they don't see each other's trunk. That's 
 ### 3.4 Acceptance
 
 - [ ] TM, ATM and CS each own a trunk; their stock rows are owned by them.
-- [ ] TM sees ATM's and CS's trunks read-only; ATM can't see CS's trunk and vice versa.
+- [ ] My Inventory shows only the user's own trunk. (Sharing: TM can read ATM's and CS's trunks; ATM can't read CS's and vice versa — checked with scripts/apex/demo_p_check_access.apex.)
 - [ ] Remove ATM from B: the ATM loses the TM trunk and B's stock; the TM loses the ATM trunk.
-- [ ] Bands: rows dated yesterday / +30 / +200 show Expired / Expiring / OK.
+- [ ] Bands: rows dated yesterday / +30 / +200 get band Expired / Expiring / OK (record field); the screens tag only Expired.
+- [ ] Back Office has no My Inventory / Hospital Inventory tabs; AD sees both, with *You don't have a trunk.* on My Inventory.
 - [ ] No `LocationShare` rows from the `fa_*` triggers on our Locations.
 - [ ] Change a quantity on desktop; the rep's tab refreshes on open (chip *Updated*).
 
@@ -786,10 +792,10 @@ ProductRequest (demo_p_Replenishment)  Submitted ──Ship──► In Progress
 
 - Action `ProductRequest.demo_p_Replenishment_Action` opens screen flow `demo_p_Replenishment_Action` (Ship / Receive). The scenario job does the same (Stage 8).
 - **Receive** (`demo_p_ReplenishmentService.receive`):
-  - one stock row per line in the destination trunk: lot `R-<yyMMdd>-<n>` (serialized: serial `S-<yyMMdd>-<n>`), expiry today + 365, quantity 1
+  - one stock row per line in the destination trunk: lot `R<yyMMdd><nnn>` (serialized: serial `S<yyMMdd><nnn>`; no hyphens), expiry today + 365, quantity 1
   - status `Received`
   - **bell to the rep** "Replenishment received — n units" (D18)
-- The rep sees *In transit* counts on Trunk Inventory and the requests on the ESS page.
+- The rep sees in-transit requests on the ESS page (My Inventory shows only stock on hand; no In transit label).
 
 ### 5.5 Build
 
@@ -807,7 +813,7 @@ ProductRequest (demo_p_Replenishment)  Submitted ──Ship──► In Progress
 - [ ] ESS with no approval lines: no email, PR at submit.
 - [ ] Back Office: Submitted → PO Pending → PO Processed → Closed; each move shows in the list views and the SAP panel.
 - [ ] Discard of an ESS with pending lines: status `Discard`, pending → Not Required.
-- [ ] Ship → In transit; Receive → new row in the trunk (band OK), rep gets the bell, Trunk Inventory shows it.
+- [ ] Ship → In transit; Receive → new row in the trunk (band OK), rep gets the bell, My Inventory shows it.
 
 ---
 
@@ -978,13 +984,13 @@ Assigned to group `demo_p_Field_Offline` (TM, ATM, CS).
 | `demo_p_Field_Inventory` | `BriefcaseDefinition` |
 | `demo_p_Field_Offline` | Public group |
 | LWC meta | Hubs as `lightning__RecordAction` + `lightning__RecordPage`; tabs as `lightning__Tab`; mobile form factor |
-| Offline landing | Field Inventory Home: Trunk Inventory, *My ESS – Open*, *My Audits – Open* |
+| Offline landing | Field Inventory Home: My Inventory, *My ESS – Open*, *My Audits – Open* |
 
 ### 7.6 Phone test (repeat for TM, ATM, CS; at least one full run)
 
-1. Online: open the app, Trunk Inventory, the open ESS and the open audit, so they're primed. Wait for "up to date".
+1. Online: open the app, My Inventory, the open ESS and the open audit, so they're primed. Wait for "up to date".
 2. Airplane mode on.
-3. Trunk Inventory shows data and the *Saved data* chip, with no error.
+3. My Inventory shows data and the *Saved data* chip, with no error.
 4. ESS: scan 2 units (one unknown), one line `Demo In Field (Non-sterile use)` + replenish, Submit.
 5. Audit: Start, scan 3, review, Submit.
 6. Airplane mode off; drafts sync.
@@ -998,7 +1004,7 @@ Assigned to group `demo_p_Field_Offline` (TM, ATM, CS).
 - [ ] Co-owner CS opens the TM's ESS offline, read-only.
 - [ ] TM, offline, adds a unit with *Stock from: CS trunk*. After sync the CS trunk row has dropped by 1.
 - [ ] Editing a submitted ESS line offline is rejected on sync with the lock message (deliberate test).
-- [ ] Change a quantity on desktop; with network, opening Trunk Inventory on the phone shows it (*Updated*).
+- [ ] Change a quantity on desktop; with network, opening My Inventory on the phone shows it (*Updated*).
 - [ ] Airplane mode: *Saved data*, no error. Bad network: no error, data stays.
 - [ ] After a redeploy and re-prime, the Hubs still open offline.
 
@@ -1089,9 +1095,9 @@ Fill this in as each stage is checked.
 
 | Stage | Dry run | Signed off | Deployed | Acceptance passed | Notes |
 |---|---|---|---|---|---|
-| 1 Foundation (+ guards) | Clean 11-12 (batch A + guards) | | | | Other demos' tests: run after deploy |
-| 2 Security & account sharing | Clean 11-12 (batch A) | | | | |
-| 3 Inventory | Clean 11-12 (batch A) | | | | Tests run after deploy (dry runs here run none) |
+| 1 Foundation (+ guards) | Clean 11-12 (batch A + guards) | 11-12 | 11-12, 142/142 | Our tests 12/12 pass | Other demos' tests before: 41/42 (1 time-out in `fa_Location_Trigger_Handler_Test.setup`, already failing). After first deploy: 23 failures caused by API 68 (fixed by API 61) |
+| 2 Security & account sharing | Clean 11-12 (batch A) | 11-12 | 11-12 | Seeded 11-12. Access check (scripts/apex/demo_p_check_access.apex): TM A,B,C; ATM B; CS A; AD and Back Office all. Screens: check by Login As | + `demo_p_Admin_Setup` for the admin |
+| 3 Inventory | Clean 11-12 (batch A) | 11-12 | 11-12 | Owners, quantities, sharing and bands as specified (TM sees ATM + CS trunks; ATM and CS see only TM trunk; 13 OK / 1 Expiring / 1 Expired). Screens: check by Login As | Other demos' tests after fix: **51/51 pass**; triggers switched back **on** |
 | 4 ESS | | | | | Managed-package test: |
 | 5 Approvals & back office | | | | | |
 | 6 Audit | | | | | |

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<RecordType xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>demo_p_Hospital</fullName>
+    <active>true</active>
+    <label>FIM Hospital</label>
+    <description>demo_p lightweight FIM demo</description>
+</RecordType>

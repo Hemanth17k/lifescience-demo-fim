@@ -1,0 +1,36 @@
+<template>
+    <template lwc:if={noLines}><p class="slds-p-around_small slds-text-color_weak">No lines yet. Add products first.</p></template>
+    <template lwc:elseif={isEmpty}><p class="slds-p-around_small slds-text-color_weak">No products to replenish. Unknown barcodes are never replenished.</p></template>
+    <template lwc:else>
+        <div class="replenish-row slds-box slds-box_x-small slds-m-vertical_x-small">
+            <div class="slds-grid slds-grid_align-spread slds-grid_vertical-align-center">
+                <div class="slds-col">
+                    <p class="slds-text-title_bold">Replenish</p>
+                    <p class="replenish-summary slds-text-body_small slds-text-color_weak">{summary}</p>
+                </div>
+                <div class="slds-shrink-none">
+                    <lightning-input class="replenish-toggle" type="toggle" label="Replenish" variant="label-hidden" checked={allOn}
+                        disabled={toggleDisabled} message-toggle-active="" message-toggle-inactive="" onchange={handleToggle}></lightning-input>
+                </div>
+            </div>
+        </div>
+        <template for:each={groups} for:item="g">
+            <div key={g.productId} class="group-row slds-box slds-box_x-small slds-m-bottom_x-small">
+                <div class="slds-grid slds-grid_align-spread slds-grid_vertical-align-center">
+                    <div class="slds-col">
+                        <p class="slds-text-title_bold">{g.name}</p>
+                        <p class="slds-text-body_small slds-text-color_weak">{g.summary}</p>
+                    </div>
+                    <div class="slds-grid slds-grid_vertical-align-center slds-shrink-none">
+                        <lightning-button-icon class="counter-minus" icon-name="utility:dash" alternative-text="One less to replenish" data-id={g.productId}
+                            onclick={handleMinus} disabled={g.minusDisabled}></lightning-button-icon>
+                        <span class="counter-value slds-text-heading_small slds-p-horizontal_small">{g.on}</span>
+                        <lightning-button-icon class="counter-plus" icon-name="utility:add" alternative-text="One more to replenish" data-id={g.productId}
+                            onclick={handlePlus} disabled={g.plusDisabled}></lightning-button-icon>
+                    </div>
+                </div>
+                <template lwc:if={g.approvalLabel}><span class="slds-badge slds-theme_warning">{g.approvalLabel}</span></template>
+            </div>
+        </template>
+    </template>
+</template>

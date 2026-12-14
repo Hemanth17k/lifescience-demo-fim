@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>demo_p_Needs_Approval__c</fullName>
+    <label>Needs AD Approval</label>
+    <description>demo_p lightweight FIM demo</description>
+    <type>Checkbox</type>
+    <formula>AND(demo_p_Replenish__c, OR(ISPICKVAL(demo_p_Reason__c, 'Opened/Unused - No Charge'), ISPICKVAL(demo_p_Reason__c, 'Demo In Field (Non-sterile use)'), ISPICKVAL(demo_p_Reason__c, 'Evaluation - No Charge')))</formula>
+    <formulaTreatBlanksAs>BlankAsZero</formulaTreatBlanksAs>
+</CustomField>

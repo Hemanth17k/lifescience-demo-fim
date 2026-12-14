@@ -1,0 +1,24 @@
+<template>
+    <lightning-card title={title} icon-name="standard:account">
+        <div slot="actions">
+            <c-demo_p_ui-data-age served-at={servedAt} refreshing={refreshing} offline={offline} onrefresh={refresh}></c-demo_p_ui-data-age>
+        </div>
+        <div class="slds-p-horizontal_small">
+            <template lwc:if={selected}>
+                <template lwc:if={isPicker}>
+                    <lightning-combobox label="Hospital" value={selectedId} options={options} onchange={handlePick}></lightning-combobox>
+                </template>
+                <div class="slds-grid slds-wrap slds-m-vertical_small">
+                    <span class="slds-badge slds-theme_error">Expired {selected.expired}</span>
+                </div>
+                <c-demo_p_inventory-list rows={selected.rows} empty-message="No consignment stock at this hospital."></c-demo_p_inventory-list>
+            </template>
+            <template lwc:elseif={isPicker}>
+                <p class="slds-text-color_weak slds-p-around_small">No hospital to show yet.</p>
+            </template>
+            <template lwc:elseif={data}>
+                <p class="slds-text-color_weak slds-p-around_small">No consignment stock at this hospital.</p>
+            </template>
+        </div>
+    </lightning-card>
+</template>

@@ -1,0 +1,17 @@
+<template>
+    <lightning-card title="Sent to SAP" icon-name="standard:outcome">
+        <div class="slds-p-horizontal_small">
+            <template lwc:if={isEmpty}><p class="slds-text-color_weak">Nothing sent yet. This fills in when the ESS is submitted.</p></template>
+            <ul class="slds-list_dotted">
+                <template for:each={entries} for:item="e">
+                    <li key={e.key}>
+                        <template lwc:if={e.isBilling}>
+                            <span class="slds-text-font_monospace slds-m-right_small">{e.time}</span><span class="slds-m-right_small">Billing log</span><span class="slds-text-color_success">Success</span>
+                        </template>
+                        <template lwc:else><span class="slds-text-font_monospace">{e.text}</span></template>
+                    </li>
+                </template>
+            </ul>
+        </div>
+    </lightning-card>
+</template>

@@ -1,0 +1,133 @@
+.sec-title {
+    margin: 0.875rem 0 0.25rem;
+    padding-bottom: 0.125rem;
+    border-bottom: 1px solid #e5e5e5;
+    color: #444444;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+.kv {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    column-gap: 0.75rem;
+    row-gap: 0.125rem;
+    font-size: 0.8125rem;
+}
+.kv dt {
+    color: #706e6b;
+}
+.kv dd {
+    margin: 0;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.kv-notes {
+    white-space: pre-wrap;
+}
+.grp {
+    margin-top: 0.5rem;
+    border: 1px solid #e5e5e5;
+    border-radius: 0.25rem;
+}
+.grp-head {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.375rem 0.5rem 0;
+    font-weight: 700;
+}
+.grp-qty {
+    white-space: nowrap;
+}
+.grp-cat {
+    padding: 0 0.5rem 0.25rem;
+    color: #706e6b;
+    font-size: 0.75rem;
+}
+.ln {
+    padding: 0.375rem 0.5rem;
+    border-top: 1px solid #f0f0f0;
+    font-size: 0.8125rem;
+}
+.ln-top {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+.ln-price {
+    white-space: nowrap;
+    font-weight: 600;
+}
+.ln-sub {
+    color: #706e6b;
+    font-size: 0.75rem;
+}
+.ln-warn {
+    color: #ba0517;
+}
+.empty {
+    padding: 0.5rem 0;
+    color: #706e6b;
+}
+.total {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 0.75rem;
+    padding: 0.5rem 0;
+    border-top: 2px solid #444444;
+    font-size: 0.9375rem;
+    font-weight: 700;
+    text-transform: uppercase;
+}
+.total-value {
+    text-transform: none;
+}
+.total-note {
+    margin: 0 0 0.25rem;
+    text-align: right;
+    color: #706e6b;
+    font-size: 0.75rem;
+}
+.pdf-note {
+    margin: 0.25rem 0 0;
+    color: #706e6b;
+    font-size: 0.8125rem;
+}
+.sig-hint {
+    color: #706e6b;
+    font-size: 0.75rem;
+}
+.sig-label {
+    display: block;
+    color: #444444;
+    font-size: 0.75rem;
+    margin-bottom: 0.125rem;
+}
+.sig-error {
+    margin-top: 0.125rem;
+    color: #ba0517;
+    font-size: 0.75rem;
+}
+.submit-btn {
+    display: block;
+    margin: 1rem 0 0.5rem;
+}
+.done {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+    margin-top: 0.75rem;
+    padding: 0.625rem 0.75rem;
+    border-radius: 0.25rem;
+    background: #ebf7e6;
+    color: #194e31;
+}
+.view-pdf {
+    display: block;
+    margin-top: 0.5rem;
+}
+.ro-sig {
+    font-size: 0.8125rem;
+}

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>demo_p_Visit__c</fullName>
+    <label>ESS Visit</label>
+    <description>demo_p lightweight FIM demo</description>
+    <type>Lookup</type>
+    <referenceTo>Visit</referenceTo>
+    <relationshipName>demo_p_Replenishments</relationshipName>
+    <relationshipLabel>Replenishments</relationshipLabel>
+    <required>false</required>
+    <deleteConstraint>SetNull</deleteConstraint>
+</CustomField>

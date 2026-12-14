@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>demo_p_Diff__c</fullName>
+    <label>Diff</label>
+    <description>demo_p lightweight FIM demo</description>
+    <type>Number</type>
+    <precision>6</precision>
+    <scale>0</scale>
+    <formula>demo_p_Scanned__c + demo_p_Accounted__c + demo_p_Recon__c - demo_p_Expected__c</formula>
+    <formulaTreatBlanksAs>BlankAsZero</formulaTreatBlanksAs>
+</CustomField>

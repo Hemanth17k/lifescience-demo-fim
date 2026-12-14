@@ -1,0 +1,86 @@
+<template>
+    <div class="review">
+        <!-- VISIT -->
+        <div class="sec-title">Visit</div>
+        <dl class="kv">
+            <dt>Hospital</dt><dd>{hospital}</dd>
+            <dt>Visit date</dt><dd>{visitDateLabel}</dd>
+            <dt>Rep</dt><dd>{rep}</dd>
+            <dt>Co-owners</dt><dd>{coOwnerNames}</dd>
+            <dt>Order</dt><dd>{orderNumber}</dd>
+            <dt>Type</dt><dd>{formType}</dd>
+            <dt>Notes</dt><dd class="kv-notes">{notes}</dd>
+        </dl>
+
+        <!-- ALL PRODUCTS, grouped by product -->
+        <div class="sec-title">All products</div>
+        <template lwc:if={hasGroups}>
+            <template for:each={groups} for:item="g">
+                <div key={g.key} class="grp">
+                    <div class="grp-head">
+                        <span class="grp-name">{g.name}</span>
+                        <span class="grp-qty">Qty {g.qty}</span>
+                    </div>
+                    <template lwc:if={g.catalogNumber}><div class="grp-cat">Cat. No. {g.catalogNumber}</div></template>
+                    <template for:each={g.lines} for:item="l">
+                        <div key={l.key} class="ln">
+                            <div class="ln-top">
+                                <span class="ln-ident">{l.ident}</span>
+                                <span class="ln-price">{l.priceLabel}</span>
+                            </div>
+                            <template lwc:if={l.expiryLabel}><div class="ln-sub">{l.expiryLabel}</div></template>
+                            <div class={l.sourceCls}>{l.sourceLabel}</div>
+                            <div class="ln-sub">{l.reason}</div>
+                        </div>
+                    </template>
+                </div>
+            </template>
+        </template>
+        <template lwc:else>
+            <p class="empty">No products yet. Add them on Add Products.</p>
+        </template>
+
+        <div class="total">
+            <span>Total charge</span>
+            <span class="total-value">{totalCharge}</span>
+        </div>
+        <template lwc:if={hasBillingPriced}><p class="total-note">Excludes lines to be priced by Billing</p></template>
+
+        <template lwc:if={showDone}>
+            <!-- after this session's submit -->
+            <div class="done" role="status">
+                <lightning-icon icon-name="utility:success" variant="success" size="x-small" alternative-text="Done"></lightning-icon>
+                <span class="done-text">{doneMessage}</span>
+            </div>
+            <template lwc:if={pdfDocId}>
+                <lightning-button class="view-pdf" variant="base" label="View PDF" icon-name="doctype:pdf" onclick={handleViewPdf}></lightning-button>
+            </template>
+        </template>
+        <template lwc:elseif={editable}>
+            <p class="pdf-note">The PDF will be emailed.</p>
+
+            <!-- AUTHORIZATION SIGNATURE: optional; any one part filled makes all three required -->
+            <div class="sec-title">Authorization signature</div>
+            <p class="sig-hint">Optional. If you sign, fill in all three.</p>
+            <lightning-input class="sig-name" label="Full name" value={signName} max-length="120" autocomplete="name"
+                onchange={handleName}></lightning-input>
+            <lightning-input class="sig-title slds-m-top_x-small" label="Title" value={signTitle} max-length="120"
+                onchange={handleTitle}></lightning-input>
+            <div class="sig-pad slds-m-top_x-small">
+                <span class="sig-label">Signature</span>
+                <c-demo_p_signature-pad invalid={sigInvalid} suggested-name={signName} onsignaturechange={handleSig}></c-demo_p_signature-pad>
+                <template lwc:if={sigError}><div class="sig-error" role="alert">{sigError}</div></template>
+            </div>
+
+            <lightning-button class="submit-btn" label="Submit ESS" variant="brand" stretch onclick={handleSubmit}></lightning-button>
+        </template>
+        <template lwc:else>
+            <!-- read-only (submitted earlier, or not the owner's session) -->
+            <div class="sec-title">Authorization signature</div>
+            <p class="ro-sig">{signedSummary}</p>
+            <template lwc:if={pdfDocId}>
+                <lightning-button class="view-pdf" variant="base" label="View PDF" icon-name="doctype:pdf" onclick={handleViewPdf}></lightning-button>
+            </template>
+        </template>
+    </div>
+</template>

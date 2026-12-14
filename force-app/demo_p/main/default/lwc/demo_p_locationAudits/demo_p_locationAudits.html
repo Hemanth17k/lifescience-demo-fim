@@ -1,0 +1,16 @@
+<template>
+    <lightning-card title={title} icon-name="standard:task2">
+        <template lwc:if={error}>
+            <p class="slds-p-horizontal_small slds-text-color_error">{error}</p>
+        </template>
+        <template lwc:elseif={hasRows}>
+            <lightning-datatable key-field="id" data={rows} columns={columns} hide-checkbox-column column-widths-mode="auto"></lightning-datatable>
+        </template>
+        <template lwc:elseif={isEmpty}>
+            <p class="slds-p-horizontal_small slds-text-color_weak">No audits for this location yet.</p>
+        </template>
+        <template lwc:else>
+            <div class="slds-is-relative slds-p-around_medium"><lightning-spinner size="small" alternative-text="Loading"></lightning-spinner></div>
+        </template>
+    </lightning-card>
+</template>

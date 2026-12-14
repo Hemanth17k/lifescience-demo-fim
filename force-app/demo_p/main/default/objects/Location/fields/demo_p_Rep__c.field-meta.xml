@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>demo_p_Rep__c</fullName>
+    <label>Rep</label>
+    <description>demo_p lightweight FIM demo</description>
+    <type>Lookup</type>
+    <referenceTo>User</referenceTo>
+    <relationshipName>demo_p_Trunks</relationshipName>
+    <relationshipLabel>FIM Demo Trunks</relationshipLabel>
+    <required>false</required>
+    <deleteConstraint>SetNull</deleteConstraint>
+</CustomField>

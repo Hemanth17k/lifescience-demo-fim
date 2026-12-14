@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Field Inventory video: explainer cards</title>
+<link rel="stylesheet" href="cards.css">
+</head>
+<body>
+<!--
+  One <section class="frame"> per card, 1920 x 1080. Elements with class "hl" and data-s="k" light up in state k
+  (render_cards.js calls show(id, k); k = 0 shows everything at full opacity). Icons: <span class="ic" data-i="name">.
+-->
+
+<!-- ===================== S01 title ===================== -->
+<section class="frame" id="S01">
+  <div class="topbar"></div>
+  <div class="pill lg"><img src="../../doc/assets/accellor-logo.png" alt="Accellor"></div>
+  <div class="hero">
+    <div class="bar"></div>
+    <div class="big">Field Inventory for Salesforce</div>
+    <div class="sub">Two workflows · phone and desktop</div>
+    <div class="chips">
+      <span class="chip"><span class="ic sm" data-i="doc"></span>ESS</span>
+      <span class="chip"><span class="ic sm" data-i="clip"></span>Audit</span>
+      <span class="chip"><span class="ic sm teal" data-i="phone"></span>Reps · phone</span>
+      <span class="chip"><span class="ic sm purple" data-i="desktop"></span>Back Office · desktop</span>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== S02 two workflows ===================== -->
+<section class="frame" id="S02">
+  <div class="topbar"></div>
+  <div class="pill sm"><img src="../../doc/assets/accellor-logo.png" alt="Accellor"></div>
+  <div class="hd"><div class="kicker">Overview</div><div class="title">Two workflows</div></div>
+  <div class="content">
+    <div class="two">
+      <div class="card hl" data-s="1">
+        <div class="ch"><span class="ic lg" data-i="doc"></span>
+          <div><div class="ct">ESS</div><div class="cs">Electronic Sticker Sheet</div></div></div>
+        <div class="cd">The record of the units used in one hospital case, made on the rep’s phone.</div>
+        <div class="subs">
+          <div class="tile sub"><span class="ic sm" data-i="pen"></span>
+            <div><div class="tt">Record and sign</div><div class="td">one line per unit, signed on the phone</div></div></div>
+          <div class="tile sub"><span class="ic sm" data-i="cycle"></span>
+            <div><div class="tt">Order replacements</div><div class="td">a replacement goes back to the trunk</div></div></div>
+        </div>
+      </div>
+      <div class="card hl" data-s="2">
+        <div class="ch"><span class="ic lg" data-i="clip"></span>
+          <div><div class="ct">Audit</div><div class="cs">A count of stock</div></div></div>
+        <div class="cd">Counts stock against what Salesforce expects. Two kinds:</div>
+        <div class="subs">
+          <div class="tile sub"><span class="ic sm" data-i="case"></span>
+            <div><div class="tt">Audit Trunk</div><div class="td">counts a rep’s own trunk</div></div></div>
+          <div class="tile sub"><span class="ic sm" data-i="hospital"></span>
+            <div><div class="tt">Audit Consignment</div><div class="td">counts a hospital’s shelf stock</div></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== S03 phone and desktop ===================== -->
+<section class="frame" id="S03">
+  <div class="topbar"></div>
+  <div class="pill sm"><img src="../../doc/assets/accellor-logo.png" alt="Accellor"></div>
+  <div class="hd"><div class="kicker">Overview</div><div class="title">Phone and desktop</div></div>
+  <div class="content vc">
+    <div class="cols">
+      <div class="card teal hl" data-s="1">
+        <div class="ch"><span class="ic teal" data-i="phone"></span>
+          <div><div class="ct md">Rep · phone</div><div class="cs">Salesforce mobile app</div></div></div>
+        <div class="lbl t">Who</div>
+        <div class="roles">
+          <div class="tile"><div class="tt">Territory<br>Manager</div></div>
+          <div class="tile"><div class="tt">Associate<br>TM</div></div>
+          <div class="tile"><div class="tt">Clinical<br>Specialist</div></div>
+        </div>
+        <div class="lbl t">Key screens</div>
+        <div class="roles">
+          <div class="tile"><div class="tt">My<br>Inventory</div></div>
+          <div class="tile"><div class="tt">Hospital<br>Inventory</div></div>
+          <div class="tile"><div class="tt">New<br>ESS</div></div>
+          <div class="tile"><div class="tt">My<br>Delivery</div></div>
+        </div>
+      </div>
+      <div class="card purple hl" data-s="2">
+        <div class="ch"><span class="ic purple" data-i="desktop"></span>
+          <div><div class="ct md">Back Office · desktop</div><div class="cs">Processes ESSs, ships replacements, runs Audits</div></div></div>
+        <div class="lbl p">Works from</div>
+        <div class="roles">
+          <div class="tile"><div class="tt">Visits<br>list views</div></div>
+          <div class="tile"><div class="tt">Locations</div></div>
+        </div>
+        <div class="lbl p">Actions</div>
+        <div class="roles">
+          <div class="tile"><div class="tt">Back Office<br>action</div></div>
+          <div class="tile"><div class="tt">Create<br>Audit</div></div>
+          <div class="tile"><div class="tt">Recon</div></div>
+        </div>
+      </div>
+    </div>
+    <div class="card strip hl" data-s="3">
+      <span class="ic lg" data-i="record"></span>
+      <div>
+        <div class="ct">Every ESS and Audit is a Salesforce record</div>
+        <div class="chips">
+          <span class="chip"><span class="ic xs" data-i="flag"></span>status</span>
+          <span class="chip"><span class="ic xs" data-i="bell"></span>bell notifications</span>
+          <span class="chip"><span class="ic xs" data-i="mail"></span>emails</span>
+          <span class="chip"><span class="ic xs" data-i="folder"></span>PDFs in Files</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== SEC1 section ===================== -->
+<section class="frame" id="SEC1">
+  <div class="topbar"></div>
+  <div class="pill sm"><img src="../../doc/assets/accellor-logo.png" alt="Accellor"></div>
+  <div class="card teal sec">
+    <span class="ic xl teal" data-i="compass"></span>
+    <div>
+      <div class="kicker">Part 1</div>
+      <div class="big">Finding your way</div>
+      <div class="cs">Phone menu · stock screens · Back Office list views · Locations</div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== S09 workflow 1: ESS ===================== -->
+<section class="frame" id="S09">
+  <div class="topbar"></div>
+  <div class="pill sm"><img src="../../doc/assets/accellor-logo.png" alt="Accellor"></div>
+  <div class="hd"><div class="kicker">End-to-end flow</div><div class="title">Workflow 1 · ESS</div></div>
+  <div class="content">
+    <div class="card plain lanes hl" data-s="1">
+      <div class="lane rep">
+        <div class="ll"><span class="ic sm teal" data-i="phone"></span><div><div class="lt">Rep</div><div class="ls">phone</div></div></div>
+        <div class="nodes">
+          <div class="node"><div class="nt">New ESS</div></div><span class="arr"></span>
+          <div class="node"><div class="nt">Add units</div></div><span class="arr"></span>
+          <div class="node"><div class="nt">Replenishment</div></div><span class="arr"></span>
+          <div class="node"><div class="nt">Sign and submit</div></div>
+        </div>
+      </div>
+      <div class="lane sf">
+        <div class="ll"><span class="ic sm" data-i="cloud"></span><div><div class="lt">Salesforce</div><div class="ls">automatic</div></div></div>
+        <div class="nodes">
+          <div class="node"><div class="nt">Prices each line</div></div><span class="arr"></span>
+          <div class="node"><div class="nt">ESS PDF in Files</div></div><span class="arr"></span>
+          <div class="node"><div class="nt">Replenishment request</div></div><span class="arr"></span>
+          <div class="node sim"><div class="nt">Sent to SAP</div><div class="nd">(simulated)</div></div>
+        </div>
+      </div>
+      <div class="lane bo">
+        <div class="ll"><span class="ic sm purple" data-i="desktop"></span><div><div class="lt">Back Office</div><div class="ls">desktop</div></div></div>
+        <div class="nodes">
+          <div class="node"><div class="nt">PO Pending</div></div><span class="arr"></span>
+          <div class="node"><div class="nt">PO Processed</div></div><span class="arr"></span>
+          <div class="node"><div class="nt">Ship with tracking</div></div><span class="arr"></span>
+          <div class="node"><div class="nt">Receive</div></div><span class="arr"></span>
+          <div class="node end"><div class="nt">Close ESS</div></div>
+        </div>
+      </div>
+    </div>
+    <div class="card comms hl" data-s="2">
+      <div class="ch"><span class="ic sm" data-i="mail"></span><span class="ic sm" data-i="bell"></span><div class="ct">Emails and notifications</div></div>
+      <div class="ctiles">
+        <div class="tile ctile"><span class="ic sm teal" data-i="mail"></span><div class="ctx"><b>Submit →</b> email with the ESS PDF to the rep and co-owners</div></div>
+        <div class="tile ctile"><span class="ic sm purple" data-i="bell"></span><div class="ctx"><b>Submit →</b> bell to Back Office</div></div>
+        <div class="tile ctile"><span class="ic sm teal" data-i="bell"></span><div class="ctx"><b>Receive →</b> “Replenishment received” bell to the rep</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== S25 workflow 2: Audit ===================== -->
+<section class="frame" id="S25">
+  <div class="topbar"></div>
+  <div class="pill sm"><img src="../../doc/assets/accellor-logo.png" alt="Accellor"></div>
+  <div class="hd"><div class="kicker">End-to-end flow</div><div class="title">Workflow 2 · Audit</div></div>
+  <div class="content">
+    <div class="card plain steps hl" data-s="1">
+      <div class="srow">
+        <div class="tile step bo"><div class="sh"><span class="ic sm purple" data-i="desktop"></span><span class="who">Back Office</span></div>
+          <div class="stt">Asks for a count</div><span class="chip text">Create Audit</span></div>
+        <span class="arr"></span>
+        <div class="tile step rep"><div class="sh"><span class="ic sm teal" data-i="phone"></span><span class="who">Rep · phone</span></div>
+          <div class="stt">Counts on the phone</div><span class="chip text">Scan or type</span></div>
+        <span class="arr"></span>
+        <div class="tile step sf"><div class="sh"><span class="ic sm" data-i="cloud"></span><span class="who">Salesforce</span></div>
+          <div class="stt">Compares with expected stock</div><span class="chip text">Tally</span></div>
+        <span class="arr"></span>
+        <div class="tile step bo"><div class="sh"><span class="ic sm purple" data-i="desktop"></span><span class="who">Back Office</span></div>
+          <div class="stt">Explains each difference</div><span class="chip text">Recon</span></div>
+      </div>
+    </div>
+    <div class="card plain kinds hl" data-s="2">
+      <div class="tile"><span class="ic sm" data-i="case"></span><div><div class="tt">Audit Trunk</div><div class="td">a rep’s own trunk</div></div></div>
+      <div class="tile"><span class="ic sm" data-i="hospital"></span><div><div class="tt">Audit Consignment</div><div class="td">a hospital’s shelf stock</div></div></div>
+      <div class="note"><span class="ic sm teal" data-i="shield"></span><div class="tt">An Audit never changes stock</div></div>
+    </div>
+    <div class="card comms hl" data-s="3">
+      <div class="ch"><span class="ic sm" data-i="mail"></span><span class="ic sm" data-i="bell"></span><div class="ct">Emails and notifications</div></div>
+      <div class="ctiles">
+        <div class="tile ctile"><span class="ic sm teal" data-i="bell"></span><div class="ctx"><b>Create →</b> “Audit assigned” bell to the rep</div></div>
+        <div class="tile ctile"><span class="ic sm" data-i="mail"></span><div class="ctx"><b>Submit →</b> email with the result to the rep and Back Office</div></div>
+        <div class="tile ctile"><span class="ic sm teal" data-i="bell"></span><div class="ctx"><b>Result →</b> “Audit result” bell to the rep</div></div>
+        <div class="tile ctile"><span class="ic sm" data-i="doc"></span><div class="ctx"><b>Recon →</b> new PDF version, no second email</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== S37 offline and online ===================== -->
+<section class="frame" id="S37">
+  <div class="topbar"></div>
+  <div class="pill sm"><img src="../../doc/assets/accellor-logo.png" alt="Accellor"></div>
+  <div class="hd"><div class="kicker">On the phone</div><div class="title">Offline and online</div></div>
+  <div class="content">
+    <div class="card plain off hl" data-s="1">
+      <div class="panel p-off">
+        <div class="pt"><span class="ic xs teal" data-i="nowifi"></span>Works offline · open it online first</div>
+        <div class="row">
+          <div class="tile"><div class="tt lg">An open ESS</div><div class="td">lines, reasons, replenishment, sign, submit</div></div>
+          <div class="tile"><div class="tt lg">An open Audit</div><div class="td">count, quantities, submit</div></div>
+        </div>
+      </div>
+      <div class="link"><div class="ln"></div><div class="lc">drafts saved<br>on the phone</div></div>
+      <div class="panel p-sync">
+        <div class="pt"><span class="ic xs" data-i="upload" style="background:#0A6E9E"></span>When the phone reconnects</div>
+        <div class="col">
+          <div class="tile"><div class="tt">Changes upload in order</div></div>
+          <div class="tile"><div class="tt">Same checks as online</div></div>
+        </div>
+      </div>
+    </div>
+    <div class="card on hl" data-s="2">
+      <div class="pt"><span class="ic sm" data-i="wifi"></span>Online only</div>
+      <div class="groups">
+        <div class="grp ph">
+          <div class="gh"><span class="ic xs teal" data-i="phone"></span><span class="lbl">Phone</span></div>
+          <div class="gg">
+            <div class="tile"><div class="tt">New ESS</div><div class="td">co-owners</div></div>
+            <div class="tile"><div class="tt">My Inventory</div></div>
+            <div class="tile"><div class="tt">Hospital Inventory</div></div>
+            <div class="tile"><div class="tt">My Delivery</div></div>
+          </div>
+        </div>
+        <div class="grp dk">
+          <div class="gh"><span class="ic xs purple" data-i="desktop"></span><span class="lbl">Desktop · Back Office</span></div>
+          <div class="gg">
+            <div class="tile"><div class="tt">Back Office action</div></div>
+            <div class="tile"><div class="tt">Create Audit</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== S38 closing ===================== -->
+<section class="frame" id="S38">
+  <div class="topbar"></div>
+  <div class="pill lg"><img src="../../doc/assets/accellor-logo.png" alt="Accellor"></div>
+  <div class="hero">
+    <div class="kicker">Recap</div>
+    <div class="big">Two workflows on one platform</div>
+    <div class="recap">
+      <div class="card"><span class="ic lg" data-i="doc"></span><div class="rt"><b>ESS:</b> record, sign, replace</div></div>
+      <div class="card"><span class="ic lg" data-i="clip"></span><div class="rt"><b>Audit:</b> count, compare, Recon</div></div>
+    </div>
+    <div class="line">
+      <span class="ic xs teal" data-i="phone"></span>Reps on the phone<span class="dot">·</span>
+      <span class="ic xs purple" data-i="desktop"></span>Back Office on the desktop<span class="dot">·</span>
+      <span class="ic xs" data-i="cloud" style="background:#2E4C6B"></span>one Salesforce platform
+    </div>
+  </div>
+  <div class="sign">
+    <div class="by">Accellor · Demo org · December 2026</div>
+    <div class="fine">Synthetic data · SAP integration simulated · synthetic voice</div>
+  </div>
+</section>
+
+<script>
+// 24 x 24 line icons, stroke only (PDF page 1 style).
+const ICONS = {
+  doc: '<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/><path d="M9.5 11h6M9.5 14.5h6M9.5 18h4"/>',
+  clip: '<rect x="6" y="5" width="12" height="16" rx="1.5"/><path d="M9.5 5V3.5h5V5"/><path d="M9 13.5l2 2 4-4.5"/>',
+  phone: '<rect x="7.5" y="2.5" width="9" height="19" rx="2"/><path d="M11 18.5h2"/>',
+  desktop: '<rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M9 20h6M12 16v4"/>',
+  bell: '<path d="M18 9.5a6 6 0 0 0-12 0c0 6.5-2.5 8-2.5 8h17S18 16 18 9.5z"/><path d="M10.2 20.5a2 2 0 0 0 3.6 0"/>',
+  mail: '<rect x="3" y="5.5" width="18" height="13" rx="1.8"/><path d="M3.5 7l8.5 6 8.5-6"/>',
+  case: '<rect x="3" y="7.5" width="18" height="12.5" rx="1.8"/><path d="M8.5 7.5V5.2a1.2 1.2 0 0 1 1.2-1.2h4.6a1.2 1.2 0 0 1 1.2 1.2v2.3"/><path d="M3 13h18"/><path d="M11 13v1.6h2V13"/>',
+  hospital: '<path d="M4.5 21V5.2a1.2 1.2 0 0 1 1.2-1.2h12.6a1.2 1.2 0 0 1 1.2 1.2V21"/><path d="M2.5 21h19"/><path d="M12 7.5v6M9 10.5h6"/><path d="M10 21v-3.5h4V21"/>',
+  pen: '<path d="M4 20l1-4.5L15.5 5a2.1 2.1 0 0 1 3 3L8 18.5z"/><path d="M13.5 7l3 3"/><path d="M13 20h7"/>',
+  cycle: '<path d="M19.5 12a7.5 7.5 0 0 1-13.4 4.6"/><path d="M4.5 12a7.5 7.5 0 0 1 13.4-4.6"/><path d="M18.4 3.5v4.3h-4.3"/><path d="M5.6 20.5v-4.3h4.3"/>',
+  record: '<rect x="4" y="3" width="16" height="18" rx="1.8"/><path d="M8 8h8M8 12h8M8 16h5"/>',
+  flag: '<path d="M5.5 21V3.5"/><path d="M5.5 4h12l-2.5 4.5L17.5 13h-12"/>',
+  folder: '<path d="M3 7a1.8 1.8 0 0 1 1.8-1.8h4.4l2 2.3h8a1.8 1.8 0 0 1 1.8 1.8v8.9a1.8 1.8 0 0 1-1.8 1.8H4.8A1.8 1.8 0 0 1 3 17.2z"/>',
+  compass: '<circle cx="12" cy="12" r="9"/><path d="M15.8 8.2l-2.2 5.4-5.4 2.2 2.2-5.4z"/>',
+  cloud: '<path d="M7 18.5h10.5a4 4 0 0 0 .6-7.95A5.5 5.5 0 0 0 7.6 9.3 4.6 4.6 0 0 0 7 18.5z"/>',
+  shield: '<path d="M12 3l7.5 2.8v5.7c0 4.7-3.2 7.9-7.5 9.5-4.3-1.6-7.5-4.8-7.5-9.5V5.8z"/><path d="M8.8 12.2l2.2 2.2 4.2-4.4"/>',
+  wifi: '<path d="M2.5 9a14 14 0 0 1 19 0"/><path d="M5.5 12.5a9.5 9.5 0 0 1 13 0"/><path d="M8.7 16a5 5 0 0 1 6.6 0"/><path d="M12 19.6h.01"/>',
+  nowifi: '<path d="M3 3l18 18"/><path d="M8.7 16a5 5 0 0 1 6.6 0"/><path d="M5.5 12.5a9.5 9.5 0 0 1 4.6-2.4"/><path d="M14.5 10.4a9.5 9.5 0 0 1 4 2.1"/><path d="M2.5 9a14 14 0 0 1 4-2.6"/><path d="M10.5 5.6A14 14 0 0 1 21.5 9"/><path d="M12 19.6h.01"/>',
+  upload: '<path d="M12 15.5V4"/><path d="M7.5 8.5L12 4l4.5 4.5"/><path d="M4.5 15.5v3a1.5 1.5 0 0 0 1.5 1.5h12a1.5 1.5 0 0 0 1.5-1.5v-3"/>'
+};
+document.querySelectorAll('[data-i]').forEach((el) => {
+  el.innerHTML = '<svg viewBox="0 0 24 24">' + (ICONS[el.dataset.i] || '') + '</svg>';
+});
+// show(id, k): display one card; k > 0 lights the .hl elements whose data-s lists k and dims the rest.
+window.show = function (id, k) {
+  document.querySelectorAll('.frame').forEach((f) => f.classList.toggle('show', f.id === id));
+  const f = document.getElementById(id);
+  f.classList.toggle('st', k > 0);
+  f.querySelectorAll('.hl').forEach((el) => {
+    el.classList.toggle('lit', k > 0 && (el.dataset.s || '').split(',').includes(String(k)));
+  });
+  return f.querySelectorAll('.hl.lit').length;
+};
+</script>
+</body>
+</html>

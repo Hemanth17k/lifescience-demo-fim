@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>demo_p_Order_Product__c</fullName>
+    <label>ESS Line</label>
+    <description>demo_p lightweight FIM demo</description>
+    <type>Lookup</type>
+    <referenceTo>OrderItem</referenceTo>
+    <relationshipName>demo_p_Replenishment_Lines</relationshipName>
+    <relationshipLabel>Replenishment Lines</relationshipLabel>
+    <required>false</required>
+    <deleteConstraint>SetNull</deleteConstraint>
+</CustomField>

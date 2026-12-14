@@ -1,0 +1,56 @@
+/* Plain 3-segment tab bar, the same look as the ESS Hub: neutral, the selected tab is darker bold text with a grey underline.
+   No blue box on select or focus. */
+.audit-tabs {
+    display: flex;
+    margin: 0.5rem 0 0.25rem;
+    border-bottom: 1px solid #dddbda;
+}
+/* widths follow the labels (Discrepancy (n) is the longest) and labels stay on one line; an ellipsis only if all three can't fit */
+.audit-tab {
+    flex: 1 1 auto;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin: 0;
+    padding: 0.625rem 0.25rem 0.5rem;
+    border: 0;
+    border-bottom: 3px solid transparent;
+    border-radius: 0;
+    background: transparent;
+    color: #706e6b;
+    font: inherit;
+    font-size: 0.875rem;
+    line-height: 1.25;
+    text-align: center;
+    cursor: pointer;
+    outline: none;
+    box-shadow: none;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-appearance: none;
+    appearance: none;
+}
+/* not on the selected tab: touch devices keep :hover after a tap, which would grey the selected label */
+.audit-tab:not(.audit-tab_active):hover {
+    color: #3e3e3c;
+}
+.audit-tab:focus,
+.audit-tab:active {
+    outline: none;
+    box-shadow: none;
+}
+/* keyboard focus only: a quiet grey background, still no blue */
+.audit-tab:focus-visible {
+    background: #f3f3f3;
+}
+.audit-tab_active {
+    color: #181818;
+    font-weight: 700;
+    border-bottom-color: #747474;
+}
+.audit-panel {
+    padding-top: 0.25rem;
+}
+.audit-panel_hidden {
+    display: none;
+}
